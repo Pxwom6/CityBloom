@@ -172,6 +172,11 @@ export class Studio {
     return true;
   }
 
+  /** One off the shelf, to go on with. */
+  carryOn(w: Work, civic: number | null = null): void {
+    if (this.resume(w, civic)) void this.catchUp();
+  }
+
   /**
    * Another tab may have been at the shelf meanwhile: it is read again, and a building in hand that was changed there,
    * and not here, is on its plot as it is now.
@@ -182,7 +187,8 @@ export class Studio {
     const now = w && this.game.works.get(w.id);
     if (now && s && !s.carrying && now.at > w.at) {
       if (now.text === w.text) this.work = now;
-      else if (this.resume(now, this.civic)) this.tell('Here it is as you left it in the other tab');
+      else if (this.resume(now, this.civic))
+        this.tell('You changed it in another tab. This is how it is now');
     }
     this.notify();
   }
@@ -306,6 +312,7 @@ export class Studio {
   /** The canvas's size, and the part of it nothing covers (CSS px). */
   place(w: number, h: number, free: Rect): void {
     const first = !this.framed;
+    const turned = this.size.w < this.size.h !== w < h;
     this.size = { w, h };
     this.rect = free;
     this.view?.resize(w, h, free);
@@ -313,6 +320,8 @@ export class Studio {
       this.framed = true;
       this.view.frame(this.session.recipe.pieces, { yaw: 0.5, tilt: 0.4 }, true);
     }
+    // A phone was turned: what filled the screen one way runs off its sides the other way.
+    else if (turned) this.frame();
   }
   get free(): Rect {
     return this.rect;
@@ -454,8 +463,13 @@ export class Studio {
     if (s.tap(tile, this.view?.eye() ?? [0, -1])) this.play('place');
     else this.play('error');
   }
+  /** When the panel on show was opened. */
+  private opened = 0;
   open(panel: PanelId | null): void {
+    // (The second press of a double click doesn't put away what the first brought out.)
+    if (panel && this.panel === panel && this.game.presses.notFor(this.opened)) return;
     this.panel = this.panel === panel ? null : panel;
+    this.opened = performance.now();
     this.notify();
   }
   setAllLike(on: boolean): void {
@@ -528,8 +542,12 @@ export class Studio {
     const text = recipeText(s.kept);
     if (text === w.text) return;
     if (s.empty && !w.text) return;
-    this.work = { ...w, text, at: Date.now(), hash: null };
-    this.game.works.jot(this.work);
+    this.write({ ...w, text, hash: null });
+  }
+  /** (Later than the one before it, always: by that it is known for the newer when the page is opened again.) */
+  private write(w: Work): void {
+    this.work = { ...w, at: Math.max(Date.now(), w.at + 1) };
+    if (w.text) this.game.works.jot(this.work);
     clearTimeout(this.keepTimer);
     this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
   }
@@ -549,10 +567,7 @@ export class Studio {
   /** (As it will read when it is opened again: with nothing typed it still has a name.) */
   rename(name: string): void {
     if (!this.work) return;
-    this.work = { ...this.work, name: cleanModelName(name), at: Date.now() };
-    if (this.work.text) this.game.works.jot(this.work);
-    clearTimeout(this.keepTimer);
-    this.keepTimer = window.setTimeout(() => void this.keepNow(), KEEP_AFTER);
+    this.write({ ...this.work, name: cleanModelName(name) });
     this.notify();
   }
   aim(target: CustomTarget): void {
@@ -564,7 +579,7 @@ export class Studio {
       this.frame();
     } else {
       this.aimAtPlot();
-      this.keepSoon();
+      this.write(this.work);
       this.notify();
     }
   }

@@ -1696,7 +1696,10 @@ export class Sim {
   /** Dry run: validity and cost without changing any state. */
   preview(cmd: Command, by = 0): CommandResult {
     this.actor = by;
-    return this.apply(cmd, true);
+    const r = this.apply(cmd, true);
+    // (Said here too: a page shows what it takes to be done, and a guest saw the host's school go and come back.)
+    const why = r.ok && this.shared && by ? this.hostSays(cmd, by, r.cost) : null;
+    return why ? fail(why) : r;
   }
 
   private apply(cmd: Command, dryRun: boolean): CommandResult {
@@ -2919,6 +2922,7 @@ export class Sim {
       treasury: this.state.treasury,
       cityName: this.state.cityName,
       population: t.population,
+      randomDisasters: this.state.options.disasters,
       undoAvailable: this.history.undo.length > 0,
       redoAvailable: this.history.redo.length > 0,
       undoLabel: this.history.undo[this.history.undo.length - 1]?.label ?? null,

@@ -183,9 +183,9 @@ describe('the shelf', () => {
     const game = { works, buildings, looksInCity: () => [...inCity] } as unknown as Game;
     await works.keep(readWork({ id: 'b3', name: 'Shop', target: on(shop), text: recipeText(shop), at: 1 })!);
     const first = (await modelOfWork(game, works.get('b3')!))!;
-    // Placed and drawn, cleared away, and then changed in the builder.
+    // Placed, cleared away, and then changed in the builder.
     inCity.add(first.hash);
-    expect(buildings.wear(first.hash)).toBe(first);
+    await buildings.standing([...inCity]);
     inCity.clear();
     const change = (n: number) => {
       const text = recipeText({ ...shop, pieces: shop.pieces.slice(0, -n) });
@@ -194,7 +194,7 @@ describe('the shelf', () => {
     await change(1);
     const second = (await modelOfWork(game, works.get('b3')!))!;
     // It is there for an undo, off the shelf, and the player's own as it was, not a friend's.
-    expect(buildings.get(first.hash)).toMatchObject({ mine: false, was: true, name: 'Shop' });
+    expect(buildings.get(first.hash)).toMatchObject({ mine: false, stood: true, name: 'Shop' });
     expect(buildings.list()).toEqual([second]);
     // One that was never in the city goes.
     await change(2);

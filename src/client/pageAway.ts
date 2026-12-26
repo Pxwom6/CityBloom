@@ -38,13 +38,30 @@ export class PageAway {
   hide(opening = false, now = performance.now()): void {
     if (this.since === null) {
       this.since = now;
-      if (this.city.playedAlone()) {
-        this.waits = true;
-        this.city.run(0);
-      } else this.timer = setInterval(() => void this.city.autosave(performance.now()), AWAY_SAVE_MS);
+      this.timer = setInterval(() => void this.city.autosave(performance.now()), AWAY_SAVE_MS);
+      this.rest();
     }
     // A phone may close a hidden page: bring the autosave up to date while there's time.
     if (!opening) void this.city.saveOnHide();
+  }
+
+  /**
+   * A city played alone waits, from now on if its page is away. Asked again when what had to go on is done: the
+   * video was made in a minute, and the city ran on for as long as its player stayed in the other tab. Saved as
+   * it stands, as it is when its page goes: nothing offers it an autosave until the page is back.
+   */
+  wait(): void {
+    if (this.rest()) void this.city.saveOnHide();
+  }
+
+  /** The city stops for its page, if it may; says whether it did just now. */
+  private rest(): boolean {
+    if (this.since === null || this.waits || !this.city.playedAlone()) return false;
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+    this.waits = true;
+    this.city.run(0);
+    return true;
   }
 
   show(now = performance.now()): void {

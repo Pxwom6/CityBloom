@@ -12,6 +12,7 @@ import { formatNumber, useAsked, useGameUpdates } from './hooks';
 import { offersRegionHistory } from '../client/regionHistory';
 import { RegionAtWar } from './RegionHistory';
 import { TimelapseSection } from './Timelapse';
+import { nameInSentence } from './warWords';
 import { percentPoints } from '../data/percent';
 
 type Range = 'all' | 'decade' | 'recent';
@@ -121,7 +122,7 @@ export function eventLabel(e: Chronicle['events'][number]): string {
   if (e.kind === 'title') return `Won the ${e.ref}`;
   if (e.kind === 'election') return e.ref === 'won' ? 'Won the election' : 'Lost the election';
   if (e.kind === 'project')
-    return `Opened the ${CIVIC.get(e.ref as string)?.name.toLowerCase() ?? 'project'}`;
+    return `Opened the ${nameInSentence(CIVIC.get(e.ref as string)?.name ?? 'project')}`;
   if (e.kind === 'milestone') {
     const m = MILESTONES[e.ref as number];
     return m ? `Became a ${m.name.toLowerCase()} (${formatNumber(m.population)} residents)` : 'Milestone';

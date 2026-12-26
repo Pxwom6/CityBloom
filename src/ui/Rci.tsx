@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { Factor } from '../sim/systems/demand';
 import { useGameUpdates } from './hooks';
 
@@ -28,7 +28,12 @@ export function Rci() {
   const game = useGameUpdates(300);
   const [hover, setHover] = useState(false);
   // (Opened by a press it is one of the game's pop-ups: Escape, Back and a press on the map close it.)
-  const open = hover || game.popup === 'demand';
+  const pinned = game.popup === 'demand';
+  // (And under a mouse still standing on it, which would hold it open until it moved off.)
+  useEffect(() => {
+    if (!pinned) setHover(false);
+  }, [pinned]);
+  const open = hover || pinned;
   const d = game.world.stats.demand;
   const f = game.world.stats.demandFactors;
   return (

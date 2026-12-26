@@ -140,7 +140,8 @@ const READ_MS = 3_000;
 const readingTime = (words: string) => 4_000 + words.split(/\s+/).length * 350;
 /**
  * On a phone a card that comes by itself lets a finger through to the map this long (ms): it can unfold
- * just as the player taps to build, and the tap skipped a step nobody had read.
+ * just as the player taps to build, and the tap skipped a step nobody had read. One that has just folded by itself
+ * doesn't open at a tap for as long.
  */
 const ARRIVE_MS = 800;
 
@@ -173,7 +174,8 @@ export function TutorialCard() {
   // player, and at a press on the map (the owner's phone: card, panel and tools hid most of the town).
   // `tool` and `sheet`: what was in hand, and whether a sheet was open, when the card came or was opened
   // (`at`, ms; `came`, 0 once the player opened or hid it). `unread`: folded before there was time to read
-  // it (it came while the player was busy building); it unfolds once the tool is put away.
+  // it (it came while the player was busy building); it unfolds once the tool is put away. `self`: when it folded
+  // by itself, read (ms).
   const fold = useRef<{
     id: string | undefined;
     tool: string;
@@ -182,6 +184,7 @@ export function TutorialCard() {
     at: number;
     came: number;
     unread: boolean;
+    self?: number;
   }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0, came: 0, unread: false });
   /** When a press last began on the card (ms). */
   const pressed = useRef(0);
@@ -248,7 +251,10 @@ export function TutorialCard() {
   // Read by now, and all it does is wait: out of the way of the town.
   if (small && !fold.current.folded && !!step.done && !card.event && !game.panel) {
     const up = performance.now() - fold.current.came;
-    if (up > readingTime(phoneWords(words))) fold.current.folded = true;
+    if (up > readingTime(phoneWords(words))) {
+      fold.current.folded = true;
+      fold.current.self = performance.now();
+    }
   }
   if (fold.current.unread && !sheet && game.tools.activeId === 'select') {
     const now = performance.now();
@@ -290,7 +296,11 @@ export function TutorialCard() {
           <button
             class="guide-open"
             aria-label={`${kicker}: ${step.title}. Show the card`}
-            onClick={() => setOpen(true)}
+            onClick={(e) => {
+              // (A tap on Hide just as it folded by itself opened it again.)
+              if (e.detail && e.timeStamp - (fold.current.self ?? -Infinity) < ARRIVE_MS) return;
+              setOpen(true);
+            }}
           >
             {!card.event && <span class="guide-kicker">{`${k + 1} of ${card.total}`}</span>}
             <strong>{step.title}</strong>

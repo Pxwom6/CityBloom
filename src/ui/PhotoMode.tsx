@@ -255,13 +255,16 @@ export function PhotoMode() {
 
       <section>
         <h3>City</h3>
-        <Check
-          on={p.running}
-          testid="photo-running"
-          label="Keep the city running"
-          hint={touchScreen() ? undefined : '(Space)'}
-          set={(running) => game.setPhoto({ running })}
-        />
+        {/* (A shared city runs at the room's speed, photo or not: the switch did nothing there.) */}
+        {!game.net && (
+          <Check
+            on={p.running}
+            testid="photo-running"
+            label="Keep the city running"
+            hint={touchScreen() ? undefined : '(Space)'}
+            set={(running) => game.setPhoto({ running })}
+          />
+        )}
         <Check
           on={p.zones}
           testid="photo-zones"
@@ -282,7 +285,7 @@ export function PhotoMode() {
           class="btn active"
           data-testid="photo-save"
           title="Save a PNG (Enter)"
-          onClick={() => void game.savePhoto().then((p) => p && game.life.stickers.count('photos'))}
+          onClick={() => void game.savePhoto()}
         >
           Save photo
         </button>

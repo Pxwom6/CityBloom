@@ -61,10 +61,13 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * a page on 12 can't play: `setDress` (what buildings are dressed up with, for the city or a district) and `zooPen`
  * (who lives in a zoo's enclosure, and the star's name), with the zoo's buildings. The theme park, too, which ships
  * together with these: `buildPark`, `paintPark`, `paintPath`, `placeRide`, `moveRide`, `setCoaster`, `removeRide` and
- * `setPark`. A room keeps to 13; a region takes 5 to 13, and tells the street's news to pages that know it, but whoever
- * visits a city there needs 13: it may have a zoo or a park in it.
+ * `setPark`. A region tells the street's news to pages that know it, but whoever visits a city there needs 13: it may
+ * have a zoo or a park in it.
+ * 14: the bug swarm's second round and three hunts after Step Inside. No new message, but rules of the sim changed again
+ * (who counts as a rider for a goal, when a computer neighbour pays for peace, how a ferry goes round a pump, what a
+ * flood puts out, how an engine gets out of a closed road), so a room keeps to 14; a region takes 5 to 14.
  */
-export const PROTOCOL_VERSION = 13;
+export const PROTOCOL_VERSION = 14;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

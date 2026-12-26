@@ -6,6 +6,10 @@
  */
 import { useGameUpdates } from './hooks';
 import { PERMISSIONS, permsOf } from '../sim/rules';
+import { touchScreen, touchWords } from '../client/touchWords';
+
+/** Without the keys on a phone. */
+const say = (text: string): string => (touchScreen() ? touchWords(text) : text);
 
 export function RoomIntroCard() {
   const game = useGameUpdates(500);
@@ -39,12 +43,12 @@ export function RoomIntroCard() {
           )}
         </li>
         <li>
-          <b>Talk:</b> the room button by the city’s name opens the chat and who’s here. Point at a spot with
-          Shift+G (or Point in the room panel): the others see it.
+          <b>Talk:</b> the room button by the city’s name opens the chat and who’s here.{' '}
+          {say('Point at a spot with Point in the room panel (Shift+G): the others see it.')}
         </li>
         <li>
-          <b>Leave:</b> the menu (Esc) → Quit to main menu. The city carries on for the others, and you keep a
-          copy.
+          <b>Leave:</b> {say('the menu (Esc) → Quit to main menu.')} The city carries on for the others, and
+          you keep a copy.
         </li>
       </ul>
       <div class="guide-actions">

@@ -12,6 +12,7 @@ import { IconBolt, IconBook, IconCity, IconFolder, IconInstall, IconPause, IconS
 import { moreOf } from '../layout';
 import { ImportInput } from './common';
 import { keptWhile } from './keptWhile';
+import { CardAsk } from './Saves';
 import {
   IconBug,
   IconBulb,
@@ -82,7 +83,7 @@ export function PauseMenu() {
               <span>{running ? 'Back to the city' : 'Resume'}</span>
             </button>
             {/* The tutorial left for now (M42) carries on from the step it was on. */}
-            {game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
+            {game.tutorialHere && game.settings.tutorialStep >= 0 && game.settings.tutorialAway && (
               <button
                 class="mbtn"
                 data-testid="pause-tutorial"
@@ -214,13 +215,28 @@ function Quiet(p: ButtonProps) {
 }
 
 /** Share the city being played (M30): online, or straight from this browser. */
-function InviteButtons() {
+export function InviteButtons() {
   const game = useGame();
   const online = !!relayUrl();
+  // A weekly challenge still being played (M44): asked first, as its score is one player's.
+  const [sure, setSure] = useState<'online' | 'p2p' | null>(null);
+  const forBoard = !!game.challengeDef && game.world.stats.scenario?.status === 'playing';
   const host = async (kind: 'online' | 'p2p') => {
+    if (forBoard && sure === null) return setSure(kind);
     game.closeScreen();
     if (await game.hostRoom(kind)) game.openPanel('room');
   };
+  if (sure)
+    return (
+      <CardAsk
+        ask="Played with friends, this try’s score can’t go on the week’s board."
+        yes="Share it"
+        yesTestid="pause-invite-yes"
+        onYes={() => void host(sure)}
+        asker={sure === 'p2p' && online ? 'pause-invite-p2p' : 'pause-invite'}
+        no={() => setSure(null)}
+      />
+    );
   return (
     <div class="mpause-friends">
       <button

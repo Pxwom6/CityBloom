@@ -1,8 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { Game } from '../src/game';
+import { Game } from '../src/game';
 import type { CommandResult } from '../src/sim/commands';
-import { sendOrSay } from '../src/ui/hooks';
 
 /**
  * A press that is refused says why. In a shared city whose host hadn't let a friend change the rules, the funding,
@@ -12,23 +11,20 @@ import { sendOrSay } from '../src/ui/hooks';
 describe('a command that is refused', () => {
   const stand = (answer: CommandResult) => {
     const said: string[] = [];
-    const game = {
+    const game = Object.assign(Object.create(Game.prototype) as Game, {
+      toasts: [],
       dispatch: () => Promise.resolve(answer),
       toast: (text: string, tone: string) => said.push(`${tone}: ${text}`),
-    } as unknown as Game;
+    });
     return { game, said };
   };
 
   it('is said, and one that is taken isn’t', async () => {
     const no = stand({ ok: false, reason: 'The host hasn’t let you change policies' });
-    expect((await sendOrSay(no.game, { type: 'setPolicy', id: 'recycling', on: true } as never)).ok).toBe(
-      false,
-    );
+    expect((await no.game.order({ type: 'setPolicy', id: 'recycling', on: true } as never)).ok).toBe(false);
     expect(no.said).toEqual(['bad: The host hasn’t let you change policies']);
     const yes = stand({ ok: true } as CommandResult);
-    expect((await sendOrSay(yes.game, { type: 'setPolicy', id: 'recycling', on: true } as never)).ok).toBe(
-      true,
-    );
+    expect((await yes.game.order({ type: 'setPolicy', id: 'recycling', on: true } as never)).ok).toBe(true);
     expect(yes.said).toEqual([]);
   });
 

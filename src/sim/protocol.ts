@@ -41,6 +41,8 @@ export interface CityStats {
   treasury: number;
   cityName: string;
   population: number;
+  /** Whether disasters may come by themselves: anyone in a shared city may switch it. */
+  randomDisasters: boolean;
   undoAvailable: boolean;
   /** Undo and redo (M14): whether there's a step, and what it was ("road", "bulldozing"). */
   redoAvailable: boolean;

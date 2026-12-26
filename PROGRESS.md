@@ -1,6 +1,85 @@
 # PROGRESS
 
-## The bug swarm (24 and 25 December 2026), on `claude/elegant-gauss-syoepx`
+## After Step Inside (branch `after-inside`, from 26 December 2026): being joined
+For the update after that one. Joined so far, on 18cb4ea1, seven parts:
+- **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
+  are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
+- **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
+  deleted while in hand is put down, all eight buttons fit the smallest phone.
+- **`hunt-seaside`** (377a0d14): a flood puts out the fires it covers and empties the beach; engines find their way round a closed road
+  and out of a dead end; ferries, ships and planes finish the way they are on when their port closes. Seven of these change the
+  city's rules: weekly challenges before week 56 keep the old ones.
+- **`street-hunt-2`** (4acc2775): the city is saved on the way down into the street; whatever goes up round somebody on foot sets them
+  down beside it (told by walking, `src/street/shutIn.ts`); feet stand on the park's paths; guests close by have faces and wave.
+- **`light-feet-2`** (ba078244): a ride has gears of its own, so one busy moment no longer leaves it at thirty frames a second; the
+  screen is asked once what it really offers; from the street only the cars that can be seen are drawn.
+- **`walk-switch`** (278b2494): the release with "Step inside" as a switch on the New city screen. Every way down asks `Game.walks`.
+- **The bug swarm's second round** (ecbf760b, pull request 34, its own notes are the next section): 191 commits from what is live.
+  Both sides had mended some of the same faults; which mend stayed is in `docs/DECISIONS.md`, "After Step Inside".
+- **Protocol 14** (`relay/protocol.ts`): the seaside mends and the swarm's change rules of the city, and a page still open on Step
+  Inside (13) would come to another town than its friend's with the same commands. `STREET_PROTOCOL` stays 13, saves stay at 35.
+- **It should be live before Monday 1 February 2027**, when week 56 begins: from then on the challenge follows the new rules, and a
+  score made on Step Inside's could come out differently here. (Later than that, these mends need a later week of their own.)
+- **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
+  hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
+  Of 32 such runs from week 56 on, two differ, as they should.
+- Still to come: `park-rides` (a small clash in `src/seat/seat.ts` with `light-feet-2` is expected).
+
+## The bug swarm's second round (25 and 26 December 2026): pull request 34, joined into `after-inside`
+The first round (below) is live: pull request 32, merged as 5d313163, protocol 12. This round starts from it and gets a
+pull request of its own. Eight hunts that were cut off, each mending what it finds (the phone, a seaside town by hand,
+roads by hand, the builder twice, panels, the page and its worker, photo mode to offline), and second looks at online
+play, war, buses and trains, the brushes with goals and advice, and drawing.
+(What is said below of tests was true of its own branch, before it was joined.)
+**All thirteen parts are merged, each looked at by a second helper:** the phone, a seaside town by hand, roads by hand, the builder's
+pieces and on screen, panels, the page and its worker, and photo mode to offline; and the second looks at online play, war, buses and
+trains, the brushes with goals and advice, and what is drawn.
+
+**Checked:** the whole unit suite on the last change to the game, d22fd6a1 (8,203 passed, 1 skipped; `m36Golden` ran past
+its three minutes beside the browser tests and passed on its own); types and lint; the relay's live tests (26); ten careful 12-year cities (g1 to g10) end exactly as
+they do on `main`, resident for resident (none of them has a ferry or a war, where the rules changed); the bench is as on
+`main` (105,094 residents, 0.85 ms a tick here and 0.99 there); the first download is 1,590 KB gzipped, 1,583 on `main`.
+The cross-browser test passes in Chromium, the one engine here (WebKit and Firefox: `xbrowser.yml`, or the Mac).
+**Browser round, done in the VM** (56 files, drawn in software, three times the usual limits; each test that failed was run
+again on the newest build). Every test has passed but two, which only run out of time here, as they do on `main`: `life-isles`'
+first (`ferryisle.ts` gives the same 24 months on both) and `fix-advice` P15 (the same power figures). Faults it found, all
+mended: a quick tap taken for a hold, a double tap that put its tool, menu or panel away again, Hide opening the tutorial's
+card (1a5b17bc, d926348c, 29d2bcd5), and on a phone a building low on the screen that stayed under its own card when the city
+was slow to answer, or when it was held rather than tapped (`Game.clearOfSheet`, `fingerLifted`; on `main` too). Tests that
+raced a slow page now wait for the thing itself: `m14-controls`, `first-hour`, `fix-layout` P14, `m21-districts`,
+`owner-phone`, `life-water`, `life-paper`, `fix-friends`; `m42-tutorial`'s cards are looked at in a city of the player's own,
+as the first-city tutorial now waits in the lessons' towns.
+**For the Mac:** the specs with several players or a running shared city (`m30-rooms`, `m31`, `m32`,
+`m35-friends`, `m37-friends`, `m39-*`, `m40-friends`, `m43-match`, `m44-challenge`, `life-*` with friends), which this VM is
+too slow for, and the whole round in WebKit.
+
+**Known and left:** at a level crossing that a road takes at a sharp slant, the cars wait past the barrier; an awning put on
+a wall at the very edge of its plot goes a little into it; an avenue may lack one zebra where its own unseen joint lies just
+before the junction; with nobody living in the city the Election tab still says who would win; planes may clip steep rock
+within 60 m of an airport's fence in the desert. (A beach under flood water, a marina cut off from the road, a beach closed
+for dirty water in a save opened again, and one building open in two windows are mended by the three hunts, above.) `phonepanels.mjs`'s `bomb+lesson` scene shows no card now: the tutorial waits in
+scenarios. On a slow device a tick
+box for a district's rule or the room's lock may flick back until the city answers, and a double tap on a card's Bulldoze may
+clear the building at once (undo brings it back). A host who closes the tab and opens their invite within a moment may be
+taken for a stranger while the old page lets go; the menu offers the way back.
+
+**For the owner to try on the iPhone in Safari** (nothing here ran in Safari):
+1. One hand holds the phone, its thumb resting on the tools; paint zones, tap a road and pinch with the other.
+2. Hold a finger on the money or the weather for three seconds, read it, let go: nothing opens, and the next tap works.
+3. Double-tap in the builder (Delete, the bin, a start's card, Keep it, Size): it does what one tap does. Hold − or + on
+   a size and let go: it stops there. Press Add floor quickly: the top stays in sight.
+4. In the builder sideways, open a building and turn the phone upright: all of it is in view. Throw the tray up by its
+   grip and tap the grip at once: it goes down.
+5. Double-tap Overwrite on an old save, and the bin on one of your buildings: each only asks.
+6. Tap a building, Move, tap where it should go, and pinch while the question is up: the question stays.
+7. Settings, the biggest interface size, upright: the tools' names are whole, and the budget's and City's tabs slide.
+8. Type a city's or a district's name held sideways: the field stays in sight, and the game fills the screen after Done.
+9. Open Control Centre or take a call in the middle of a brush stroke, then come back: one finger paints or moves the
+   map as before.
+10. From the first round: pinch with a zoning brush in hand, and draw a road round in a loop with a finger.
+11. In a big city, tap a building low on the screen, then hold a finger on another one there: each slides out above its card.
+
+## The bug swarm (24 and 25 December 2026): live since pull request 32
 31 hunters claimed 266 faults (`docs/plans/swarm-finds/`; the ones about online play are fixed and not listed there).
 **Every part's fixes are merged**, each with a test; the calls are in `docs/DECISIONS.md` from "The bug swarm" on. The
 helpers were cut off by the account's limit before every review was done (see below).
@@ -16,9 +95,11 @@ week's, and 30 of ten weeks from 40 to 55; the balance mayor with random buildin
 between) all replay here to the same city and score. The other way, 14 of 16 runs recorded here replay on `main`: the
 two others hold an undo and a redo that `main` refuses wrongly. Only a page left open on the old version would see that.
 **City growth is as it was:** ten careful 12-year cities (seeds g1 to g10) end with 53,800 residents on average here and
-52,300 on `main`; single cities swing from 11,000 fewer to 9,000 more. At year six: 53,100 and 50,100.
+52,300 on `main`; single cities swing from 14,600 fewer to 9,200 more. At year six: 53,100 and 50,100.
 **The relay's live tests pass** (26), and the cross-browser test in Chromium, the one engine here (WebKit and Firefox:
 `xbrowser.yml`, or the Mac).
+**The benchmark** (100k city, twice each, on the VM): 0.89 to 0.96 ms a tick here and 0.86 to 0.94 on `main`; the worst tick
+47 to 52 ms and 36 to 44.
 **Still to run on 795008dd:** the whole browser round, and the cross-browser test in WebKit. (Tests have changed since;
 the game's code hasn't.)
 **A browser test that fails here on `main` as well**, drawn in software: the double click on a tool in `fast-hands`. The
@@ -102,29 +183,6 @@ holds the phase's end too. Reasons for every call are in `docs/DECISIONS.md`, "P
 brief's items and where each is done in `docs/SPEC_REVIEW.md`, "Phase 6". Phase 5 is complete and
 merged (its notes stay below and in git).
 
-
-## After Step Inside (branch `after-inside`, from 26 December 2026): being joined
-For the update after that one; Step Inside goes out from `join-inside` as it is. Joined so far, on 18cb4ea1, five parts:
-- **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
-  are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
-- **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
-  deleted while in hand is put down, all eight buttons fit the smallest phone.
-- **`hunt-seaside`** (377a0d14): a flood puts out the fires it covers and empties the beach; engines find their way round a closed road
-  and out of a dead end; ferries, ships and planes finish the way they are on when their port closes. Seven of these change the
-  city's rules: weekly challenges before week 56 keep the old ones.
-- **`street-hunt-2`** (4acc2775): the city is saved on the way down into the street; whatever goes up round somebody on foot sets them
-  down beside it (told by walking, `src/street/shutIn.ts`); feet stand on the park's paths; guests close by have faces and wave.
-- **`light-feet-2`** (ba078244): a ride has gears of its own, so one busy moment no longer leaves it at thirty frames a second; the
-  screen is asked once what it really offers; from the street only the cars that can be seen are drawn.
-- **Before this goes out, the protocol has to go from 13 to 14** (`relay/protocol.ts`, `relay/tests/regionAtom.test.ts`,
-  `roomWords.test.ts`): the seaside mends change rules of the city, and a page still open on Step Inside (13) would come to another
-  town than its friend's with the same commands. It is left at 13 until every part is in, so that it is raised once.
-- **It should be live before Monday 1 February 2027**, when week 56 begins: from then on the challenge follows the new rules, and a
-  score made on Step Inside's could come out differently here. (Later than that, these mends need a later week of their own.)
-- **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
-  hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
-  Of 32 such runs from week 56 on, two differ, as they should.
-- Still to come: `park-rides` (a small clash in `src/seat/seat.ts` with `light-feet-2` is expected).
 
 ## Step Inside, all of it together (branch `join-inside`, December 2026)
 Joined, one merge at a time: the street, its jobs, its friends, the garage, the sounds, the wardrobe, every room (27 of them

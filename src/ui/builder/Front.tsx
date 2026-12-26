@@ -3,6 +3,7 @@ import { blankPlot, STARTS } from '../../builder/starts';
 import { surprise } from '../../builder/surprise';
 import type { Work } from '../../client/works';
 import type { CustomTarget } from '../../models/customCheck';
+import { useOwnPress } from '../hooks';
 import { IconBack, IconDice, IconTrash } from '../icons';
 import { Coach } from './Coach';
 import { PasteCode } from './Code';
@@ -23,12 +24,13 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
   const [, again] = useState(0);
   useEffect(() => {
     let on = true;
-    void game.works.ready.then(() => on && again((n) => n + 1));
+    void game.works.again().then(() => on && again((n) => n + 1));
     void startPictures.make().then((p) => on && setPictures(p));
     return () => {
       on = false;
     };
   }, []);
+  const ownPress = useOwnPress(deleting);
   const works = game.works.list();
   const copy = async (w: Work) => {
     await game.works.keep({ ...w, id: game.works.newId(), name: w.name, at: Date.now() });
@@ -51,20 +53,14 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
         <h2>Build your own</h2>
       </header>
       {studio.lesson && <Coach />}
-      <div class="bld-front-body">
+      <div class="bld-front-body" onClickCapture={ownPress}>
         {works.length > 0 && (
           <section>
             <h3>Yours</h3>
             <div class="bld-cards" data-testid="builder-works">
               {works.map((w) => (
                 <div class="bld-card bld-work" key={w.id}>
-                  <button
-                    data-testid={`builder-work-${w.id}`}
-                    onClick={() => {
-                      // (It may have been changed in another tab a moment ago.)
-                      if (studio.resume(w)) void studio.catchUp();
-                    }}
-                  >
+                  <button data-testid={`builder-work-${w.id}`} onClick={() => studio.carryOn(w)}>
                     {w.picture ? <img src={w.picture} alt="" /> : <span class="bld-nopic" />}
                     <b>{w.name}</b>
                   </button>
@@ -73,7 +69,8 @@ export function Front({ studio, leave }: { studio: Studio; leave: () => void }) 
                       <button
                         class="bld-delete"
                         data-testid="builder-delete-yes"
-                        onClick={() => void remove(w)}
+                        // (It stands where the bin was: a double tap on that only asks.)
+                        onClick={(e) => !game.presses.again(e.timeStamp) && void remove(w)}
                       >
                         Delete it
                       </button>

@@ -36,7 +36,7 @@ const URBAN_CELL = 8;
 const URBAN_RES = MAP_SIZE / URBAN_CELL;
 /** How far from a road the ground still counts as town (m). */
 const URBAN_REACH = 46;
-/** How far the ground's skirts hang where a cliff may cross the city limit (m; elsewhere a few). */
+/** How far the ground's skirts hang: a cliff may cross the city limit on any land (m). */
 const CLIFF_SKIRT = 45;
 const TOWN_ROADS = new Set<RoadTypeId>(['dirt', 'street', 'avenue', 'boulevard']);
 
@@ -539,7 +539,7 @@ ${LIMIT_GLSL}`,
       const start = s;
       for (const v of edge) {
         pos[s * 3] = pos[v * 3]!;
-        pos[s * 3 + 1] = pos[v * 3 + 1]! - (this.land.arid ? CLIFF_SKIRT : 4);
+        pos[s * 3 + 1] = pos[v * 3 + 1]! - CLIFF_SKIRT;
         pos[s * 3 + 2] = pos[v * 3 + 2]!;
         col[s * 3] = col[v * 3]!;
         col[s * 3 + 1] = col[v * 3 + 1]!;
@@ -665,8 +665,7 @@ ${LIMIT_GLSL}`,
     for (const side of sides) {
       const first = s;
       for (const v of side) {
-        const down = this.land.arid ? CLIFF_SKIRT : 6;
-        pos.set([pos[v * 3]!, pos[v * 3 + 1]! - down, pos[v * 3 + 2]!], s * 3);
+        pos.set([pos[v * 3]!, pos[v * 3 + 1]! - CLIFF_SKIRT, pos[v * 3 + 2]!], s * 3);
         col.set([col[v * 3]!, col[v * 3 + 1]!, col[v * 3 + 2]!], s * 3);
         skirtOf[s] = v;
         s++;
@@ -686,9 +685,18 @@ ${LIMIT_GLSL}`,
     geo.setIndex(parts.flat());
     geo.computeVertexNormals();
     const normals = geo.getAttribute('normal') as BufferAttribute;
+    const up = new Vector3();
     for (let v = vx * vx; v < s; v++) {
       const top = skirtOf[v]!;
-      normals.setXYZ(v, normals.getX(top), normals.getY(top), normals.getZ(top));
+      up.fromBufferAttribute(normals, top);
+      // (Where the shore beyond is drawn finer, no triangle of this mesh meets this point to light it by, and the
+      // skirt under it was a black hole in the hillside.)
+      if (!up.lengthSq()) {
+        const fall = (d: number) => heights[top - d]! - heights[top + d]!;
+        up.set(fall(1), 2 * SCENERY_STEP, fall(vx)).normalize();
+        normals.setXYZ(top, up.x, up.y, up.z);
+      }
+      normals.setXYZ(v, up.x, up.y, up.z);
     }
     for (const idx of parts) {
       if (!idx.length) continue;

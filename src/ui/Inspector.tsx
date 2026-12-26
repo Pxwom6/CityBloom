@@ -7,12 +7,13 @@ import { PANELS, WAR, piece } from './parts';
 import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
-import type { Command } from '../sim/commands';
+import type { BulldozeTarget, Command } from '../sim/commands';
 import { useEffect, useState } from 'preact/hooks';
 import { MODULE, modulesFor } from '../data/modules';
 import { DENSITY_NAMES, INDUSTRY_TIER_NAMES, WEALTH_NAMES, ZONED_DEFS } from '../data/buildings';
 import type { BuildingDetails, CivicDetails } from '../sim/protocol';
 import { StadiumSeason, guestWords } from './Festivals';
+import { nameInSentence } from './warWords';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
@@ -118,23 +119,12 @@ function Mood({ value }: { value: number }) {
 function BulldozeButton(props: {
   name: string;
   refund: number;
-  target: Extract<Command, { type: 'bulldoze' }>['target'] & { id: number };
+  onConfirm: () => void;
   /** Civic buildings can be moved instead (M14). */
   onMove?: () => void;
   moveFee?: number;
 }) {
-  const game = useGame();
-  const order = useOneOrder();
   const [asking, setAsking] = useState(false);
-  // It closes once the thing is gone, and says why where it stays: the card went whatever the answer was. (In a room
-  // it is gone from sight at the press; where the room says no, the notice "Still there" comes with the reason.)
-  const clear = () =>
-    game.act({ type: 'bulldoze', target: props.target }).then((r) => {
-      if (!r.ok) return void game.toast(r.reason, 'bad');
-      game.audio?.play('bulldoze');
-      const { kind, id } = props.target;
-      if (game.selected?.kind === kind && game.selected.id === id) game.select(null);
-    });
   const refund = props.refund > 0 ? `refund $${props.refund.toLocaleString('en-US')}` : 'no refund';
   if (!asking)
     return (
@@ -159,7 +149,7 @@ function BulldozeButton(props: {
   return (
     <footer class="confirm" data-testid="bulldoze-confirm" role="alertdialog" aria-label="Confirm bulldozing">
       <p>
-        Bulldoze the {props.name.toLowerCase()}?{' '}
+        Bulldoze the {nameInSentence(props.name)}?{' '}
         {props.refund > 0 ? `The city gets $${props.refund.toLocaleString('en-US')} back. ` : ''}
         {touchScreen() ? 'Undo' : `Undo (${modKey('Z')})`} brings it back.
       </p>
@@ -172,12 +162,7 @@ function BulldozeButton(props: {
         >
           Keep it
         </button>
-        <button
-          class="btn danger"
-          data-testid="bulldoze-yes"
-          disabled={order.busy}
-          onClick={() => order.send(clear)}
-        >
+        <button class="btn danger" data-testid="bulldoze-yes" onClick={props.onConfirm}>
           <IconBulldozer />
           <span>Bulldoze</span>
         </button>
@@ -186,18 +171,29 @@ function BulldozeButton(props: {
   );
 }
 
+/** Bulldoze what the card is about. The card goes at once, and a refusal says why. */
+export function clearAway(game: Game, target: BulldozeTarget): void {
+  game.select(null);
+  void game.order({ type: 'bulldoze', target }).then((r) => {
+    if (r.ok) game.audio?.play('bulldoze');
+  });
+}
+
 /** Details of the selected building: who lives or works there, its mood and why. */
 export function Inspector() {
   const game = useGameUpdates(200);
   const shown = game.selected && `${game.selected.kind}:${game.selected.id}`;
-  // The sheet is up by the next frame, and the finger off the map: a phone's view moves what was tapped out
-  // from under it.
+  // Once the sheet is up, and the finger off the map, a phone's view moves what was tapped out from under it.
   useEffect(() => {
     if (!shown) return;
     // (The next one opens at its top: the card is the same, and kept how far down the last had been read.)
     const card = document.querySelector('#ui aside.inspector');
     if (card) card.scrollTop = 0;
-    const frame = requestAnimationFrame(() => game.clearOfSheet());
+    let frame = 0;
+    const look = () => {
+      frame = requestAnimationFrame(() => game.clearOfSheet() || look());
+    };
+    look();
     return () => cancelAnimationFrame(frame);
   }, [shown]);
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
@@ -284,7 +280,8 @@ function StopInspector({ id }: { id: number }) {
       <BulldozeButton
         name={tram ? 'tram stop' : 'bus stop'}
         refund={Math.round(TRANSIT.stopCost * 0.25)}
-        target={{ kind: 'stop', id }}
+        key={id}
+        onConfirm={() => clearAway(game, { kind: 'stop', id })}
       />
     </aside>
   );
@@ -1190,7 +1187,7 @@ function CivicInspector({ id }: { id: number }) {
           refund={d.refund}
           moveFee={moveFee(d.def, game.world.land)}
           onMove={() => game.tools.startMove(d.id, d.def)}
-          target={{ kind: 'civic', id: d.id }}
+          onConfirm={() => clearAway(game, { kind: 'civic', id: d.id })}
         />
       )}
     </aside>
@@ -1507,7 +1504,12 @@ function BuildingInspector({ id }: { id: number }) {
         </section>
       )}
       <MakeItMine what={{ building: d.id }} />
-      <BulldozeButton key={d.id} name={d.name} refund={0} target={{ kind: 'building', id: d.id }} />
+      <BulldozeButton
+        key={d.id}
+        name={d.name}
+        refund={0}
+        onConfirm={() => clearAway(game, { kind: 'building', id: d.id })}
+      />
     </aside>
   );
 }

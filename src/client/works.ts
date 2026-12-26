@@ -65,10 +65,14 @@ export class Works {
   private stored = new Map<string, number>();
   /** Taken away here: a list read off the device a moment before doesn't bring them back. */
   private gone = new Set<string>();
+  /** They have been read off the device: `list` has them all. */
+  here = false;
 
   /** They are read off the device when somebody first asks. */
   get ready(): Promise<void> {
-    return (this.coming ??= this.loadAll().catch(() => undefined));
+    return (this.coming ??= this.loadAll()
+      .catch(() => undefined)
+      .then(() => void (this.here = true)));
   }
 
   private async loadAll(): Promise<void> {
@@ -77,7 +81,13 @@ export class Works {
       .catch((): unknown[] => []);
     for (const raw of all) {
       const w = readWork(raw);
-      if (w) this.found(w);
+      if (!w) continue;
+      const had = this.works.get(w.id);
+      if (!had || had.at < w.at) this.found(w);
+      else {
+        this.know(w);
+        this.stored.set(w.id, w.at);
+      }
     }
     // The last changes, if the page went before they were in the database.
     const now = this.unfinished();

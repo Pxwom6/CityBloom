@@ -1,4 +1,4 @@
-import type { Recipe, Setting, Use } from '../models/kit/recipe';
+import { SNAP, type Recipe, type Setting, type Use } from '../models/kit/recipe';
 import { tileOfPiece, type Fit } from './catalogue';
 import {
   baysOf,
@@ -12,6 +12,7 @@ import {
   restAt,
   roofOf,
   scaled,
+  settle,
   STOREY,
   storeysOf,
   useOf,
@@ -96,6 +97,8 @@ const AS_TALL = new Set<Fit>(['sheet', 'pier']);
 export function change(uses: readonly Use[], i: number, next: Use): Use[] {
   const host = uses.map((_, k) => hostOf(uses, k));
   const out = [...uses];
+  /** What stands on something of another shape now. */
+  const loose = new Set<number>();
   const visit = (k: number, to: Use) => {
     const was = uses[k]!;
     out[k] = to;
@@ -142,6 +145,7 @@ export function change(uses: readonly Use[], i: number, next: Use): Use[] {
     const [oldTop, newTop] = [roofOf(then), roofOf(to)];
     const lift = (oldTop && newTop ? newTop.y - oldTop.y : newBox.y1 - oldBox.y1) || 0;
     for (const j of on) {
+      loose.add(j);
       const u = rigid(j);
       visit(
         j,
@@ -154,10 +158,8 @@ export function change(uses: readonly Use[], i: number, next: Use): Use[] {
     }
   };
   visit(i, next);
-  // What stands on a slope that moved under it is set down again.
-  if (out.some((u, k) => u !== uses[k]))
-    return out.map((u, k) => (k !== i && u !== uses[k] && pieceOf(u).sits === 'slope' ? reseat(out, k) : u));
-  return out;
+  // What stands on a slope that changed under it is set down again.
+  return out.map((u, k) => (loose.has(k) && pieceOf(u).sits === 'slope' ? reseat(out, k) : u));
 }
 
 function onNewWall(u: Use, before: ReturnType<typeof facesOf>['walls'], after: typeof before): Use {
@@ -172,9 +174,13 @@ function onNewWall(u: Use, before: ReturnType<typeof facesOf>['walls'], after: t
       .sort((a, b) => Math.abs(planeAt(a, u.at[1]) - to) - Math.abs(planeAt(b, u.at[1]) - to))[0];
   const w0 = near(before, c);
   if (!w0) return u;
-  // The wall that was the k-th from outside is still the k-th.
+  // The wall that was the k-th from outside is still the k-th. (Taller, it may have more of them, those of a hedge
+  // round its top: then the one most like it.)
   const order = (list: typeof before) => list.filter((w) => w.turn === turn).sort((a, b) => b.c - a.c);
-  const w1 = order(after)[Math.min(order(before).indexOf(w0), order(after).length - 1)];
+  const [was, is] = [order(before), order(after)];
+  const unlike = (w: typeof w0) =>
+    Math.abs(w.lean - w0.lean) * 20 + Math.abs(w.y0 - w0.y0) + Math.abs(w.c - w0.c) * 0.5;
+  const w1 = was.length === is.length ? is[was.indexOf(w0)] : is.sort((a, b) => unlike(a) - unlike(b))[0];
   if (!w1) return u;
   const fit = fitOf(u);
   const own = onWall(u);
@@ -287,7 +293,14 @@ export function remove(uses: readonly Use[], i: number): Changed {
     const roof = fit === 'cap' || fit === 'roundcap' || pieceOf(u).shelf === 'roofs';
     if (pieceOf(u).sits === 'wall' || isRing(u)) return away(k);
     if (body && !isBody(u) && (roof || !fit || GOES.has(fit))) return away(k);
-    if (isBody(u)) return along_(k, b.y0 - boxOf(u).y0);
+    if (isBody(u)) {
+      // (On another as well, a deck on two blocks: it stays where it is.)
+      const others = uses.filter(
+        (v, j) => j === k || (j !== i && host[j] !== i && host[j] !== k && isBody(v)),
+      );
+      if (hostOf(others, others.indexOf(u)) >= 0) return;
+      return along_(k, b.y0 - boxOf(u).y0);
+    }
     // Something on a roof that went: down to what the roof was on, or away with it if that is the grass.
     const left = uses.filter((_, j) => j === k || !gone.has(j));
     const y = reseat(left, left.indexOf(u)).at[1];
@@ -328,11 +341,17 @@ export function turnPiece(r: Recipe, i: number): Changed {
     }
     return { pieces: [...uses], i };
   }
-  const step = isBody(u) || pieceOf(u).shelf === 'roofs' ? 2 : 1;
+  const step = isBody(u) || isRing(u) || pieceOf(u).shelf === 'roofs' ? 2 : 1;
   const turn = wrap8((u.turn ?? 0) + step);
   const { turn: _t, ...rest } = u;
-  const next = keepIn(r, { ...rest, ...(turn ? { turn } : {}) });
-  return { pieces: tidyIn(r, change(uses, i, next)), i };
+  let q: Use = { ...rest, ...(turn ? { turn } : {}) };
+  // A roof goes on covering its walls: its ridge runs the other way. (And a cornice goes on round them.)
+  if ((fitOf(u) === 'cap' || isRing(u)) && has(u, 'w') && has(u, 'd') && isBody(uses[hostOf(uses, i)] ?? u)) {
+    const [w, d] = [n(settingsOf(u), 'w'), n(settingsOf(u), 'd')];
+    const over = withSetting(fitWidth(q, d), { w: d, d: w });
+    if (n(settingsOf(over), 'w') === d && n(settingsOf(over), 'd') === w) q = over;
+  }
+  return { pieces: moveIn(r, uses, i, keepIn(r, q)), i };
 }
 
 /** Narrower where the wall is (and a shop window wider), as it is set down on another one. */
@@ -356,31 +375,109 @@ export function fitted(u: Use, w: Pick<OnWall, 'u0' | 'u1' | 'y0' | 'y1'>): Use 
   return q;
 }
 
+/** How far these must go to be on the plot, all of them together (an awning that can reach less far is no reason). */
+function inTogether(r: Pick<Recipe, 'w' | 'd'>, uses: readonly Use[]): [number, number] {
+  const room = { x0: -Infinity, x1: Infinity, z0: -Infinity, z1: Infinity };
+  for (const u of uses) {
+    if (keepIn(r, u).at === u.at) continue;
+    const b = boxOf(u);
+    const [hw, hd] = [r.w / 2 + pastOf(u), r.d / 2 + pastOf(u)];
+    room.x0 = Math.max(room.x0, -hw - b.x0);
+    room.x1 = Math.min(room.x1, hw - b.x1);
+    room.z0 = Math.max(room.z0, -hd - b.z0);
+    room.z1 = Math.min(room.z1, hd - b.z1);
+  }
+  const by = (lo: number, hi: number) =>
+    lo > hi + 1e-6
+      ? 0
+      : lo > 1e-6
+        ? Math.ceil(lo / SNAP - 1e-6) * SNAP
+        : hi < -1e-6
+          ? Math.floor(hi / SNAP + 1e-6) * SNAP
+          : 0;
+  return [by(room.x0, room.x1), by(room.z0, room.z1)];
+}
+
+/**
+ * A piece put somewhere, and all that is on it with it. At the plot's edge they stop together: a roof reaches further
+ * than its walls, and pushed back on to the plot by itself it stood askew on them, and was no longer theirs.
+ */
+export function moveIn(
+  r: Pick<Recipe, 'w' | 'd'>,
+  uses: readonly Use[],
+  i: number,
+  next: Use,
+  /** Another plot: what is over its edge comes in with the rest, and gets no smaller till its own turn comes. */
+  fresh = false,
+): Use[] {
+  const to = change(uses, i, next);
+  const all = withDependants(uses, [i]);
+  const tidy = (list: Use[]) =>
+    fresh ? list : list.map((u, k) => (all.has(k) && !onPlot(u, r) ? keepIn(r, u) : u));
+  // (What hangs on a wall stays on it.)
+  if (pieceOf(next).sits === 'wall') return tidy(to);
+  const by = inTogether(
+    r,
+    to.filter((_, k) => all.has(k) && (k === i || fresh || onPlot(uses[k]!, r))),
+  );
+  // (But not past the other edge for the sake of what is on it.)
+  const back = backInside(boxOf(moved(next, by[0], 0, by[1])), r, pastOf(next)) ?? [0, 0];
+  const [dx, dz] = [by[0] + back[0], by[1] + back[1]];
+  return tidy(dx || dz ? change(uses, i, moved(next, dx, 0, dz)) : to);
+}
+
 /** Everything in the plot again, where turning or growing took something past its edge. */
 export const tidyIn = (r: Pick<Recipe, 'w' | 'd'>, uses: readonly Use[]): Use[] =>
   uses.map((u) => (onPlot(u, r) ? u : keepIn(r, u)));
 
-/** One more like it, beside it: in the next free bay of its wall, or next to it on the ground. */
+/** One more like it, beside it: in the next free bay of its wall, or next to it on the ground or the roof. */
 export function copy(r: Recipe, i: number): Changed {
   const uses = r.pieces;
   const u = uses[i]!;
+  const none = (say: string): Changed => ({ pieces: [...uses], i, say });
   if (pieceOf(u).sits === 'wall') {
     const spot = freeBay(uses, i);
     if (spot) return { pieces: [...uses, spot], i: uses.length };
     const w = wallOf(uses, i);
-    const step = shapeOf(u).box.x1 - shapeOf(u).box.x0 + 0.25;
+    const { box } = shapeOf(u);
+    const step = box.x1 - box.x0 + 0.25;
     const at = onWall(u);
     const mid = (at.u0 + at.u1) / 2;
-    const to = w && mid + step > w.u1 ? mid - step : mid + step;
-    const c = w ? hang(u, w, to, u.at[1]) : moved(u, 0.5, 0, 0);
+    const half = Math.min(step - 0.25, w ? w.u1 - w.u0 : 0) / 2;
+    const to = w && Math.min(w.u1 - half, Math.max(w.u0 + half, mid + step > w.u1 ? mid - step : mid + step));
+    // (As wide as its wall: there is no beside it.)
+    if (to !== null && Math.abs(to - mid) < 0.3) return none('There is no room for another on its walls');
+    const c = w ? hang(u, w, to!, u.at[1]) : moved(u, 0.5, 0, 0);
     return { pieces: [...uses, keepIn(r, c)], i: uses.length };
   }
+  const h = hostOf(uses, i);
+  if (h >= 0 && /cap$|^deck$/.test(fitOf(u) ?? '')) return none('Copy the walls: their roof comes along');
+  if (h >= 0 && isRing(u)) {
+    const [c, own] = [boxOf(uses[h]!), boxOf(u)];
+    for (const k of [1, -1, 2, -2, 3, -3]) {
+      const [y0, y1] = [own.y0 + k * STOREY, own.y1 + k * STOREY];
+      if (y0 < c.y0 || y1 > c.y1 + 0.05) continue;
+      if (uses.some((v) => isRing(v) && Math.abs(v.at[1] - u.at[1] - k * STOREY) < 0.3 && ringOf(v, u)))
+        continue;
+      return { pieces: [...uses, moved(u, 0, k * STOREY, 0)], i: uses.length };
+    }
+    return none('There is no room for another round it');
+  }
   const group = [...withDependants(uses, [i])].sort((a, b) => a - b);
+  const mine = (k: number) => group.includes(k);
   const b = boxOf(u);
   const [w, d] = [b.x1 - b.x0, b.z1 - b.z0];
-  const skip = (k: number) => isBase(uses[k]!, r) || (uses[k]!.p === 'ground' && u.p !== 'ground');
-  let best: [number, number] = [0.5, 0.5];
-  let least = Infinity;
+  const skip = (k: number) => k === h || isBase(uses[k]!, r) || (uses[k]!.p === 'ground' && u.p !== 'ground');
+  // What is on a roof stays on it if it can; past its edge it stands on what is under it there, never half over it.
+  const holds = (c: Use) => h < 0 || c.at[1] <= 0.3 || hostOf([...uses, c], uses.length) >= 0;
+  const stood = (c: Use): Use => {
+    if (h < 0) return c;
+    const q = isBody(u) ? c : settle(uses, u, c, mine);
+    if (!isBody(u) && holds(q)) return q;
+    return { ...c, at: [c.at[0], restAt(uses, c, mine), c.at[2]] };
+  };
+  let best: Use | null = null;
+  let least = 1000;
   for (const far of [1, 2, 3])
     for (const [dx, dz] of [
       [w + 0.25, 0],
@@ -388,16 +485,23 @@ export function copy(r: Recipe, i: number): Changed {
       [0, d + 0.25],
       [0, -d - 0.25],
     ] as const) {
-      const c = moved(u, dx * far, 0, dz * far);
-      const cost = (onPlot(c, r) ? 0 : 1000) + inTheWay(uses, boxOf(c), 0.02, skip) * 10 + far;
-      if (cost < least) [least, best] = [cost, [dx * far, dz * far]];
+      const c = stood(moved(u, dx * far, 0, dz * far));
+      if (!onPlot(c, r) || !holds(c)) continue;
+      const up = Math.abs(c.at[1] - u.at[1]);
+      const cost = inTheWay(uses, boxOf(c), 0.02, skip) * 10 + up * 4 + far;
+      if (cost < least) [least, best] = [cost, c];
     }
   // No room beside it: half across it, inside the plot, for the player to take from there.
-  if (least >= 1000) best = [b.x1 + 1 < r.w / 2 ? 1 : -1, 0];
-  const made = group.map((k) => moved(uses[k]!, best[0], 0, best[1]));
+  best ??= stood(moved(u, b.x1 + 1 < r.w / 2 ? 1 : -1, 0, 0));
+  const by = [0, 1, 2].map((k) => best!.at[k]! - u.at[k]!) as [number, number, number];
+  const beside = group.map((k) => moved(uses[k]!, ...by));
+  const [sx, sz] = inTogether(r, beside);
+  const made = beside.map((v) => moved(v, sx, 0, sz));
   const pieces = tidyIn(r, [...uses, ...made]);
   return { pieces, i: uses.length + group.indexOf(i) };
 }
+/** Do two of them go round the same body? */
+const ringOf = (a: Use, b: Use) => Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < 0.3;
 
 function freeBay(uses: readonly Use[], i: number): Use | null {
   const u = uses[i]!;
@@ -420,8 +524,9 @@ function freeBay(uses: readonly Use[], i: number): Use | null {
     .filter((s) => free(w, s, u.at[1]))
     .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
   if (across.length) return hang(u, w, across[0]!, u.at[1]);
-  // This storey is full: straight up, or the next wall round.
-  for (const k of [1, 2, -1])
+  // This storey is full: straight up, or the next wall round. (A way in is of no use upstairs.)
+  const fit = fitOf(u);
+  for (const k of fit === 'foot' || fit === 'front' || fit === 'step' ? [] : [1, 2, -1])
     if (free(w, mid, u.at[1] + STOREY * k)) return hang(u, w, mid, u.at[1] + STOREY * k);
   for (let k = 1; k < 8; k++)
     for (const v of facesOf(uses[w.i]!).walls)
@@ -534,7 +639,7 @@ export function repeat(r: Recipe, i: number, way: 'row' | 'up', by: number): Cha
     q = { ...q, at: [snap(u.at[0] + ax * (to - s)), u.at[1], snap(u.at[2] + az * (to - s))] };
   }
   q = pieceOf(u).sits === 'wall' ? q : keepIn(r, q);
-  return { pieces: change(uses, i, q), i };
+  return { pieces: moveIn(r, uses, i, q), i };
 }
 
 /** A row or a stack made into pieces of their own. */
@@ -592,10 +697,10 @@ export function nudge(
     if (pieceOf(u).sits !== 'ground' || u.at[1] > 0.3) {
       const alone = withDependants(uses, [i]);
       if (!isRing(u) && fitOf(u) !== 'cap' && fitOf(u) !== 'roundcap' && !isBody(u))
-        next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
+        next = settle(uses, u, next, (k) => alone.has(k));
     }
   }
-  return { pieces: tidyIn(r, change(uses, i, next)), i };
+  return { pieces: moveIn(r, uses, i, next), i };
 }
 
 /** To the middle of what it is on. */
@@ -613,10 +718,10 @@ export function toMiddle(r: Recipe, i: number): Changed {
     next = moved(u, (b.x0 + b.x1) / 2 - u.at[0], 0, (b.z0 + b.z1) / 2 - u.at[2]);
     if (h >= 0 && !isBody(u) && !isRing(u) && !/cap$/.test(fitOf(u) ?? '')) {
       const alone = withDependants(uses, [i]);
-      next = { ...next, at: [next.at[0], restAt(uses, next, (k) => alone.has(k)), next.at[2]] };
+      next = settle(uses, u, next, (k) => alone.has(k));
     }
   }
-  return { pieces: tidyIn(r, change(uses, i, next)), i };
+  return { pieces: moveIn(r, uses, i, next), i };
 }
 
 // ---- floors
@@ -659,13 +764,15 @@ const taller = (u: Use, by: 1 | -1): Use | null => {
   return null;
 };
 
+/** What every storey has again. */
+const BAYS = new Set<Fit | null>(['bay', 'storey', 'sill', 'shutter']);
+
 /** What a storey's piece becomes in the storey above it: a door or a shop window turns into windows. */
 function above(u: Use, w: OnWall): { u: Use; s: number; rise: number }[] {
   const fit = fitOf(u);
   const own = onWall(u);
   const mid = (own.u0 + own.u1) / 2;
-  if (fit === 'bay' || fit === 'storey' || fit === 'sill' || fit === 'shutter')
-    return [{ u: u.up ? (({ up: _u, ...rest }) => rest)(u) : u, s: mid, rise: NaN }];
+  if (BAYS.has(fit)) return [{ u: u.up ? (({ up: _u, ...rest }) => rest)(u) : u, s: mid, rise: NaN }];
   if (fit !== 'foot' && fit !== 'front') return [];
   const plain = useOf({ p: 'window', o: { w: 1.25, h: 1.5 } });
   const wide = own.u1 - own.u0;
@@ -697,8 +804,12 @@ export function addFloor(r: Recipe, prefer = -1): Changed {
     const own = onWall(u);
     const last = u.up ? u.at[1] + (u.up[0] - 1) * u.up[1] : u.at[1];
     if (Math.max(own.y0, last) < top - 0.35 && own.y1 < top + 1.2) return;
-    // Something that went up with the top edge isn't made twice.
-    if (pieces[k]!.at[1] > u.at[1] + 0.1) return;
+    // One that went up with the top edge is the new storey's: where it was there is another.
+    if (pieces[k]!.at[1] > u.at[1] + 0.1) {
+      const { up: _u, ...one } = u;
+      if (BAYS.has(fitOf(u))) added.push(one);
+      return;
+    }
     for (const a of above(u, w)) {
       const y = Number.isNaN(a.rise) ? last + up : top + up + a.rise;
       const c = hang(a.u, w, a.s, y);
@@ -727,6 +838,31 @@ export function addFloor(r: Recipe, prefer = -1): Changed {
   return { pieces: [...pieces, ...added], i: prefer };
 }
 
+/** The last floor of what stands on another block: it comes off that, and its roof comes down. */
+function offTheTop(r: Recipe, i: number, prefer: number): Changed {
+  const uses = r.pieces;
+  const under = hostOf(uses, i);
+  if (under < 0 || !isBody(uses[under]!) || !roofOf(uses[under]!))
+    return { pieces: [...uses], i: prefer, say: 'That is the last floor' };
+  // What is on its walls goes with it. (Something else on the block below: the roof stays as wide as it is.)
+  const host = uses.map((_, k) => hostOf(uses, k));
+  const gone = new Set(
+    uses.flatMap((u, k) => (host[k] === i && (pieceOf(u).sits === 'wall' || isRing(u)) ? [k] : [])),
+  );
+  const left = uses.filter((_, k) => !gone.has(k));
+  const at = left.indexOf(uses[i]!);
+  const [a, b] = [boxOf(uses[i]!), boxOf(uses[under]!)];
+  const alone = !host.some(
+    (h, k) =>
+      h === under && k !== i && !gone.has(k) && pieceOf(uses[k]!).sits !== 'wall' && !isRing(uses[k]!),
+  );
+  const to = alone ? { ...uses[under]! } : moved(uses[i]!, 0, b.y1 - a.y1, 0);
+  const pieces = change(left, at, to).filter((_, k) => k !== at);
+  const held = prefer < 0 || prefer === i ? -1 : left.indexOf(uses[prefer]!);
+  const hand = held > at ? held - 1 : held;
+  return { pieces, i: hand };
+}
+
 /** A floor off: its windows go, and the roof comes down. */
 export function dropFloor(r: Recipe, prefer = -1): Changed {
   const uses = r.pieces;
@@ -734,12 +870,13 @@ export function dropFloor(r: Recipe, prefer = -1): Changed {
   if (i < 0) return { pieces: [...uses], i: prefer, say: 'There are no floors yet' };
   const body = uses[i]!;
   const o = settingsOf(body);
+  const least = pieceOf(body).params.floors;
   const few = has(body, 'floors')
-    ? n(o, 'floors') <= 2
+    ? n(o, 'floors') <= (least && 'min' in least ? least.min : 1)
     : has(body, 'rows')
       ? n(o, 'rows') <= 1
       : n(o, 'h') < STOREY + 2;
-  if (few) return { pieces: [...uses], i: prefer, say: 'That is the last floor' };
+  if (few) return offTheTop(r, i, prefer);
   const next = taller(body, -1)!;
   const top = boxOf(next).y1;
   const gone = new Set<number>();
@@ -755,12 +892,7 @@ export function dropFloor(r: Recipe, prefer = -1): Changed {
       const { up: _u, ...rest } = u;
       return fits > 1 ? { ...rest, up: [fits, u.up[1]] as [number, number] } : rest;
     }
-    if (
-      (fit === 'bay' || fit === 'storey' || fit === 'sill' || fit === 'shutter' || !fit) &&
-      own.y1 > top + 0.05 &&
-      own.y0 > boxOf(body).y0 + 1.5
-    )
-      gone.add(k);
+    if ((BAYS.has(fit) || !fit) && own.y1 > top + 0.05 && own.y0 > boxOf(body).y0 + 1.5) gone.add(k);
     return u;
   });
   const left = kept.filter((_, k) => !gone.has(k));
@@ -774,9 +906,30 @@ export function dropFloor(r: Recipe, prefer = -1): Changed {
 /** The same building on another plot: its front stays at the front, and what doesn't fit is brought in. */
 export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
   if (r.w === w && r.d === d) return r;
+  const to = { ...r, w, d };
+  let room = { w, d };
+  let best = to;
+  let least = Infinity;
+  for (let k = 0; k < 3; k++) {
+    const pieces = brought(r, to, room);
+    const tidy = tidyIn(to, pieces);
+    const free = tidy.flatMap((u, j) => (pieceOf(u).sits === 'wall' && hostOf(tidy, j) < 0 ? [j] : []));
+    if (free.length < least) [least, best] = [free.length, { ...to, pieces: tidy }];
+    // An awning has no room before a wall brought to the very edge, and went into it: then the walls stop short.
+    const pushed = free.filter((j) => tidy[j] !== pieces[j] && hostOf(pieces, j) >= 0);
+    if (!pushed.length) break;
+    const short = (a: 0 | 2) =>
+      Math.max(...pushed.map((j) => Math.ceil(Math.abs(tidy[j]!.at[a] - pieces[j]!.at[a]) * 4 - 0.01) / 2));
+    room = { w: Math.max(w * 0.75, room.w - short(0)), d: Math.max(d * 0.75, room.d - short(2)) };
+  }
+  return best;
+}
+
+/** The pieces on the plot `to`, the walls no nearer its edge than `room` has it. */
+function brought(r: Recipe, to: Recipe, room: Pick<Recipe, 'w' | 'd'>): Use[] {
+  const { w, d } = to;
   const base = baseOf(r);
   const dz = snap((r.d - d) / 2);
-  const to = { ...r, w, d };
   let pieces = r.pieces.map((u, k) =>
     k === base
       ? { ...withSetting(u, { w, d }), at: [0, u.at[1], 0] as [number, number, number] }
@@ -787,27 +940,64 @@ export function onNewPlot(r: Recipe, w: number, d: number): Recipe {
   const huge: number[] = [];
   for (let k = 0; k < pieces.length; k++) {
     const u = pieces[k]!;
-    if (k === base || onPlot(u, to) || (pieceOf(u).sits === 'wall' && hostOf(pieces, k) >= 0)) continue;
-    const inside = keepIn(to, u);
-    pieces = change(pieces, k, inside);
+    const its = isBody(u) ? room : to;
+    if (k === base || onPlot(u, its) || (pieceOf(u).sits === 'wall' && hostOf(pieces, k) >= 0)) continue;
+    const inside = keepIn(its, u);
+    pieces = moveIn(to, pieces, k, inside, true);
     if (!backInside(boxOf(inside), to, pastOf(u))) huge.push(k);
   }
+  // (Nor is what hangs on a wall and is longer than the plot now that its wall has shrunk, a cow's spots; nor what
+  // was made so far from its own place that it would be gone the next time too.)
+  pieces.forEach((u, k) => {
+    const q = keepIn(to, u);
+    if (pieceOf(u).sits === 'wall' && !backInside(boxOf(q), to, pastOf(u))) huge.push(k);
+    else if (Math.abs(q.at[0]) > w / 2 + 1 || Math.abs(q.at[2]) > d / 2 + 1) huge.push(k);
+  });
   const gone = withDependants(pieces, huge);
-  if (huge.length) pieces = pieces.filter((_, k) => !gone.has(k));
-  return { ...to, pieces: tidyIn(to, pieces) };
+  return huge.length ? pieces.filter((_, k) => !gone.has(k)) : pieces;
 }
+
+const AS_BIG = 'That is as big as this plot takes';
 
 /** Bigger or smaller all round. */
 export function bigger(r: Recipe, i: number, k: number): Changed {
   const u = r.pieces[i]!;
-  const next = keepIn(r, scaled(u, k));
-  return { pieces: tidyIn(r, change(r.pieces, i, next)), i };
+  const to = scaled(u, k);
+  if (k > 1 && pieceOf(u).sits !== 'wall' && !backInside(boxOf(to), r, pastOf(u)))
+    return { pieces: [...r.pieces], i, say: AS_BIG };
+  const next = keepIn(r, to);
+  const pieces = moveIn(r, r.pieces, i, next);
+  if (k > 1 && crowded(r, i, next, pieces)) return { pieces: [...r.pieces], i, say: AS_BIG };
+  return { pieces, i };
 }
+/** Grown to the plot's edge, has it left something of its own no room: the awning before it, the dome over it? */
+const crowded = (r: Recipe, i: number, next: Use, is: readonly Use[]): boolean => {
+  const off = r.pieces.flatMap((u, k) =>
+    k !== i && is[k] !== u && hostOf(r.pieces, k) >= 0 && hostOf(is, k) < 0 ? [k] : [],
+  );
+  // (It would have stayed where it is with nothing but grass round the plot.)
+  const open = off.length ? change(r.pieces, i, next) : [];
+  return off.some((k) => hostOf(open, k) >= 0);
+};
 
 /** One setting of a piece changed. */
 export function setOne(r: Recipe, i: number, key: string, v: Setting): Changed {
   const next = keepIn(r, withSetting(r.pieces[i]!, { [key]: v }));
-  return { pieces: tidyIn(r, change(r.pieces, i, next)), i };
+  // As big as the plot already: it stays as it is, and doesn't get lower to be wider.
+  const [was, is] = [settingsOf(r.pieces[i]!), settingsOf(next)];
+  const sizes = Object.entries(pieceOf(next).params).flatMap(([k, p]) =>
+    p.kind === 'size' && !/^(eave|verge|out)$/.test(k) ? [k] : [],
+  );
+  if (typeof v === 'number' && v > n(was, key))
+    if (n(is, key) <= n(was, key) || sizes.some((k) => n(is, k) < n(was, k)))
+      return { pieces: [...r.pieces], i, say: AS_BIG };
+  // (Nor is it wider than the plot by a size nothing else brings it back from: how far out a ring of flowers goes.)
+  const fits = (u: Use) => backInside(boxOf(u), r, pastOf(u)) !== null;
+  if (!fits(next) && fits(r.pieces[i]!)) return { pieces: [...r.pieces], i, say: AS_BIG };
+  const pieces = moveIn(r, r.pieces, i, next);
+  if (typeof v === 'number' && v > n(was, key) && crowded(r, i, next, pieces))
+    return { pieces: [...r.pieces], i, say: AS_BIG };
+  return { pieces, i };
 }
 
 export { fitOver, wallsFacing };

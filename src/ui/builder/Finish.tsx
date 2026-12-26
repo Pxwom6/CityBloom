@@ -83,7 +83,7 @@ export function Finish({ studio, leave }: { studio: Studio; leave: () => void })
             value={name}
             data-testid="builder-name"
             onKeyDown={(e) => {
-              e.stopPropagation();
+              if (e.key !== 'Escape') e.stopPropagation();
               if (e.key === 'Enter') e.currentTarget.blur();
             }}
             onInput={(e) => {

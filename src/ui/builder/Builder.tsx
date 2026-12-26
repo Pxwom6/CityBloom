@@ -5,8 +5,9 @@ import { fromCode } from '../../builder/code';
 import { cardWide, pictureIn, rowsIn, trayRoom, type Screen } from '../../builder/room';
 import { fromText } from '../../builder/text';
 import { surprise } from '../../builder/surprise';
+import { letterKey } from '../../client/keys';
 import { readDesignFile, unpackRecipes } from '../../models/kit/pack';
-import { useGame } from '../hooks';
+import { useGame, useOwnPress } from '../hooks';
 import { IconBack, IconDice, IconMove, IconRedo, IconSun, IconTick, IconTrash, IconUndo } from '../icons';
 import { Coach } from './Coach';
 import { Looking } from './Code';
@@ -56,10 +57,8 @@ export function BuilderScreen() {
     } else if (on)
       void game.works.ready.then(() => {
         const w = game.works.get(on.work);
-        if (w) studio.resume(w, on.civic ?? null);
-        void studio.catchUp();
+        if (w) studio.carryOn(w, on.civic ?? null);
       });
-    else void studio.catchUp();
     // (Learn's lesson goes on as it opens, and as it closes.)
     studio.notify();
     return () => {
@@ -173,13 +172,14 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
       if (e.code === 'Escape') return (void studio.back(), done());
       if (studio.finishing || (studio.looking && !/^Arrow/.test(e.code))) return;
       const cmd = e.metaKey || e.ctrlKey;
-      if (cmd && e.code === 'KeyZ') {
+      const letter = cmd ? letterKey(e) : null;
+      if (letter === 'KeyZ') {
         if (e.shiftKey) z.redo();
         else z.undo();
         return done();
       }
-      if (cmd && e.code === 'KeyY') return (z.redo(), done());
-      if (cmd && e.code === 'KeyD') return (void z.copy(), done());
+      if (letter === 'KeyY') return (z.redo(), done());
+      if (letter === 'KeyD') return (void z.copy(), done());
       if (cmd || e.altKey) return;
       const eye = studio.view?.eye() ?? [0, -1];
       const arrows: Record<string, [number, number]> = {
@@ -203,14 +203,25 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
     return () => window.removeEventListener('keydown', onKey, true);
   }, [studio]);
 
+  const ownPress = useOwnPress(s);
   const { panel } = studio;
+  // (The pieces come up where Keep it was, under a friend's building. The shelves, where the way back from a panel was,
+  // are often what is wanted next, and quickly.)
+  const ownUnder = useOwnPress(studio.looking);
   const pull = (up: boolean) => {
     studio.roomy = up;
     lay.current();
     studio.notify();
   };
   return (
-    <div class="bld-desk" ref={root} data-shape="tall" data-hand={s.i >= 0} data-looking={studio.looking}>
+    <div
+      class="bld-desk"
+      ref={root}
+      data-shape="tall"
+      data-hand={s.i >= 0}
+      data-looking={studio.looking}
+      onClickCapture={ownPress}
+    >
       <canvas
         ref={canvas}
         class="bld-canvas"
@@ -315,7 +326,7 @@ function Desk({ studio, leave }: { studio: Studio; leave: () => void }) {
           pull={pull}
         />
       )}
-      <div class="bld-under" ref={under}>
+      <div class="bld-under" ref={under} onClickCapture={ownUnder}>
         {studio.looking ? (
           <Looking studio={studio} />
         ) : panel ? (
@@ -381,9 +392,16 @@ function BarButton(p: {
 function Bar({ studio }: { studio: Studio }) {
   const s = studio.session!;
   const panel = (id: PanelId) => ({ on: studio.panel === id, go: () => studio.open(id) });
+  const ownPress = useOwnPress(s.i < 0);
   if (s.i < 0)
     return (
-      <div class="bld-bar" role="toolbar" aria-label="The whole building" data-testid="builder-bar">
+      <div
+        class="bld-bar"
+        role="toolbar"
+        aria-label="The whole building"
+        data-testid="builder-bar"
+        onClickCapture={ownPress}
+      >
         <BarButton icon={IconFloor} label="Add floor" id="floor" disabled={s.empty} go={() => s.floor(1)} />
         <BarButton
           icon={IconMinus}
@@ -408,7 +426,13 @@ function Bar({ studio }: { studio: Studio }) {
       </div>
     );
   return (
-    <div class="bld-bar" role="toolbar" aria-label={s.nameOf()} data-testid="builder-bar">
+    <div
+      class="bld-bar"
+      role="toolbar"
+      aria-label={s.nameOf()}
+      data-testid="builder-bar"
+      onClickCapture={ownPress}
+    >
       <BarButton icon={IconSize} label="Size" id="size" {...panel('size')} />
       <BarButton icon={IconPaint} label="Colour" id="colour" {...panel('colour')} />
       <BarButton icon={IconTurn} label="Turn" id="turn" go={s.turn} />

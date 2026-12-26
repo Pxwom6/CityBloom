@@ -1,6 +1,6 @@
 import type { Recipe, Use } from '../models/kit/recipe';
 import { tileOfPiece, type Fit } from './catalogue';
-import { change, fitted, tidyIn } from './change';
+import { fitted, moveIn, tidyIn } from './change';
 import {
   baysOf,
   fitOver,
@@ -139,8 +139,8 @@ export function carry(r: Recipe, g: Grip, ray: Ray, eye: Eye, pull = PULL.usual)
         ? round(g, u, ray)
         : stood(r, g, u, ray, near);
   if (!to) return { pieces: [...g.pieces], i: g.i, on: hostOf(g.pieces, g.i) };
-  const next = keepIn(r, to);
-  let pieces = change(g.pieces, g.i, next);
+  let pieces = moveIn(r, g.pieces, g.i, keepIn(r, to));
+  const next = pieces[g.i]!;
   const [dx, dy, dz] = [next.at[0] - u.at[0], next.at[1] - u.at[1], next.at[2] - u.at[2]];
   if (g.along.size && (next.turn ?? 0) === (u.turn ?? 0))
     pieces = pieces.map((v, k) =>
@@ -236,7 +236,9 @@ export function placeOnWall(
   let h: number;
   if (fit === 'foot' || fit === 'front' || fit === 'step') {
     const steps = fit === 'step' && w.y0 < 0.3 && u.p !== 'bay' ? 0 : ground;
-    h = foot < ground + 1.1 ? steps : pulled(foot, floors.slice(1), pull * 2);
+    // (Upstairs it goes no higher than its wall.)
+    const top = Math.max(steps, w.y1 - box.y1);
+    h = foot < ground + 1.1 ? steps : Math.min(top, pulled(foot, floors.slice(1), pull * 2));
   } else if (fit === 'span') h = w.y1 - Math.max(0.02, box.y1 + (u.p === 'icing' ? 0 : 0.1));
   else if (fit === 'sheet' || fit === 'pier') h = w.y0;
   else {

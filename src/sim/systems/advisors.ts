@@ -2,7 +2,7 @@ import { isSilly } from '../../data/silly';
 import { ROAD_TYPES, isPlayerRoad, isRail } from '../../data/roads';
 import { WINTER } from '../../data/atom';
 import { WEATHER } from '../../data/climate';
-import { GARBAGE, SERVICES, UTILITIES, type CivicCategory } from '../../data/civic';
+import { GARBAGE, SERVICES, UTILITIES, type CivicCategory, type Utility } from '../../data/civic';
 import { MODULE } from '../../data/modules';
 import { ZONE_C, ZONE_I, ZONE_NONE, ZONE_R } from '../../data/zones';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
@@ -13,12 +13,12 @@ import { railTerminals } from './rail';
 import { railLinkOffered } from '../actions/railLink';
 import type { Sim } from '../sim';
 import { BState, type Building } from '../world/buildings';
-import { civicDef, civicOnline, type Civic } from '../world/civic';
+import { civicDef, civicOnline, civicTrucks, civicVehicles, type Civic } from '../world/civic';
 import { garbageCovered, garbageFull, trucksFor } from './garbage';
 import { crewed, engineAt, unpaid, waitingEmergencies } from './incidents';
 import { unploughable } from './ploughs';
 import { seasonEase, weatherUse, winterDepth } from './weather';
-import { coldestDay, powerOutlook, winterOutlook } from './utilities';
+import { cityMakes, coldestDay, powerOutlook, winterOutlook } from './utilities';
 import { emptyGround, hoursToEmpty } from './growth';
 import { fieldAt } from './pollution';
 import { junctionKind, junctionVC, segVC } from './traffic';
@@ -29,7 +29,7 @@ import { noLineWhy } from './transit';
 import { campaignOpen, councilUntil, monthsToVote, projectedShare } from './elections';
 import { ELECTIONS } from '../../data/elections';
 import { CIVIC } from '../../data/civic';
-import { capacity } from './region';
+import { capacity, dealStopped } from './region';
 import { noiseMood } from './noise';
 import type { DealResource } from '../../data/region';
 import { ledgerLabel } from '../../data/economy';
@@ -148,6 +148,34 @@ function worstSpot(
   return { x: best.x, z: best.z };
 }
 
+/** The departments whose money crews stations (each is a category of buildings too). */
+type Manned = 'fire' | 'police' | 'health' | 'education';
+
+/** Where a department's stations stand but are paid too little, another would stand as idle: what does help. */
+function budgetTooLow(sim: Sim, dept: Manned | Utility | 'garbage', so: string): string {
+  return `The ${dept} budget is at ${fundingPct(sim.state.economy, dept)}%, ${so}. Raise it in the Budget panel (Services).`;
+}
+
+/** What a utility's works give of what they could: as much as they are paid for. */
+const NO_MORE: Record<Utility, string> = {
+  power: 'and the plants give no more than that',
+  water: 'and the pumps give no more than that',
+  sewage: 'and the works take no more than that',
+};
+
+/**
+ * What to do about a utility the city hasn't enough of, where its budget is to blame: null where that would do at 100%,
+ * or gets less than half (at nothing, another plant gives nothing either).
+ */
+function utilityBudget(sim: Sim, u: Utility): string | null {
+  const eff = sim.fundingEff(u);
+  const { supply, demand } = sim.state.utilityStats[u];
+  if (eff >= 1 || supply >= demand) return null;
+  if (![...sim.state.civics.values()].some((c) => civicDef(c).output?.[u] && civicOnline(c))) return null;
+  if (eff >= 0.5 && supply + cityMakes(sim, u) * (1 / eff - 1) < demand) return null;
+  return budgetTooLow(sim, u, NO_MORE[u]);
+}
+
 /** Would `addModule` still put one of these on this building (the money apart)? */
 function takesModule(sim: Sim, c: Civic, id: string): boolean {
   const m = MODULE.get(id)!;
@@ -178,6 +206,14 @@ function garbageAdvice(sim: Sim, dirty: readonly Building[], overWater: boolean)
     return `Our trucks can’t reach ${cutOff === dirty.length ? 'them' : `${formatInt(cutOff)} of them`}. Connect their streets by road to a landfill or recycling centre, or build one there.${sim.graph().hasOneWay ? ' Where streets are one-way, a truck needs a way back too.' : ''}`;
   const trucks = open.reduce((n, c) => n + trucksFor(sim, c), 0);
   const out = open.reduce((n, c) => n + c.out, 0);
+  // (At no money at all "every truck" was out, of none, and a new one would have had no driver either.)
+  const bought = open.reduce((n, c) => n + civicTrucks(c), 0);
+  if (out >= trucks * 0.9 && trucks * 2 < bought)
+    return budgetTooLow(
+      sim,
+      'garbage',
+      `too little to send out ${trucks ? 'half of the trucks' : 'a truck'}`,
+    );
   if (out >= trucks * 0.9) {
     const roomy = open.filter((c) => takesModule(sim, c, 'garbageTruck'));
     const buy = !roomy.length
@@ -249,14 +285,6 @@ function cutOffText(sim: Sim, segs: readonly number[]): string {
   return `Nothing grows along ${them}, and services there reach nobody. Draw a road from one of ${their} ends to a street that reaches the highway${byWater && CIVIC.get('ferrypier') ? `, or join ${them} by ferry: a pier here, and one on such a street` : ''}.${empty}`;
 }
 
-/** The departments whose money crews stations (each is a category of buildings too). */
-type Manned = 'fire' | 'police' | 'health' | 'education';
-
-/** Where a department's stations stand but are paid too little, another would stand as idle: what does help. */
-function budgetTooLow(sim: Sim, dept: Manned, so: string): string {
-  return `The ${dept} budget is at ${fundingPct(sim.state.economy, dept)}%, ${so}. Raise it in the Budget panel (Services).`;
-}
-
 /** What to do about patients no ambulance is on its way to. */
 function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string {
   const all = [...sim.state.civics.values()].filter(
@@ -268,10 +296,12 @@ function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string 
     return `Ambulances don’t go by boat. Build a clinic on ${waiting === 1 ? 'the patient’s' : 'their'} side of the water.`;
   if (!stations.length) return 'There is no clinic or hospital to send one from. Build a clinic near homes.';
   let fleet = 0;
+  let bought = 0;
   let out = 0;
   for (const c of stations) {
     const all = crewed(sim, c);
     fleet += all;
+    bought += civicVehicles(c);
     out += Math.min(all, c.out);
   }
   if (!fleet) return budgetTooLow(sim, 'health', 'too little to crew an ambulance');
@@ -279,6 +309,7 @@ function ambulanceAdvice(sim: Sim, waiting: number, overWater: boolean): string 
   // two at home in a busy hour have only just come back.)
   if (out * 2 < fleet)
     return `The ambulances at home are too far away to be there in time. Build a clinic near ${waiting === 1 ? 'the patient' : 'them'}.`;
+  if (fleet * 2 < bought) return budgetTooLow(sim, 'health', 'too little to crew half of the ambulances');
   const bay = stations.some((c) => takesModule(sim, c, 'ambulanceBay'));
   return `${out >= fleet ? 'Every ambulance is' : 'Most ambulances are'} out. ${
     bay
@@ -410,7 +441,7 @@ export function advise(sim: Sim): Advice[] {
           advisor: 'utilities',
           severity: 1,
           title: `${plural(part.length, 'building')} short of ${u}`,
-          text: `${one ? 'It gets' : 'They get'} only part of the ${u} needed. ${overWater(part) ? `None comes by boat: build ${fix} on ${one ? 'its' : 'their'} side of the water.` : `Build ${fix} or connect ${one ? 'it' : 'them'} to one by road.`}`,
+          text: `${one ? 'It gets' : 'They get'} only part of the ${u} needed. ${overWater(part) ? `None comes by boat: build ${fix} on ${one ? 'its' : 'their'} side of the water.` : (utilityBudget(sim, u) ?? `Build ${fix} or connect ${one ? 'it' : 'them'} to one by road.`)}`,
           at: worstSpot(part),
           map: u,
         });
@@ -438,7 +469,7 @@ export function advise(sim: Sim): Advice[] {
       title: `${plural(without.length, 'building')} without ${u}`,
       text: down
         ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : down.limping ? `being repaired after a raid, at half its power (${calendarSpan(down.damage)} left)` : `being repaired (${calendarSpan(down.damage)} left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
-        : `${overWater(without) ? `None comes by boat: build ${fix} on their side of the water.` : `Build ${fix} or connect these buildings to one by road.`} ${when}`,
+        : `${overWater(without) ? `None comes by boat: build ${fix} on their side of the water.` : (utilityBudget(sim, u) ?? `Build ${fix} or connect these buildings to one by road.`)} ${when}`,
       at: worstSpot(dark.length ? dark : without),
       map: u,
       ...(soonest !== null ? { emptying: { why: 'utility' as const, hours: soonest } } : {}),
@@ -732,12 +763,14 @@ export function advise(sim: Sim): Advice[] {
   const seated = homes.reduce((a, b) => a + b.pop * EDUCATION.pupils[0]! * b.seat1, 0);
   if (pupils > 20 && seated / pupils < 0.7) {
     const unschooled = homes.filter((b) => b.seat1 < 0.5);
+    // (A high school has no place for them, whatever it is paid.)
+    const primary = [...s.civics.values()].some((c) => civicDef(c).service?.level === 1);
     out.push({
       advisor: 'education',
       severity: seated / pupils < 0.3 ? 2 : 1,
       title: `${plural(Math.round(pupils - seated), 'child', 'children')} without a school place`,
       text: `${
-        cut('education', 0.5)
+        primary && cut('education', 0.5)
           ? budgetTooLow(sim, 'education', 'too little to open half of the seats')
           : 'Build a primary school near them.'
       } Educated residents earn more and bring cleaner industry.`,
@@ -1208,6 +1241,8 @@ function regionAdvice(sim: Sim): Advice[] {
     for (const n of s.region.neighbours) {
       if (s.region.deals.some((d) => d.neighbour === n.id && d.resource === res && d.direction === 'buy'))
         continue;
+      // (One the city is fighting, or that stands under an embargo or sanctions, signs nothing.)
+      if (dealStopped(sim, n.id)) continue;
       const cap = capacity(sim, n, res, 'buy');
       if (cap > 0 && (!best || cap > best.cap)) best = { name: n.name, cap };
     }

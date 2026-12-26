@@ -28,7 +28,8 @@ import { probeModelFile } from '../client/modelCheck';
 import { shareOrDownload } from '../client/shareFile';
 import { touchScreen } from '../client/touchWords';
 import { NO_CUSTOM } from '../sim/rules';
-import { useGameUpdates } from './hooks';
+import { nameKeys } from '../client/keys';
+import { useGameUpdates, useOwnPress } from './hooks';
 import { customOff, placeOwn } from './ownBuildings';
 import { modelOfWork } from '../client/ownWork';
 import type { Work } from '../client/works';
@@ -86,6 +87,7 @@ export function MyBuildingsPanel() {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
+  const ownPress = useOwnPress(deleting);
   const fileInput = useRef<HTMLInputElement>(null);
   /** Which file is being looked at: what an earlier one turns out to be is for nothing. */
   const turn = useRef(0);
@@ -312,7 +314,7 @@ export function MyBuildingsPanel() {
           {list.length > 0 && <h3 class="buildings-from">From 3D files</h3>}
           {shown && !importing && <PreviewBox model={shown} look={look} setLook={setLook} />}
           {list.length > 0 && (
-            <ul class="buildings-list" data-testid="buildings-list">
+            <ul class="buildings-list" data-testid="buildings-list" onClickCapture={ownPress}>
               {list.map((m) => (
                 <li key={m.hash} class={`buildings-row ${shown?.hash === m.hash ? 'active' : ''}`}>
                   <button
@@ -348,11 +350,8 @@ export function MyBuildingsPanel() {
                       defaultValue={m.name}
                       data-testid="buildings-rename-input"
                       ref={(el) => el?.focus()}
-                      onKeyDown={(e) => {
-                        e.stopPropagation();
-                        if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                        if (e.key === 'Escape') setRenaming(null);
-                      }}
+                      // (A field taken away while it has the focus is left first: Escape kept the name.)
+                      onKeyDown={(e) => nameKeys(e, m.name)}
                       onBlur={(e) => {
                         const v = (e.target as HTMLInputElement).value;
                         setRenaming(null);
@@ -409,7 +408,9 @@ export function MyBuildingsPanel() {
                       <button
                         class="btn danger"
                         data-testid={`buildings-delete-yes-${m.hash}`}
-                        onClick={() => {
+                        onClick={(e) => {
+                          // (It stands where Delete was: a double tap on that only asks.)
+                          if (game.presses.again(e.timeStamp)) return;
                           setDeleting(null);
                           void game.buildings.remove(m.hash, game.looksInCity().includes(m.hash));
                         }}
@@ -712,13 +713,13 @@ export function LookChooser(props: { civicId: number; def: string }) {
           <option value="">The game's own</option>
           {options.map((m) => (
             <option key={m.hash} value={m.hash} disabled={off}>
-              {m.mine ? m.name : `${m.name} (${m.was ? 'as it was' : 'a friend’s'})`}
+              {m.mine ? m.name : `${m.name} (${m.stood ? 'an earlier one' : 'a friend’s'})`}
             </option>
           ))}
           {c.look && !wearing && <option value={c.look}>A friend's model (not here yet)</option>}
         </select>
       </label>
-      {hidden && wearing && !wearing.mine && !wearing.was && (
+      {hidden && wearing && !wearing.mine && !wearing.stood && (
         <p class="muted">Friends' buildings are hidden in My buildings: it shows as the game's own.</p>
       )}
     </div>

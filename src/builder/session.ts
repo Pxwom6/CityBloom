@@ -19,13 +19,12 @@ import {
   turnPiece,
   type Changed,
 } from './change';
-import { hasRoom, History, meterOf, type Meter, type Step } from './doc';
+import { alike, hasRoom, History, lowEnough, meterOf, type Meter, type Step } from './doc';
 import { behind, carry, grip, type Grip, type Held } from './drag';
 import { inSet, nameOf, paintAll, paintOne, pour, type PaintSet } from './paint';
 import { autoPlace, isBody, keepIn, newRoof, roofUnder, type Eye } from './place';
-import { baseOf, isBase, onPlot, withSetting } from './site';
+import { baseOf, isBase, isRing, onPlot, withSetting } from './site';
 import { cast, pieceOf, type Ray } from './shapes';
-import { recipeText } from './text';
 
 /**
  * One building being made: what the screen's buttons and the player's fingers do, one step after another, with
@@ -94,28 +93,21 @@ export class BuilderSession {
     this.onChange?.();
   }
 
-  /**
-   * The building as it is, where this is no other: the colour it has pressed again, a thing already in the middle sent
-   * there. That is no step, or the next undo would seem to do nothing, and what could be done again would be gone.
-   */
-  private orAsItIs(next: Recipe): Recipe {
-    const was = this.kept;
-    const { pieces } = was;
-    const all = next.pieces.length === pieces.length && next.pieces.every((u, k) => u === pieces[k]);
-    if (all && next.w === was.w && next.d === was.d && next.paint === was.paint) return was;
-    return recipeText(next) === recipeText(was) ? was : next;
-  }
-
   private take(c: Changed, tag = '', landed = false): boolean {
     const was = this.kept;
     if (c.say) this.say(c.say);
     // (What was changed is on the plot: past its edge, a friend's page would not make the building.)
     const before = new Set(was.pieces);
     const pieces = c.pieces.map((u) => (before.has(u) || onPlot(u, was) ? u : keepIn(was, u)));
-    const next = this.orAsItIs({ ...was, pieces });
-    const same = next === was;
+    const same = pieces.length === was.pieces.length && pieces.every((u, k) => u === was.pieces[k]);
+    const next = same ? was : { ...was, pieces };
     if (!same && !hasRoom(next, was)) {
       this.say('The plot is full: take something away first');
+      this.tell();
+      return false;
+    }
+    if (!same && !lowEnough(next, was)) {
+      this.say('That is as tall as it goes');
       this.tell();
       return false;
     }
@@ -225,7 +217,11 @@ export class BuilderSession {
     const t = TILE.get(tile);
     if (!t || this.grip) return false;
     this.history.rest();
+    const { pieces } = this.kept;
     const put = autoPlace(this.kept, t, eye, this.i);
+    // (A cornice where there is one just like it would not be seen, and be there.)
+    const like = isRing(put.pieces[put.i]!) ? pieces.findIndex((u) => alike(u, put.pieces[put.i]!)) : -1;
+    if (like >= 0) return this.take({ pieces, i: like, say: 'There is one there already' });
     return this.take({ pieces: put.pieces, i: put.i }, '', true);
   }
 
@@ -267,7 +263,7 @@ export class BuilderSession {
     if (this.grip) return;
     this.landed = -1;
     this.painted = true;
-    this.history.push({ recipe: this.orAsItIs(r), i: this.i }, tag);
+    this.history.push({ recipe: r, i: this.i }, tag);
     this.tell();
   }
   /** A part of the piece in hand in another colour: this one alone, or all like it. */
@@ -290,7 +286,7 @@ export class BuilderSession {
     if (this.grip) return;
     this.history.rest();
     this.landed = -1;
-    this.history.push({ recipe: this.orAsItIs(r), i: -1 });
+    this.history.push({ recipe: r, i: -1 });
     this.tell();
   }
   plot(w: number, d: number): void {

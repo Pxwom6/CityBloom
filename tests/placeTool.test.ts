@@ -5,6 +5,7 @@ import type { Game } from '../src/game';
 import type { Command } from '../src/sim/commands';
 import type { Vec2 } from '../src/sim/geom';
 import { Sim } from '../src/sim/sim';
+import { roadEndPose } from '../src/sim/world/civic';
 import { civicOutput } from '../src/sim/systems/utilities';
 import type { ToolHint, ToolPointer, ToolQuestion } from '../src/tools/tool';
 import { PlaceTool, givesHere } from '../src/tools/placeTool';
@@ -21,7 +22,7 @@ import { SHORE_HEIGHT } from '../src/data/world';
  */
 function rig(
   sim: Sim = newSim(),
-  lay = (sim: Sim, c: Vec2) => void road(sim, [c, { x: c.x + 480, z: c.z }], 'avenue'),
+  lay: (sim: Sim, c: Vec2) => void = (sim, c) => void road(sim, [c, { x: c.x + 480, z: c.z }], 'avenue'),
 ) {
   const c = connectPoint(sim);
   lay(sim, c);
@@ -110,6 +111,30 @@ describe('moving a building', () => {
     expect(seen.hint).toBeNull();
     expect(seen.foot).toBeNull();
     expect(seen.toasts).toHaveLength(1);
+  });
+
+  it('tells a finger what to do next, and a mouse by the words beside it', () => {
+    for (const pointerType of ['touch', 'mouse']) {
+      const { tool, game, seen } = rig();
+      Object.assign(game, { pointerType });
+      tool.startMove(1, 'wind');
+      expect(seen.toasts).toEqual(pointerType === 'touch' ? ['Tap where the wind turbines should go'] : []);
+    }
+  });
+});
+
+describe('what is being moved', () => {
+  it('is called what it is called everywhere else', async () => {
+    const { c, tool, seen, mouse, settle } = rig();
+    for (const [def, name] of [
+      ['militaryhq', 'military HQ'],
+      ['clinic', 'clinic'],
+    ] as const) {
+      tool.startMove(1, def);
+      tool.pointerMove(mouse(c.x + 200, c.z - 30));
+      expect(seen.hint!.text).toBe(`Move the ${name} · Esc to leave it`);
+      await settle();
+    }
   });
 });
 
@@ -472,6 +497,26 @@ describe('a river pump in hand', () => {
     expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
   });
 
+  it('isn’t held out over the pier that stands at the end of the street', async () => {
+    let shore = 0;
+    const sim = newSim({ seed: 'd', preset: 'river', sandbox: true });
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const { c, tool, seen, mouse, settle } = rig(sim, (sim, c) => {
+      shore = c.x;
+      while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+      const seg = road(sim, [c, { x: shore - 6, z: c.z }], 'street').created!.at(-1)!;
+      const end = roadEndPose(sim.net, seg, 1, CIVIC.get('ferrypier')!.d);
+      expect(sim.dispatch({ type: 'placeBuilding', def: 'ferrypier', ...end }).ok).toBe(true);
+    });
+    tool.setDef('riverpump');
+    // It stays where the mouse is, and says what it wants.
+    for (const dz of [-16, 16]) {
+      tool.pointerMove(mouse(shore - 30, c.z + dz));
+      await settle();
+      expect(seen.hint).toMatchObject({ tone: 'bad', text: expect.stringMatching(/its back to a river/) });
+    }
+  });
+
   it('stays on the mouse’s side of the road in a weekly challenge that keeps the old rule', async () => {
     // (Turned to the water there, it was refused on either side: "Can't build on water".)
     const def = Array.from({ length: 6 }, (_, k) => challengeFor(50 + k)).find((d) => d.preset === 'river')!;
@@ -533,6 +578,61 @@ describe('a ferry pier in hand', () => {
       if (clinic) expect(Math.abs(clinic.z - c.z)).toBeGreaterThan(10);
     },
   );
+
+  it('goes on past the end of the street with the finger on the end itself, or beside it', async () => {
+    let shore = 0;
+    const lay = (sim: Sim, c: Vec2) => {
+      shore = c.x;
+      while (sim.terrain.heightAt(shore, c.z) >= SHORE_HEIGHT) shore++;
+      road(sim, [c, { x: shore - 60, z: c.z }], 'street');
+      const end = { x: shore - 6, z: c.z };
+      road(sim, [{ x: shore - 60, z: c.z }, end], 'street');
+    };
+    const river = newSim({ seed: 'd', preset: 'river', sandbox: true });
+    river.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    const { sim, c, tool, seen, mouse, settle } = rig(river, lay);
+    for (const def of ['ferrypier', 'marina', 'fishingpier'])
+      for (const [dx, dz] of [
+        [-6, 0],
+        [-9, 1],
+        [-2, 2],
+        [-20, 14],
+        [-20, -14],
+      ] as const) {
+        tool.setDef(def);
+        tool.pointerMove(mouse(shore + dx, c.z + dz));
+        await settle();
+        expect(seen.hint?.tone, `${def} at ${dx}, ${dz}: ${seen.hint?.text}`).toBe('ok');
+      }
+    tool.setDef('ferrypier');
+    tool.pointerDown(mouse(shore - 6, c.z));
+    await settle();
+    const pier = [...sim.state.civics.values()].at(-1)!;
+    expect(Math.abs(pier.z - c.z)).toBeLessThan(1);
+    expect(pier.x).toBeGreaterThan(shore);
+  });
+
+  it('says that the water is too shallow where that is what is wrong, not that the street stops short', async () => {
+    const sim = Sim.create({ seed: 's1', preset: 'islands', sandbox: true });
+    sim.testMode = true;
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    // (Flats run out from the first island's east shore here.)
+    let shore = 500;
+    while (sim.terrain.heightAt(shore, 1140) >= SHORE_HEIGHT) shore++;
+    const { tool, seen, mouse, settle } = rig(sim, (sim) => {
+      const at = (back: number) => ({ x: shore - back, z: 1140 });
+      road(sim, [at(85), at(5)], 'street');
+    });
+    tool.setDef('ferrypier');
+    for (const dx of [-5, 14]) {
+      tool.pointerMove(mouse(shore + dx, 1140));
+      await settle();
+      expect(seen.hint).toMatchObject({
+        tone: 'bad',
+        text: expect.stringMatching(/^Too shallow for a boat/),
+      });
+    }
+  });
 
   it('says where its boats would go, and which roads they would join to the highway', () => {
     expect(givesHere({ info: {} })).toBe('');

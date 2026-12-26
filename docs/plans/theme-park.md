@@ -481,8 +481,9 @@ A minute, 8 km/h by itself, 15 alone, 18 with friends (`rides/gallop.ts`, pure).
 - **The horses are the city's, seen from near** (`src/models/park/galloper.ts`): they stand where the city has them, in its
   colours, and go up and down as it has them do. They have faces, names (Biscuit and Noodle are the first two), necks and jaws
   that move; those nobody rides are one mesh each. The pole is behind their rider's back and not before their nose.
-- **Under the tent** there are lamps, lit by day as well, stripes, a painted floor and an organ with its pipes in the middle:
-  the city's own has none of it, and from in there it was brown and grey.
+- **Under the tent** there are lamps, lit by day as well, stripes, a painted floor and an organ with its pipes in the middle,
+  on panels of cream and pink: the city's own has none of it, and from in there it was brown and grey. Whoever is on an inner
+  horse, right beside it, looks a little further out.
 - **The photo** is taken from the paving before the pair, both faces to the camera; from a little further round if somebody is
   on the inner horses, where no pole stands before anybody (looked for by reckoning, `tests/park/carousel.test.ts`).
 - **For whoever asked for less movement** the horse goes up and down by two fifths and doesn't rock.
@@ -509,7 +510,8 @@ them a new cup, and it begins again. Just under a minute (`rides/stir.ts`, pure;
 - **The teapot has been here longer than anybody:** spectacles, a moustache, and eyes that follow whichever cup makes the
   biggest mess. The first two cups with players are those on either side of its nose, so it looks at them.
 - **Three of the six cups have an inside** (`src/models/park/teacup.ts`), for twelve players; the others stay the city's own.
-- **The photo** is taken from above, a second after it first bubbles over, so everybody in it has a hat and both arms up.
+- **The photo** is taken from above, a second after it first bubbles over, so everybody in it has a hat and both arms up; from
+  between two of them, or one would show only the back of their head.
 - **What it costs:** nothing in the save, the protocol or the sim. The foam is one mesh, whatever it is made into. Pictures:
   `docs/screenshots/park-rides/teacups.jpg`.
 

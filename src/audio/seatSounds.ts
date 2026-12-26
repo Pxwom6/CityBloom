@@ -30,7 +30,10 @@ export type SeatSound =
   | 'snort'
   | 'crunch'
   | 'whinny'
-  | 'mwah';
+  | 'mwah'
+  | 'pop'
+  | 'froth'
+  | 'sneeze';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -218,6 +221,44 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
         breath: 0.25,
         vib: [5.6, 0.018],
       });
+  },
+  /** A bubble comes up, the higher the more of them there are. */
+  pop(k) {
+    const f = k.about(420 + 380 * k.how, 0.3);
+    k.tone(0, {
+      f: line(0, f * 0.7, 0.05, f * 1.9),
+      type: 'sine',
+      gain: 0.1 + 0.06 * k.how,
+      a: 0.004,
+      d: 0.06,
+    });
+  },
+  /** It all comes up at once, and over the rim. */
+  froth(k) {
+    k.puff(0, { colour: 'white', filter: 'bandpass', f: line(0, 1400, 0.5, 4200, 2.2, 3000), q: 0.6, gain: 0.3 * k.how, a: 0.15, hold: 1.1, d: 1.3 }); // prettier-ignore
+    for (let i = 0; i < 16; i++) {
+      const at = 0.04 + i * 0.09 + k.r() * 0.05;
+      const f = k.about(360 + i * 34, 0.25);
+      k.tone(at, { f: line(0, f * 0.7, 0.07, f * 2), gain: 0.16 * k.how, a: 0.004, d: 0.08 });
+    }
+  },
+  /** "Ah ... ah ... tchoo!", as a teapot does it. */
+  sneeze(k) {
+    for (const [at, f] of [
+      [0, 250],
+      [0.3, 300],
+    ] as const)
+      k.sing(at, { f: line(0, f, 0.2, f * 1.35), say: [[0, 'a']], gain: 0.3 * k.how, a: 0.03, hold: 0.08, d: 0.12, mouth: 0.8, breath: 0.45 }); // prettier-ignore
+    k.puff(0.66, { colour: 'white', filter: 'bandpass', f: line(0, 4200, 0.3, 1700), q: 0.8, gain: 0.5 * k.how, a: 0.005, hold: 0.06, d: 0.25 }); // prettier-ignore
+    k.sing(0.7, { f: line(0, 520, 0.28, 210), say: [[0, 'u']], gain: 0.4 * k.how, a: 0.01, hold: 0.1, d: 0.2, mouth: 0.8, breath: 0.3 }); // prettier-ignore
+    k.tone(0.72, {
+      f: line(0, 1300, 0.4, 700),
+      type: 'triangle',
+      gain: 0.07 * k.how,
+      a: 0.02,
+      hold: 0.15,
+      d: 0.3,
+    });
   },
   /** A pot on its bar, where it turns back. */
   creak(k) {

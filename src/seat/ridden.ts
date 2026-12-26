@@ -68,10 +68,12 @@ export interface Ridden {
   /** The button for both hands: to do it, and to stop. */
   readonly does: readonly [string, string];
   /** What is on that button, where it isn't two hands; and there is no bar to put them back on. */
-  readonly icon?: 'carrot';
+  readonly icon?: 'carrot' | 'wheel';
   readonly bare?: boolean;
   /** It matters to everybody when they press it: it counts from the next beat (`turns.ts`). */
   readonly beats?: boolean;
+  /** It spins: whoever wants to sit still while it does says so with a button of its own. */
+  steady?: boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
   now?(s: Sat): boolean;
   /** How far out what they sit in swings (radians), if it does. */
@@ -82,7 +84,7 @@ export interface Ridden {
   /** Metres a second, so many seconds into the round. */
   speedAt(t: number): number;
   /** The number in the corner, and what it counts. */
-  gauge(t: number, s: Sat): readonly [number, string];
+  gauge(t: number, s: Sat): readonly [number | string, string];
 
   /** Everything where it is at this moment. */
   place(a: Aboard): void;

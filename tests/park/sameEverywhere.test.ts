@@ -4,6 +4,7 @@ import { FakeClock } from '../../relay/tests/harness';
 import { RoomClock } from '../../src/net/roomClock';
 import { CAROUSEL, Gallop, type News } from '../../src/seat/rides/gallop';
 import { Watched } from '../../src/seat/rides/replay';
+import { bubblesOver, cupOf, OVER, SETTLES, Stir, TEA } from '../../src/seat/rides/stir';
 import { PLAIN } from '../../src/look/look';
 import { GONE, riderOf, Together, type Aboard } from '../../src/seat/together';
 import { beatOf, BEAT, DROPS, Heard, Own, SAID, sayable } from '../../src/seat/turns';
@@ -39,6 +40,9 @@ class Page {
   readonly clock: RoomClock;
   readonly heard = new Map<number, { w: StreetPlace; turns: Heard }>();
   readonly gallop = new Gallop(RIDE);
+  readonly stir = new Stir();
+  /** How often their own cup has bubbled over, as this page told them. */
+  over = 0;
   private readonly watched = new Watched();
   seat: Together | null = null;
   asked = 0;
@@ -55,6 +59,7 @@ class Page {
     private readonly room: () => number,
     private readonly say: (p: Page, m: object) => void,
     private readonly others: () => number,
+    private readonly what: 'horses' | 'cups',
   ) {
     this.zero = room() - Math.floor(roll() * 9e6);
     // (What time this device thinks it is: out by a little, and one in eight was set by hand.)
@@ -96,7 +101,8 @@ class Page {
       tell: (k) => page.say(page, { t: 'st', s: [Math.round(page.own()), 0, 0, 0, 0, 0, 6], k }),
     };
     const { heard } = this.clock;
-    this.seat = new Together(RIDE, ROUND, () => line, undefined, undefined, true);
+    const round = this.what === 'cups' ? TEA.seconds * 1000 : ROUND;
+    this.seat = new Together(RIDE, round, () => line, undefined, undefined, true);
     this.seat.beats = true;
     this.asked = this.own();
     this.say(this, { t: 'sg', a: 'due' });
@@ -120,7 +126,13 @@ class Page {
     const a = { all, t: this.t, dt, time: this.t, mine: seat.seat, left, told };
     const riders = this.watched.riders(a, 12, this.out);
     let drop = false;
-    gallop.to(this.t, riders, dt, (s, what) => {
+    if (this.what === 'cups')
+      this.stir.to(this.t, riders, (c) => {
+        if (c !== cupOf(seat.seat)) return;
+        this.over++;
+        drop = this.out;
+      });
+    else gallop.to(this.t, riders, dt, (s, what) => {
       this.news.push({ t: this.t, seat: s, what });
       if (what === 'kiss' ? s >> 1 === seat.seat >> 1 : what === 'crunch' && s === seat.seat) drop = true;
     }, { seat: seat.seat, out: this.out }); // prettier-ignore
@@ -139,6 +151,7 @@ function ride(
   kinds: readonly Kind[],
   press: (p: Page, roll: () => number) => boolean,
   till: number = CAROUSEL.seconds - 0.5,
+  what: 'horses' | 'cups' = 'horses',
 ) {
   const roll = dice(seed);
   const clock = new FakeClock();
@@ -175,6 +188,7 @@ function ride(
         () => clock.now(),
         say,
         () => kinds.length - 1,
+        what,
       ),
     ),
   );
@@ -335,5 +349,41 @@ describe('two friends, and more of them', () => {
     }
     expect(kissed).toBeGreaterThan(4);
     expect(not).toBeGreaterThan(4);
+  });
+});
+
+describe('friends round one wheel', () => {
+  /** Hands on it as soon as it lets them, more or less; and now and then somebody waves instead. */
+  const turns = (p: Page, roll: () => number) => {
+    const c = p.stir.cup(cupOf(p.seat!.seat));
+    const often = (every: number) => roll() < p.kind.frame() / 1000 / every;
+    if (p.out) return often(3.5);
+    return !bubblesOver(c) && c.ago > OVER + SETTLES * roll() && often(0.5);
+  };
+
+  it('have their cup as far round, as full and as often over the rim on all of their pages', () => {
+    let over = 0;
+    let least = 99;
+    for (let seed = 0; seed < 40; seed++) {
+      const pages = ride(seed + 900, mates(seed + 900, 2 + (seed % 4)), turns, TEA.seconds - 0.5, 'cups');
+      const [first] = pages;
+      const story = (p: Page) => [
+        ...p.stir.sums.done.map((o) => `${o.tick} ${o.seat} ${o.what}`),
+        ...p.stir.sums.now.cups.map((c) => `${c.times} ${c.round.toFixed(6)}`),
+      ];
+      // (By now it stands: whatever page is a moment ahead of the others has nothing more to show for it.)
+      for (const p of pages) {
+        expect(story(p), `round ${seed}, page ${p.id}`).toEqual(story(first!));
+        // Nobody is told twice, or left out.
+        expect(p.over).toBe(
+          first!.stir.sums.done.filter((o) => cupOf(o.seat) === cupOf(p.seat!.seat)).length,
+        );
+      }
+      const { times } = first!.stir.cup(0);
+      over += times;
+      least = Math.min(least, times);
+    }
+    expect(over).toBeGreaterThan(80);
+    expect(least).toBeGreaterThan(0);
   });
 });

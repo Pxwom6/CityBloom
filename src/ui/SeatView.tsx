@@ -38,6 +38,21 @@ const IconCarrot = () => (
     <path d="M15.6 8.4 15 3.8M16.2 7.8l3.6-3.4M15.9 8.600l4.500.6M10.2 11.6l2 1.8M7.6 15.6l1.5 1.3" />
   </svg>
 );
+/** A wheel, and which way to turn it. */
+const IconWheel = () => (
+  <svg {...line}>
+    <circle cx="12" cy="13" r="5.2" />
+    <circle cx="12" cy="13" r="1.2" />
+    <path d="M12 7.800v4M7.500 15.600l3.400-2M16.500 15.600l-3.400-2M3.200 11.500A9 9 0 0 1 17.600 5.800M18.400 2.200l-.6 3.900-3.900-.5" />
+  </svg>
+);
+/** An eye with a horizon that stays level. */
+const IconSteady = () => (
+  <svg {...line}>
+    <path d="M2.500 12S6 5.800 12 5.800 21.500 12 21.500 12 18 18.200 12 18.200 2.500 12 2.500 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </svg>
+);
 const IconOut = () => (
   <svg {...line}>
     <path d="M10 4H5v16h5M9.5 12H20M16 7.5l4.5 4.5L16 16.5" />
@@ -78,6 +93,7 @@ export function SeatView() {
       <Waits seat={s} />
       <Said seat={s} />
       {s.riding && <HandsUp seat={s} touch={touch} />}
+      {s.riding && s.on.steady !== undefined && <Steady seat={s} />}
       {s.riding && s.rounds < 2 && s.t < 6 && !s.mates.length && (
         <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
       )}
@@ -88,6 +104,30 @@ export function SeatView() {
       )}
       {phase === 'home' && <Home seat={s} touch={touch} />}
     </div>
+  );
+}
+
+/** On a ride that spins: whoever has had enough of it sits still, on this ride and all to come. (Or their system says so.) */
+function Steady({ seat: s }: { seat: ParkSeat }) {
+  const { game } = s;
+  const { steadySeat: on } = game.settings;
+  s.on.steady = on || s.calm;
+  if (s.calm) return null;
+  return (
+    <button
+      type="button"
+      class="seat-btn seat-steady"
+      data-testid="seat-steady"
+      aria-label="Steady view"
+      aria-pressed={on}
+      onClick={() => {
+        game.updateSettings({ steadySeat: !on });
+        game.drawNow();
+      }}
+    >
+      <IconSteady />
+      <span>{on ? 'Steady' : 'Dizzy?'}</span>
+    </button>
   );
 }
 
@@ -250,7 +290,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
       // (Enter on it, or a reader's own press: no finger went down first.)
       onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}
     >
-      {s.on.icon ? <IconCarrot /> : <IconHands up={s.handsUp} />}
+      {s.on.icon === 'carrot' ? <IconCarrot /> : s.on.icon ? <IconWheel /> : <IconHands up={s.handsUp} />}
       <span>{s.on.does[s.handsUp ? 1 : 0]}</span>
       {!touch && <kbd>Space</kbd>}
     </button>

@@ -97,6 +97,18 @@
   right: auto;
   left: calc(var(--in-left) + 0.4rem);
 }
+.seat-steady {
+  position: absolute;
+  left: calc(var(--in-left) + 0.2rem);
+  bottom: calc(var(--in-foot) + 0.25rem);
+}
+.seat-steady[aria-pressed='true'] {
+  background: #bfe8c6;
+}
+.seat-view[data-hand='left'] .seat-steady {
+  right: calc(var(--in-right) + 0.2rem);
+  left: auto;
+}
 .seat-speed {
   position: absolute;
   top: var(--in-top);

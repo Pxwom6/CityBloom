@@ -3,6 +3,7 @@ import { coasterOf, type ParkThing } from '../sim/park/plan';
 
 import { DROP } from './rides/drop';
 import { CAROUSEL } from './rides/gallop';
+import { TEA } from './rides/stir';
 import { SWAY } from './rides/sway';
 import { WHEEL } from './rides/way';
 
@@ -16,6 +17,7 @@ export function roundOf(t: Asked | undefined): number | null {
   if (t?.kind === 'tower') return DROP.seconds;
   if (t?.kind === 'ship') return SWAY.seconds;
   if (t?.kind === 'carousel') return CAROUSEL.seconds;
+  if (t?.kind === 'teacups') return TEA.seconds;
   if (t?.kind !== 'coaster' || !t.ring) return null;
   const { ride } = coasterOf(t.ring);
   return ride.stops ? null : ride.seconds;

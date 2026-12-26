@@ -63,6 +63,8 @@ export interface Settings {
    * effects through `Calm` (`src/render/calm.ts`).
    */
   reduceFlashes: boolean;
+  /** On a ride that spins, their own seat stays where it is, and what turns is the rest (`src/ui/SeatView.tsx`). */
+  steadySeat: boolean;
   /** The first-launch graphics check has run (or the player chose graphics settings first). */
   graphicsChecked: boolean;
   /** The preset that check picked for this device, if it ran. */
@@ -147,6 +149,7 @@ export const DEFAULT_SETTINGS: Settings = {
   leftHanded: false,
   lessonsDone: [],
   reduceFlashes: prefersReducedMotion(),
+  steadySeat: false,
   graphicsChecked: false,
   autoGraphics: null,
   crashReports: true,
@@ -396,6 +399,7 @@ export function parseSettings(raw: unknown): Settings {
       ? r.tutorialSeen.filter((t): t is string => typeof t === 'string').slice(0, 20)
       : [],
     reduceFlashes: bool(r.reduceFlashes, d.reduceFlashes),
+    steadySeat: bool(r.steadySeat, d.steadySeat),
     graphicsChecked: bool(r.graphicsChecked, d.graphicsChecked),
     autoGraphics: QUALITIES.includes(r.autoGraphics as Quality) ? (r.autoGraphics as Quality) : null,
     crashReports: bool(r.crashReports, d.crashReports),

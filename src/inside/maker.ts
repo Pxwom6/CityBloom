@@ -480,12 +480,12 @@ export class RoomMaker {
     return mine;
   }
 
-  /** What is made inside goes with a toy that is made already, though it isn't a place to put a finger. */
-  of(toy: number, make: () => void): void {
-    const before = [this.toyNow, this.cueNow] as const;
-    [this.toyNow, this.cueNow] = [toy, undefined];
-    this.far(make);
-    [this.toyNow, this.cueNow] = before;
+  /** What is made inside goes with a toy that is made already; a place to put a finger as well only if it is `near`. */
+  of(toy: number, make: () => void, near = false): void {
+    const before = [this.toyNow, this.cueNow, this.afar] as const;
+    [this.toyNow, this.cueNow, this.afar] = [toy, undefined, !near];
+    make();
+    [this.toyNow, this.cueNow, this.afar] = before;
   }
 
   /**

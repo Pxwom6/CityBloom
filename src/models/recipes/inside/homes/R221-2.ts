@@ -682,10 +682,10 @@ export const turnip = piece({
     ) as [number, number];
     // Each of them brings it up a good way: a rope does so much, and the turnip what the two of them do.
     const up = 0.56;
-    const risen = (make: () => void) =>
+    const risen = (make: () => void, near = false) =>
       m.of(ropes[0], () =>
         m.move({ k: 'open', way: [0, up, 0], time: 0.4 }, () =>
-          m.of(ropes[1], () => m.move({ k: 'open', way: [0, up, 0], time: 0.4 }, make)),
+          m.of(ropes[1], () => m.move({ k: 'open', way: [0, up, 0], time: 0.4 }, make), near),
         ),
       );
     risen(() => {
@@ -773,6 +773,8 @@ export const turnip = piece({
         },
         flat,
       );
+    }, true);
+    risen(() => {
       // And who is holding on underneath.
       m.at({ at: [0.02, -0.62, -0.38], deg: -8, scale: 0.92 }, () => {
         m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.75, 0.2], by: 0.16, every: 0.9 }, () =>

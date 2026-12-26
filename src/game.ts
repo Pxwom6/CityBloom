@@ -2532,6 +2532,10 @@ export class Game {
       const c = this.world.civics.get(sel.id);
       const d = c ? CIVIC.get(c.def) : undefined;
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
+    } else if (sel?.kind === 'dig' && this.dig.spot) {
+      // (As much of the lawn as the first hole would have.)
+      const { w, d } = CIVIC.get('dig')!;
+      rect = { ...this.dig.spot, hw: w / 2, hd: d / 2 };
     }
     this.renderer.ghost.showSelection(rect);
     // (What is told about a card comes with it, not two seconds later.)

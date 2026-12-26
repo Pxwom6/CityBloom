@@ -192,6 +192,10 @@ export class ToyPaint {
   lights(): void {
     this.lamps.value = Math.max(this.shade, byLamps.value);
   }
+  /** So bright, whatever the hour (for one with lamps of its own). */
+  shines(much: number): void {
+    this.lamps.value = much;
+  }
   readonly lamp = new MeshBasicMaterial({ vertexColors: true });
   dispose(): void {
     this.lit.dispose();

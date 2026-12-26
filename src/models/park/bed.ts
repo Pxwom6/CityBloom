@@ -15,7 +15,7 @@ import type { Coloured } from './train';
 export const BED = { seat: 1.06, aside: 0.4, hips: 0.86, long: 1.36, wide: 0.8, top: 0.75 } as const;
 /** What hangs over its middle: the box's foot, and where a cord ends before each seat (m from the middle; high). */
 export const BOX = { y: 2.08, half: 0.19, high: 0.3 } as const;
-export const CORD = { out: 0.5, aside: 0.36, y: 1.62 } as const;
+export const CORD = { out: 0.5, aside: 0.64, y: 1.6 } as const;
 /** Where its legs hang from, and how long they are with their slippers. */
 export const LEG = { x: 1.18, z: 0.62, y: 0.46 } as const;
 

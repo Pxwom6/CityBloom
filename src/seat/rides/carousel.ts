@@ -461,7 +461,7 @@ export class CarouselRide implements Ridden {
     const wants = brave ? `${this.horse} wants that carrot` : `${this.horse} and ${this.other}`;
     return `${Math.round(s.speed * 3.6)} km/h · ${wants}`;
   }
-  words(): { fact: string; said: string } {
+  words(brave: number): { fact: string; said: string } {
     const { ran, eaten, saved, kissed } = this.tally;
     const { horse, other } = this;
     const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
@@ -476,7 +476,7 @@ export class CarouselRide implements Ridden {
               ? 'One carrot was the price.'
               : saved
                 ? 'And you still have your carrot. Sneaky!'
-                : ran > CAROUSEL.seconds * 3.2
+                : brave > 1
                   ? 'And never got near that carrot.'
                   : 'No carrots, no hurry.';
     return { fact: `${horse} ran ${Math.round(ran)} metres`, said };

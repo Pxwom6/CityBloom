@@ -435,12 +435,13 @@ describe('what there is to see from a horse', () => {
     }
     expect(said).toEqual(['Crunch! There goes the carrot.']);
     expect(drops).toBe(1);
-    expect(r.words().fact).toMatch(/^Biscuit ran \d+ metres$/);
-    expect(r.words().said).toBe('One carrot was the price.');
+    expect(r.words(2).fact).toMatch(/^Biscuit ran \d+ metres$/);
+    expect(r.words(2).said).toBe('One carrot was the price.');
     // (And another round is another round.)
     r.place({ all: s.mates, t: 0, dt: 1 / 30, time: 50, mine: 0, eyes: true });
     r.place({ all: s.mates, t: 1, dt: 1 / 30, time: 51, mine: 0, eyes: true, out: true });
-    expect(r.words().said).toBe('No carrots, no hurry.');
+    expect(r.words(0).said).toBe('No carrots, no hurry.');
+    expect(r.words(3).said).toBe('And never got near that carrot.');
     r.dispose();
   });
 

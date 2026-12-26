@@ -70,11 +70,14 @@ test('drawn while the view is still on its way to the mark: the road is the one 
   const send = await touches(page);
   await page.touchscreen.tap(next.x, next.y);
   await page.touchscreen.tap(road.x, road.y);
-  // (The view has set off.)
+  // (The view has set off, and the mark has come out from under the tutorial's card: a finger that comes down within
+  // a few pixels of it presses the card, as the browser has it, and draws nothing.)
   await page.waitForFunction(
     ([x, y, z]) => {
       const p = window.__game!.worldToScreen(24, z!);
-      return Math.hypot(p.x - x!, p.y - y!) > 3;
+      const card = document.querySelector('[data-testid="tutorial"]')?.getBoundingClientRect();
+      const clear = !card || p.y > card.bottom + 12 || p.x > card.right + 12;
+      return clear && Math.hypot(p.x - x!, p.y - y!) > 3;
     },
     [was.x, was.y, z],
     { polling: 'raf' },
@@ -82,7 +85,14 @@ test('drawn while the view is still on its way to the mark: the road is the one 
   // (Pressed right on the mark: it is read off a picture that waits.)
   await holdFrames(page, true);
   const [a, b] = await ends(page, z);
+  await page.evaluate(() =>
+    addEventListener('pointerdown', (e) => (document.body.dataset.hit = (e.target as Element).tagName), {
+      capture: true,
+      once: true,
+    }),
+  );
   await send('touchStart', [{ ...a, id: 1 }]);
+  expect(await page.evaluate(() => document.body.dataset.hit)).toBe('CANVAS');
   await holdFrames(page, false);
   await frames(page, 2);
   const under = await screen(page, 24, z);

@@ -401,7 +401,8 @@ test('a send-in half written about a building that is deleted since is about one
   await page.getByTestId('tool-landmark').click();
   await page.getByTestId('place-mybuildings').click();
   await page.getByTestId(`buildings-delete-${barn}`).click();
-  await page.getByTestId(`buildings-delete-yes-${barn}`).click();
+  // (By its key: clicked as fast as a test clicks, the two are a double click, and that only asks.)
+  await page.getByTestId(`buildings-delete-yes-${barn}`).press('Enter');
   await expect.poll(async () => (await owned(page)).models.map((m) => m.hash)).toEqual([kiosk]);
   await submit();
   await expect(page.getByTestId('submit-line')).toHaveValue('Where the hay is kept');

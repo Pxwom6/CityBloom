@@ -1,7 +1,24 @@
 # PROGRESS
 
-## After Step Inside (branch `after-inside`, 26 December 2026): joined and tested
-For the update after that one, with `main` as it went live (4a1a9423) in it. Nine parts, joined on 18cb4ea1:
+## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
+For the update after the one below, from `main` as it is live (569dfea2). Four parts:
+- **`park-rides-2`**: five more rides to sit on, alone and with friends: the swing ship, the carousel, the teacups, the haunted
+  house (a scene of its own, drawn in place of the city: `GameRenderer.stage`) and the helter-skelter; friends who come late float in
+  by balloon; mends to the wheel and the tower (docs/plans/theme-park.md).
+- **`light-start`**: from the icon to playing in less time, most of all in Safari, where a new player's buildings were made nine
+  times over (docs/plans/light-feet.md, "From the icon to playing"). `scripts/vite-late.ts` stops a build that would do it again.
+- **`rooms-better`**: twenty rooms made again, things that take two to work, and every toy in every room within reach on foot
+  (docs/plans/inside-rooms.md; `tests/inside/onFoot.test.ts` walks to them all).
+- **`first-hour-2`**: the first hour played by touch and mended (docs/plans/first-hour-2.md): the Walk button is there when the card
+  speaks of it, a full street says so, dirty water is explained, a theme park from 1,000 residents, and "Step inside" can be switched
+  in a running city.
+- **Protocol 15** (`relay/protocol.ts`): `setWalk`, the host's alone, and the park's 1,000 residents. `STREET_PROTOCOL` stays 13,
+  saves stay at 35. Weekly challenges are as they were: no week has a park, and `setWalk` is refused while one is played.
+- **Where they meet**: switched off, "Step inside" takes players out of the haunted house as out of a room (`e2e/walk-switch.spec.ts`),
+  and the tutorial's last card offers a ride only where there is one to be had.
+
+## After Step Inside (branch `after-inside`): live since 26 December 2026 (pull request 35)
+The update after that one, with `main` as it went live (4a1a9423) in it. Nine parts, joined on 18cb4ea1:
 - **`hunt-panels`** (a1764fa9): on a phone every card keeps its name and its × in sight, the More menu's pictures have names, forces
   are counted out with − and +; a press the city refuses says why; no keys are named to somebody without any.
 - **`hunt-builder`** (6f0955ce): two tabs don't write over each other's buildings, an undo always takes something back, a building
@@ -27,8 +44,6 @@ For the update after that one, with `main` as it went live (4a1a9423) in it. Nin
 - **Older weeks are as they were**, shown against 18cb4ea1: three balance mayors end every week from 0 to 56 on the same city, hash for
   hash, and 32 careless runs of weeks 40 to 55 recorded there (fires, floods, one-way streets, undo) replay here to the same city.
   Of 32 such runs from week 56 on, three differ, as they should.
-- **Protocol 15**, for the next update (docs/plans/first-hour-2.md): `setWalk` (“Step inside” switched in a running city, the host's
-  alone) and a theme park from 1,000 residents. Challenges and saves are untouched by both.
 - **Checked on both Macs:** the whole unit suite (13,261 passed, 1 skipped), and once more with the threads and processors kept busy, as
   on a slow computer; the relay's live tests (28); the cross-browser test in Chromium and WebKit; the whole browser round on the graphics
   chip (495 tests; the two that failed raced the game, and wait for the thing itself now), with every spec of several players that the

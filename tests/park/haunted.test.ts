@@ -416,6 +416,18 @@ describe('in the house', () => {
         expect(hides, `${held}, ${seat}`).toBeLessThan(0.12);
         r.dispose();
       }
+    // From the second bed too, over the head of its own. (It is half as large from there: a fiftieth of the picture, all of it.)
+    for (const seat of [4, 6]) {
+      const mates = [0, 1, 2, 3, 5].map((q, i) => sitter(i + 2, q));
+      let monster = 0;
+      const r = sits({ seat, mates }, (q, cam, t) => {
+        if (t < 43) return;
+        monster = Math.max(monster, seenBy(cam, kinds(q, 5), 100).part('monster'));
+        return t < 43.3;
+      });
+      expect(monster, `${seat}`).toBeGreaterThan(0.01);
+      r.dispose();
+    }
   }, 60_000);
 
   it('a ghost comes right before one’s nose, and one’s friends’ faces are there all the way', () => {

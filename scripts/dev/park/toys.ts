@@ -49,6 +49,7 @@ export interface Shown {
 /** From a seat of the haunted house's bed, so many seconds into the round; or from anywhere, looking at something. */
 export interface Within {
   t: number;
+  /** (4 to 7: the second bed, by itself.) */
   seat?: number;
   /** Turned so far to the right, and up (radians). */
   turn?: number;
@@ -79,8 +80,9 @@ Object.assign(window, {
     g.add(...people.map((p) => p.group));
     const [at, look, m] = [new Vector3(), new Vector3(), new Matrix4()];
     list.forEach((o, i) => {
-      const { t, seat = 0 } = o;
-      const s = wayAt(t);
+      const { t } = o;
+      const seat = (o.seat ?? 0) % 4;
+      const s = wayAt(t) - ((o.seat ?? 0) > 3 ? 3.7 : 0);
       const boo = o.boo ? { place: o.boo[0], ago: o.boo[1], kind: o.boo[2] } : null;
       b.place({ ...{ at: inside(s), s, v: speedAt(t), time: t, ducks: 0, sleeps: 0, boo, wound: 1, stirs: 1 }, taken: [true, true, true, true], pulls: [0, 0, 0, 0], calm: false }); // prettier-ignore
       b.sits(seat, m);

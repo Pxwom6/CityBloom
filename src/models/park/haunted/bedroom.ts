@@ -69,12 +69,13 @@ export function bedroomShape(): Coloured {
   return c.done();
 }
 
+/** (Its head is no higher than that: those in the second bed look over it.) */
 function nest(c: Crayon): void {
   const [x, , z] = NEST.at;
   const { long, wide, top } = NEST;
   c.part('chestnut', (t) => {
     for (const [s, h] of [
-      [1, 2.15],
+      [1, 1.45],
       [-1, 1.25],
     ] as const) {
       // prettier-ignore
@@ -87,7 +88,7 @@ function nest(c: Crayon): void {
   });
   c.part('sunflower', (t) => {
     for (const [s, h] of [
-      [1, 2.15],
+      [1, 1.45],
       [-1, 1.25],
     ] as const)
       // prettier-ignore

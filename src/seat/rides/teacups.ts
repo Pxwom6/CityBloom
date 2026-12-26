@@ -397,6 +397,8 @@ export class TeacupsCarrier implements Carrier {
 }
 const HEAD = new Matrix4();
 
+/** From when on the button jumps for whoever hasn't touched it (s). */
+const NUDGES = 8;
 /** What is said when it bubbles over, time after time. */
 const SAYS = [
   'It bubbles over! Foam hats for all!',
@@ -453,7 +455,8 @@ export class TeacupsRide implements Ridden {
   now(s: Sat): boolean {
     const { stir } = this.carrier;
     const c = stir.cup(this.cup);
-    return !s.handsUp && !bubblesOver(c) && !settles(c) && stir.goes > 0.5 && c.times > 0;
+    // (And whoever hasn't found out by then what the button is for: without them it is a quiet cup of tea.)
+    return !s.handsUp && !bubblesOver(c) && !settles(c) && stir.goes > 0.5 && (c.times > 0 || this.heard > NUDGES); // prettier-ignore
   }
 
   place(a: Aboard): void {

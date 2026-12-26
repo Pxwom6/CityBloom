@@ -597,6 +597,44 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
 - **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in, on a phone's pace, is 208 ms, and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
+### All eight, one after another
+
+One look at all of them as somebody has who tries one after the other (26 December 2026). What a ride has to keep to so
+that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a round on each; a new ride goes on its list.
+
+- **One place for everything,** since the seat draws it and not the ride: "Get off" top left, the number top right, the one
+  big button under the right thumb, a hint in the middle at the bottom, "Dizzy?" across from the button where a ride spins.
+- **The button says what it does, with an exclamation mark, and what stops it without one:** "Hands up!" and "Hold on",
+  "Rock it!" and "Sit back", "Spin!" and "Let go". Twelve letters at the most. "Hands up!" is the same thing wherever it stands.
+- **Everybody is told once what there is to do.** The coaster was the only one that said nothing.
+- **A photo says a fact, a dot and something about them;** on two of the rides there was only the fact when nobody did anything.
+- **The wait is the same everywhere** (3 s alone, 7½ for a friend, 8 for "Again!"), because all of it is `Together`.
+  A round is between 26 and 69 seconds: the coaster 26 to 68, the helter-skelter 37, the tower 35, the ship 52, the haunted house 57,
+  the teacups 58, the carousel 62, the wheel 69.
+- **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
+  measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
+  the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
+  coaster's wind was hardly there in a phone's speaker, which plays nothing of its rumble, below 40 km/h (more than twice as strong now; on a phone it is still the quietest but one); and the landing in
+  the cushions was twice as loud as anything else.
+- **What friends do to each other.** On five of them there was something; on the three with "Hands up!" they only
+  sat together. So those have a hen now (`src/seat/hens.ts`): **whoever holds on as it falls away, while a friend has both hands up, gets a
+  hen on their head.** It leans over their forehead to look them in the eye, is on the photo and stays till they are home. If all
+  hands are up it has nowhere to sit. It goes by what the room heard of everybody's hands, as on the carousel, so it is on the same
+  head on every page (40 rounds of two to five friends with poor lines). Alone there is no hen.
+
+| Ride | What two friends do to each other |
+| --- | --- |
+| Coaster | Hands up side by side as it falls away; whoever holds on gets the hen |
+| Sunflower wheel | Lean in turns, opposite each other, until their pot swings further than one could make it |
+| Drop tower | Look at each other at the very top; then hands up, or the hen |
+| Swing ship | Up in the sky while the other is down by the grass; hands up, or the hen; both ends on one photo |
+| Carousel | Hold their carrots out at once, and the horses kiss; or dare each other to wait until one is gone |
+| Teacups | Turn the wheel together until it bubbles over, and put a new thing on each other's heads |
+| Haunted house | Pull the cord: "Boo!", the ghost jumps out before the other |
+| Helter-skelter | Bop each other with the mat, bump each other down the chute, pass the cat on, and race for the crown |
+
+A picture of each: `docs/screenshots/park-rides/all-eight.jpg`.
+
 ### Made while they get on
 
 A ride with a place of its own (`Stage`) isn't made at the press of "Ride it!", nor at its door, but a little with every

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { tellFestivals } from '../src/client/festivalsTold';
 import { TIPS, pickTip } from '../src/client/tutorial';
+import { ParkOpens } from '../src/client/parkOpens';
 import { newcomerNote, raidNote } from '../src/client/friendsWar';
 import { raidVerdict } from '../src/net/regionLink';
 import { LONG_COMMUTE } from '../src/data/balance';
@@ -318,6 +319,37 @@ describe('the README on what the region refuses a friend’s raid for', () => {
 });
 
 /** City Life's tips: each comes at the first of its thing, and none before. */
+describe('the theme park, open at a thousand', () => {
+  const looks = (peaks: number[], o: { taught?: boolean; may?: boolean; all?: boolean } = {}) => {
+    const p = new ParkOpens();
+    for (const peak of peaks) p.look({ peak, unlockAll: !!o.all }, !!o.taught, o.may ?? true);
+    return p;
+  };
+
+  it('is told to a city that comes to it past the tutorial, whose last card says it', () => {
+    expect(looks([640, 990]).now).toBe(false);
+    expect(looks([640, 990, 1_004]).now).toBe(true);
+    expect(looks([640, 990, 1_004], { taught: true }).now).toBe(false);
+  });
+
+  it('is no news to a city that opens with its thousand, nor where there is none to be had', () => {
+    expect(looks([1_300, 1_400, 5_000]).now).toBe(false);
+    expect(looks([1_000, 1_001]).now).toBe(false);
+    expect(looks([990, 1_004], { may: false }).now).toBe(false);
+    expect(looks([0, 1_004], { all: true }).now).toBe(false);
+  });
+
+  it('is told once, before the general tips that wait, and goes when its tool is taken up', () => {
+    const g = gameWith({ netMonthly: -1_200, population: 1_004 });
+    Object.assign(g, { parkOpens: looks([990, 1_004]) });
+    const t = pickTip(g, null, false, new Set());
+    expect(t?.id).toBe('parkOpens');
+    expect(pickTip(g, null, false, new Set(['parkOpens']))?.id).toBe('money');
+    (g.tools as { activeId: string }).activeId = 'park';
+    expect(pickTip(g, t, false, new Set(['parkOpens']))).toBeNull();
+  });
+});
+
 describe('tips for City Life', () => {
   const city = (o: {
     civics?: object[];

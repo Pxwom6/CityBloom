@@ -9,6 +9,7 @@ import { useGame, useGameUpdates } from './hooks';
 import { loadProfile, saveProfile, storedProfile, type Profile } from '../client/profile';
 import { prefersReducedMotion } from '../client/settings';
 import { touchScreen } from '../client/touchWords';
+import { walkSwitch } from '../client/wayDown';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import type { LineState } from '../net/session';
 import {
@@ -686,6 +687,20 @@ export function RoomPanel() {
               />
               <span>Custom buildings</span>
             </label>
+            {walkSwitch(game) === 'mine' && (
+              <label
+                class="check"
+                title="Walking and driving in the streets, and going indoors: off, whoever is down there comes up (also in Settings, Game)"
+              >
+                <input
+                  type="checkbox"
+                  checked={game.stepInside}
+                  data-testid="room-walk-toggle"
+                  onChange={(e) => game.setStepInside((e.target as HTMLInputElement).checked)}
+                />
+                <span>Step inside</span>
+              </label>
+            )}
           </div>
         )}
         <button class="shell-btn quiet" data-testid="room-leave" onClick={() => game.leaveRoom()}>

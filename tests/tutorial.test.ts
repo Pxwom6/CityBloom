@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { TIP_WORDS } from '../src/client/tipWords';
 import { TIPS, TUTORIAL, TUTORIAL_EVENTS, TUTORIAL_IDS, cardWords, wordsFor } from '../src/client/tutorial';
 import { LESSON, LESSONS } from '../src/client/lessons';
+import { ParkOpens } from '../src/client/parkOpens';
 import { TutorialRunner } from '../src/client/tutorialRunner';
 import { Game } from '../src/game';
 import { newCity, roomCity } from '../src/client/autosave';
@@ -25,7 +26,12 @@ interface Fake {
   manualSaves: number;
   tutorialSaw: Set<string>;
   world: {
-    stats: { population: number; utilities: { power: { supply: number; demand: number; unserved: number } } };
+    options: Record<string, never>;
+    stats: {
+      population: number;
+      peak: number;
+      utilities: { power: { supply: number; demand: number; unserved: number } };
+    };
     netState: {
       segments: Map<number, { id: number; type: string }>;
       blocks: Map<number, { zone: number[] }>;
@@ -55,7 +61,8 @@ function setup() {
     manualSaves: 0,
     tutorialSaw: new Set(),
     world: {
-      stats: { population: 0, utilities: { power: { supply: 0, demand: 0, unserved: 0 } } },
+      stats: { population: 0, peak: 0, utilities: { power: { supply: 0, demand: 0, unserved: 0 } } },
+      options: {},
       netState: { segments: new Map(), blocks: new Map(), nodes: new Map([[1, { x: 0, z: 0 }]]) },
       highway: { connect: 1 },
       civics: new Map(),
@@ -137,6 +144,7 @@ function real() {
     readOnly: false,
     health: { again: () => undefined },
     pageAway: { waits: false },
+    parkOpens: new ParkOpens(),
     client: { setSpeed: () => undefined },
     tools: { use: () => undefined },
     select: () => undefined,

@@ -233,6 +233,10 @@ export const TIP_WORDS: Readonly<Record<string, { title: string; short: string }
     title: 'Colours for your town',
     short: 'Try one on in the City panel, under Paint. It’s free.',
   },
+  parkOpens: {
+    title: 'Room for a theme park',
+    short: 'A thousand people! Lay out a theme park, draw a rollercoaster, and go down to ride it.',
+  },
   stepDown: {
     title: 'Go down there',
     short: 'Tap Walk: stroll, drive any car, go in at any door.',

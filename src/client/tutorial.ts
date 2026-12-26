@@ -12,6 +12,7 @@ import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
 import { festivalsTold } from './festivalsTold';
+import { takeToPark } from './parkOpens';
 import { lifeReady } from '../data/cityLife';
 import { STEP_TIPS, dressItUp, mateHere } from './stepTips';
 import { BState } from '../sim/world/buildings';
@@ -650,6 +651,18 @@ const wintry = (g: Game): boolean =>
   g.world.stats.weather.seasons && g.world.stats.weather.season === 'winter' && !g.world.stats.war?.diplomacy;
 
 export const TIPS: Tip[] = [
+  {
+    // (First of all: it is news, and the general ones have waited longer.)
+    id: 'parkOpens',
+    text:
+      'A thousand people, and room for a theme park. It is under Parks in the toolbar: draw a rollercoaster, ' +
+      'then go down and ride it.',
+    touch:
+      'A thousand people, and room for a theme park (Build, then Theme park). Draw a rollercoaster, and ride it.',
+    when: (g) => !!g.parkOpens?.now,
+    done: (g) => g.tools.activeId === 'park',
+    go: { label: 'Show me', run: takeToPark },
+  },
   ...STEP_TIPS,
   {
     id: 'shared',

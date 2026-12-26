@@ -7,6 +7,7 @@ import { ourSide, sideColours } from './render/sideColours';
 import { MapEditor } from './client/editor';
 import type { SimClient } from './client/simClient';
 import { Ahead, type AheadSound } from './client/ahead';
+import { ParkOpens, parkMay } from './client/parkOpens';
 import { canForesee, speaksOfAhead } from './sim/ahead';
 import { showTime } from './client/showTime';
 import type { ClientWorld } from './client/world';
@@ -4132,6 +4133,9 @@ export class Game {
     this.tutorial.endLesson();
   }
 
+  /** The city came to the size for a theme park just now (a tip says so). */
+  readonly parkOpens = new ParkOpens();
+
   /** Advance past tutorial steps the player has already done; show a tip whose moment has come. */
   private checkGuidance(): void {
     // (No card shows in photo mode: one that came stopped the city unseen, and flew the photographer's camera away.)
@@ -4139,6 +4143,7 @@ export class Game {
     this.tutorial.check();
     // Tips wait for the tutorial (where it isn't waiting itself), and come one at a time.
     const taught = this.tutorialHere && this.settings.tutorialStep >= 0;
+    this.parkOpens.look(this.world.stats, taught, parkMay(this) && !this.readOnly);
     if (!this.settings.tips || taught || this.tutorial.card()) return;
     const tip = this.pickTip(this, this.tip, !!this.screen || !!this.panel, new Set(this.settings.seenTips));
     if (tip === this.tip) return;

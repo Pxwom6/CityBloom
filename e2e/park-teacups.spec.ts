@@ -100,7 +100,7 @@ test('with a mate in the same cup: both turn it, and it is the same cup on both 
   await told;
   await expect(sam.getByTestId('seat-hands')).toContainText('Spin!');
   await sam.getByTestId('seat-hands').tap();
-  await Promise.all([ada, sam].map((p) => expect(p.getByText('Whoops! Too many bubbles again!')).toBeVisible({ timeout: 60_000 }))); // prettier-ignore
+  await Promise.all([ada, sam].map((p) => expect(p.getByText('Again! Now it’s beards!')).toBeVisible({ timeout: 60_000 }))); // prettier-ignore
 
   for (const p of [ada, sam]) await expect.poll(() => phase(p), { timeout: 90_000 }).toBe('home');
   // As many turns for both of them: each page has worked it out for itself.

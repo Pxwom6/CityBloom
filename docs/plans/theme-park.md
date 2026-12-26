@@ -519,10 +519,46 @@ them a new cup, and it begins again. Just under a minute (`rides/stir.ts`, pure;
 - **What it costs:** nothing in the save, the protocol or the sim. The foam is one mesh, whatever it is made into. Pictures:
   `docs/screenshots/park-rides/teacups.jpg`.
 
+### The haunted house
+
+A brass bed with rabbit slippers on its feet, two at either end, everybody's feet under one quilt, and it walks. In at the
+mouth, through a hall, a bathroom and somebody's tea to a bedroom where a monster is asleep; it wakes, screams, hides under its
+blanket and is sorry; and out under the cat flap. 57 seconds (`rides/bedway.ts`, `rides/ghosts.ts`, both pure;
+`rides/haunted.ts`, `rides/house.ts`, `rides/bed.ts`; shapes in `src/models/park/haunted`).
+
+- **Nothing in it wants to hurt anybody.** Everybody who lives there is at home and in the middle of something: a skeleton in
+  the bath with its ducks, a mummy on the loo with the newspaper ("Occupied!"), three ghosts whose tea goes straight through
+  them, a spider in roller skates that lifts its hat. No blood, no dead people, nothing that reaches for anybody, and the
+  monster is far more frightened than they are.
+- **The boo is what friends do to each other.** Over the bed hangs a box, and every seat has a cord with a bobble. Pull it, and
+  the ghost comes out on its spring in front of somebody else: another hat each time. It goes to whoever has had the fewest
+  so far, so nobody is picked on and nobody is left out, and the box takes 2.6 s to wind up again. With no friend in the bed the
+  park's guests do it to the player, three times, and are done by in turn.
+- **It comes near, not at them:** the ghost stops more than half a metre off, and has a friendly face.
+- **Its inside is a place of its own.** The house on the map is 8 m wide and the rooms are 20. So the picture changes over
+  as the bed goes through the mouth (`Stage` in `ridden.ts`): what is drawn from then on is the inside, and the city isn't.
+  That makes it cheaper than a ride out of doors. On the map the mouth is painted on, and a bed that went in stuck out of a
+  wall for most of a second. So the inside has the house's own front and side as well, with holes in them, and the change
+  comes a moment earlier (`src/models/park/haunted/outside.ts`).
+- **What there is to see turns their head** a little, whichever way they sit, as a friend would nudge them. Whoever has a
+  neighbour in the way leans forward to look past them. A finger always goes before it.
+- **Dark, but not black, and no flash.** Every room is lit in its own colour, lamps take a third of a second at the very
+  least to come up or go down, and none comes and goes more than three times in a second (a test holds them to it).
+- **"Dizzy?"** stops the waddle, halves the turns, and the ghost floats up instead of springing; for the friends nothing
+  changes. The same goes for whoever asked for less movement anywhere.
+- **The photo is one the monster takes,** at arm's length, while everybody screams. It is of that very moment, even for a page
+  that was put away meanwhile and comes back too late for it.
+- **From the street** the house's eyes follow the bed, a ghost shoots out of the chimney with every boo in there, and
+  names wait over the way in. The bathtubs of the city's own model stand behind the house while somebody rides.
+- **More than four** take a second bed that follows the first; it is only there when somebody sits in it.
+- **What it costs:** nothing in the save, the protocol or the sim. The rooms are made while they get on (77,500 triangles,
+  7.5 MB, about 50 ms on a laptop) and given back when they get off. 1.4 to 1.9 ms of work a frame in there, 2.5 outside.
+  Pictures: `docs/screenshots/park-rides/haunted.jpg`.
+
 ### The same on every page
 
-On the carousel and the teacups it matters when somebody does something with their hands: which nose is there first, how far
-round the cup is by now. Every page works that out for itself, and nobody is asked who is right (`src/seat/turns.ts`,
+On the carousel, the teacups and in the haunted house it matters when somebody does something with their hands: which nose is
+there first, how far round the cup is by now, whose ghost it was. Every page works that out for itself, and nobody is asked who is right (`src/seat/turns.ts`,
 `rides/replay.ts`; `tests/park/sameEverywhere.test.ts`).
 
 - **What was shared already is enough:** when the ride set out, and in every word of a friend's whether their hands are out.
@@ -556,5 +592,4 @@ getting off puts the player back beside it.
 
 ### Next
 
-- **Without a seat yet:** the helter-skelter and the haunted house (each would be a file in `src/seat/rides`), and the
-  dodgems, which are a game of their own: cars one steers, not a place one sits in.
+- **Without a seat yet:** the helter-skelter (it would be a file in `src/seat/rides`), and the dodgems, which are a game of their own: cars one steers, not a place one sits in.

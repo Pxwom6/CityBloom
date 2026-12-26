@@ -2,7 +2,7 @@
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
 //   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups|haunted] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
-//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
+//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) [--street --stand 4,2 --turn 0.3] (the last of them down in the street, so far back and aside of the station) [--near 45,0.6,0.2] (or on the map, so far off and from there) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -208,11 +208,28 @@ try {
     await ada.getByText('Mwah!').waitFor();
     await Promise.all(riders.map((p, i) => shot(p, `kiss-${PEOPLE[i][0]}`)));
   }
+  if (args.includes('--street')) {
+    // (The last of them watches it from the pavement beside the way in.)
+    const st = (await park(map)).stations[0];
+    await press(map, 'mates-ride-no');
+    const [back, aside] = opt('stand', '0,0').split(',').map(Number);
+    const at = { x: st.x - Math.cos(st.heading) * back - Math.sin(st.heading) * aside, z: st.z - Math.sin(st.heading) * back + Math.cos(st.heading) * aside, heading: st.heading + Number(opt('turn', '0')) }; // prettier-ignore
+    await map.evaluate(({ x, z }) => void window.__game.street.goDown({ x, z }), at);
+    await map.waitForFunction(() => window.__game.street.now()?.phase === 'on', null, { timeout: 60_000 });
+    await map.evaluate(({ x, z, heading }) => window.__game.street.put(x, z, heading), at);
+  }
+  if (args.includes('--near')) {
+    // (Or from the map, as near as that.)
+    const [distance, yaw, tilt] = opt('near').split(',').map(Number);
+    await press(map, 'mates-ride-no');
+    const { x, z } = (await park(map)).stations[0];
+    await map.evaluate((c) => window.__game.setCamera(c), { x, z, distance, yaw, tilt });
+  }
   for (const k of opt('at', '0.1,0.3,0.4,0.55,0.7').split(',').map(Number)) {
     await until(ada, (o) => o.seat.t >= k * seconds, `${k} of the round`);
     await Promise.all([...riders, ...(map ? [map] : [])].map((p, i) => shot(p, `at-${Math.round(k * 100)}-${p === map ? 'map' : PEOPLE[i][0]}`))); // prettier-ignore
   }
-  if (map) {
+  if (map && !args.includes('--street') && !args.includes('--near')) {
     for (const [i, yaw] of [0.6, 2.4, 4.2].entries()) await beside(yaw, `train-${i}`);
     await press(map, 'mates-ride-no');
     await beside(1.5, 'train-3');

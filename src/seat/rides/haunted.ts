@@ -53,8 +53,9 @@ const NECK = { round: 1.25, up: 0.5 } as const;
 const TURNS = { wide: 0.45, tall: 0.75, calm: 0.4 } as const;
 /** So far forward somebody leans at most to see past their neighbour (m). */
 const LEANS = 0.36;
-/** Over the chimney: where the names are while they are in there (m, about the house). */
-const CHIMNEY = new Vector3(-2.9, 12.7, 0.7);
+/** Over the way in, on the edge of the roof: where the names are while they are in there (m, about the house). They keep off
+ * the chimney, where there is something to see just then. */
+const PORCH = new Vector3(0.6, 7.2, -4.2);
 /** So much higher than ever the ghost in the chimney shoots up (its own ups and downs are 1). */
 const SHOOTS = 1.6;
 
@@ -265,7 +266,8 @@ export class HauntedCarrier implements Carrier {
     const boo = out ? during(out.ago, BOO.falls, BOO.falls + 0.2, BOO.falls + 0.7, GONE) : 0;
     const big = during(t, FRIGHT.up, FRIGHT.up + 0.25, FRIGHT.up + 2, FRIGHT.up + 3);
     const { swing = 0 } = all[turns.ghost]!;
-    angles[turns.ghost] = swing * (Math.sin(time * 1.9) * (1 - 0.7 * Math.max(boo, big)) + SHOOTS * Math.max(boo, big * 1.5)); // prettier-ignore
+    // (It goes up as the angle goes down: `Model.bob`.)
+    angles[turns.ghost] = swing * (Math.sin(time * 1.9) * (1 - 0.7 * Math.max(boo, big)) - SHOOTS * Math.max(boo, big * 1.5)); // prettier-ignore
     angles[turns.bats] = (this.stood[turns.bats] ?? 0) + time * 1.1;
     all.forEach((q, i) => q.on && q.swing && (angles[i] = q.swing * Math.sin(time * 5 + i * 2)));
     // The bathtubs wait behind the house: the bed goes over their rails.
@@ -369,7 +371,7 @@ export class HauntedCarrier implements Carrier {
 
   over(seat: number, out: Vector3): Vector3 {
     const bed = this.beds[bedOf(seat)];
-    if (!bed || !this.shown(bedOf(seat))) return out.copy(CHIMNEY);
+    if (!bed || !this.shown(bedOf(seat))) return out.copy(PORCH);
     bed.sits(seat % TO_A_BED, M, true);
     return out.set(0, 1.25, 0).applyMatrix4(M);
   }

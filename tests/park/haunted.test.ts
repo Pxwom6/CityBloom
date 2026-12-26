@@ -263,7 +263,9 @@ describe('from the street', () => {
         expect(Math.hypot(at.x - p.x, at.z - p.z)).toBeLessThan(0.08);
       } else {
         hidden++;
-        expect(over.y).toBeGreaterThan(11);
+        // Over the way in; and never before the chimney, where the ghost comes out.
+        expect(over.y).toBeGreaterThan(6.5);
+        expect(over.y).toBeLessThan(8);
         expect(s > MOUTH && s < FLAP).toBe(true);
       }
       expect(c.house).toBeNull();
@@ -301,6 +303,29 @@ describe('from the street', () => {
     }
   });
 
+  it('the ghost in the chimney shoots up with every boo in there, higher than it ever goes by itself', () => {
+    const { picture, by } = drawn();
+    const c = new HauntedCarrier(thing, picture);
+    const all = [sitter(2, 0), sitter(3, 1)];
+    const ghost = turns.findIndex((q) => Math.abs(q.at[0]) > 100);
+    const [at, spot] = [new Matrix4(), new Vector3()];
+    let [idle, booed, big] = [0, 0, 0];
+    for (let t = 0; t < HAUNT.seconds; t += 1 / 30) {
+      all[0]!.hands = t > 12 && t < 14;
+      c.show({ all, t, dt: 1 / 30, time: t + 1 });
+      const [x, y, z] = turns[ghost]!.at;
+      at.makeRotationZ(by.get(c)![ghost]!).setPosition(x, y, z);
+      const up = spot.set(-2.9 - x, 9.9 - y, 0.7 - z).applyMatrix4(at).y - 9.9;
+      if (c.ghosts.out(t)) booed = Math.max(booed, up);
+      else if (t < FRIGHT.up) idle = Math.max(idle, up);
+      else big = Math.max(big, up);
+    }
+    expect(idle).toBeLessThan(1.05);
+    expect(booed).toBeGreaterThan(idle + 0.4);
+    expect(big).toBeGreaterThan(booed + 0.4);
+    c.dispose();
+  });
+
   it('friends’ names are there for whoever watches', () => {
     const world = {
       buildings: new Map([[1, { x: 100, z: 0 }]]),
@@ -320,8 +345,8 @@ describe('from the street', () => {
       r.frame([seen(2, 0), seen(3, 1)], t * 1000, 0.1, { x: 0, z: 30 }, null);
       const [a, b] = [r.spot(2)!, r.spot(3)!];
       expect(a.y).toBeGreaterThan(1.6);
-      // (One over the other, while they are both over the chimney.)
-      if (a.y > 11) expect([a.nth, b.nth].sort()).toEqual([0, 1]);
+      // (One over the other, while they are both over the way in.)
+      if (a.y > 6) expect([a.nth, b.nth].sort()).toEqual([0, 1]);
     }
     r.frame([], 0, 0.1, { x: 0, z: 30 }, null);
     expect(by.size).toBe(0);

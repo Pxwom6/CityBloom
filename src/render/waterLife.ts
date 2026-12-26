@@ -827,7 +827,7 @@ export class WaterLifeRenderer {
         if (ferry.add(o.x, y, o.z, o.heading, 1, WHITE, roll, pitch) && this.lights.lit > 0) {
           this.lamps(ferry, FERRY_LAMPS, o.dir < 0);
           const [u, v] = [Math.cos(o.heading) * 10, -Math.sin(o.heading) * 10];
-          this.lights.pools.pool(o.x, 0, o.z, u, v, 6, WARM, 0.26 * this.lights.lit, true);
+          this.lights.pools.pool(o.x, 0, o.z, u, v, 6, WARM, 0.5 * this.lights.lit, true);
         }
         const { leg, d, dir } = o;
         const L = run.legs[leg]!.length;

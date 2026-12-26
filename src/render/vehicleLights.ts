@@ -73,7 +73,8 @@ export class VehicleLights {
   private strength = 0;
   private pos = new Float32Array(MAX * 3);
   private col = new Float32Array(MAX * 3);
-  private big = new Float32Array(MAX).fill(1);
+  /** How big each is, in lamps of a car; 0 for whatever is on the roads. */
+  private big = new Float32Array(MAX);
   private glow = { value: 0 };
   /** Their light on the water and on a runway. */
   readonly pools = new GlowPools();
@@ -110,8 +111,11 @@ export class VehicleLights {
             vCol = color;
             vec4 mv = modelViewMatrix * vec4(position, 1.0);
             gl_Position = projectionMatrix * mv;
-            // (From far off a big lamp is still a bigger dot than a car's.)
-            gl_PointSize = max(1.4 + 0.6 * aBig, 0.9 * aBig * uScale / max(1.0, -mv.z));
+            // (A dot of two pixels at least on the roads; what flies and sails is alone out there, and shows on any
+            // screen as it does on a phone's.)
+            float big = aBig > 0.0 ? aBig : 1.0;
+            float least = aBig > 0.0 ? (1.4 + 0.6 * aBig) * clamp(uScale / 470.0, 1.0, 2.2) : 2.0;
+            gl_PointSize = max(least, 0.9 * big * uScale / max(1.0, -mv.z));
             // (Down in the street a car may brush by the camera: its lamps don't fill the picture.)
             vCol *= smoothstep(1.0, 3.2, -mv.z);
           }`,
@@ -211,7 +215,7 @@ export class VehicleLights {
     r: number,
     g: number,
     b: number,
-    big = 1,
+    big = 0,
     most = ON_ROADS,
   ): void {
     if (this.count >= most) return;

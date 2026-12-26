@@ -322,10 +322,11 @@ export class PortRenderer {
     lit.wink! *= wink * o.size;
     lit.ahead! *= o.size;
     lights.shine(PLANE_LAMPS, this.m.elements, 0, lit);
-    const low = 1 - o.y / LIGHTS_UP;
+    // Further ahead and wider the higher it is, and only where the airport is: past its fence the ground is another.
+    const far = lit.ahead! > 0.5 ? 34 + o.y * 1.6 : 24;
+    const on = (146 - Math.abs(o.x + Math.cos(o.h) * far)) / 26;
+    const low = Math.min(1 - o.y / LIGHTS_UP, on, 1);
     if (low <= 0 || !lit.ahead) return;
-    // Further ahead and wider the higher it is.
-    const far = 34 + o.y * 1.6;
     const long = 20 + o.y * 0.5;
     const [ux, uz] = [Math.cos(heading), -Math.sin(heading)];
     lights.pools.pool(
@@ -419,7 +420,7 @@ export class PortRenderer {
             this.lit.deck = o.size;
             lights.shine(SHIP_LAMPS, this.m.elements, 0, this.lit);
             const [ux, uz] = [Math.cos(yaw + o.h), -Math.sin(yaw + o.h)];
-            const k = 0.2 * o.size * lights.lit;
+            const k = 0.4 * o.size * lights.lit;
             lights.pools.pool(x - ux * 44, 0, z - uz * 44, ux * 24, uz * 24, 19, WARM, k, true);
           }
           const id = `${c.id}:${k}`;

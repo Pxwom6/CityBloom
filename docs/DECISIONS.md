@@ -4551,3 +4551,19 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *What is in hand in a room is what somebody faces, not what is nearest*: one toy in seven was never offered before.
 - *A build stops when a worker's late file asks for the worker's first file again*: Safari runs that one twice, and it can't be seen in
   Chromium.
+
+## Lights at night for what flies and sails (after that, December 2026)
+
+- *Every lamp in the city is in one draw* (`VehicleLights`): a plane's, a ship's and a runway's go into the list the cars' are in, each
+  with a size and a place on its model (`src/render/navLights.ts`). What they light of the water and of the runway is one draw more
+  (`src/render/glowPools.ts`), two triangles each, 64 of them at the most on a phone.
+- *Red to the left, green to the right, whichever way it goes*: a ferry has two bows, so its lamps turn round with it. The forces'
+  aircraft and boats wear theirs at the ends of their own shape, so a new model has them in the right places by itself.
+- *A light that winks asks `Calm.wink`*: once in 1.3 seconds; with flashes softened it swells and ebbs and is never out, and with less
+  motion it just shines.
+- *Lamps say what a thing is doing*: a plane stands dark at its gate but for its windows, has its landing lights on to land, to taxi (dimmer)
+  and to take off, and puts them out once it is up; a ship at the quay keeps only its deck lit.
+- *A runway goes dark with the city* (put out by its mayor, or by a friend's tower), and a plane's own lights don't.
+- *The light a plane throws ahead stays on the airport*: past its fence the ground is another, and the light hung in the air over it.
+- *From far off these lamps keep the size they have on a phone's screen*: a plane is alone up there, where a street has a hundred cars.
+- *Nothing of it is the city's*: no rule, no save, no message between players has changed.

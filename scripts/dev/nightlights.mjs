@@ -152,7 +152,7 @@ try {
     if (want('runway')) {
       const p = await until(
         'plane',
-        `p.y < arg + 1.5 && Math.hypot(p.x - was.x, p.z - was.z) > 5`,
+        `Math.abs(p.y - was.y) < 0.01 && p.y < arg + 4 && Math.hypot(p.x - was.x, p.z - was.z) > 5`,
         airport.y,
       );
       if (p) await shot('runway', pose(p, 95, ahead(p, 0.8), 0.35));

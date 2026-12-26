@@ -13,8 +13,8 @@ import { RATE, Watched, type Rider } from './rides/replay';
  * sits on the same head on every page.
  */
 
-/** It matters who has their hands up so long before the photo (s); it comes down in so long, … */
-const HEN = { asks: 1, before: 0.45, comes: 0.4, goes: 0.6, home: 1.4 } as const;
+/** It matters who has their hands up so long before the photo (s); it comes down in so long, `big` as toys are, … */
+const HEN = { asks: 1, before: 0.45, comes: 0.4, goes: 0.6, home: 1.4, big: 1.35 } as const;
 /** … and leans over its owner's forehead to look them in the eye: so long after the photo, for so long (s). */
 const PEEKS = { after: 0.5, long: 1.9, eases: 0.28 } as const;
 
@@ -64,6 +64,10 @@ export class Hens {
     private readonly seconds: number,
   ) {}
 
+  /** Is there one at all? (A photo needs more room at the top then.) */
+  get any(): boolean {
+    return this.on.length > 0;
+  }
   has(seat: number): boolean {
     return this.on.includes(seat);
   }
@@ -76,8 +80,9 @@ export class Hens {
       this.on = [];
       this.up = this.many = 0;
       this.said = false;
-      if (t < 1) this.card = null;
     }
+    // (In the queue the last round's is still to be read.)
+    if (t && t < 1) this.card = null;
     this.last = t;
     const riders = t && t < this.photoAt + 1.5 ? this.watched.riders(a, Infinity, false) : null;
     if (riders && t >= this.photoAt - HEN.before) {
@@ -100,7 +105,8 @@ export class Hens {
         M.multiplyMatrices(p.group.matrix, p.onTop(HEAD));
         M.multiply(TURN.makeTranslation(-0.02, -0.035 + 1.4 * (1 - u) ** 2 + 1.3 * v * v, 0));
         M.multiply(TURN.makeRotationY((1 - u) * 4 + v * 5)).multiply(TURN.makeRotationZ(wobble));
-        if (v) M.multiply(TURN.makeScale(1 - v, 1 - v, 1 - v));
+        const k = HEN.big * (1 - v);
+        M.multiply(TURN.makeScale(k, k, k));
         this.toy(n++).at(M);
       }
     this.drawn(n);
@@ -114,8 +120,8 @@ export class Hens {
     const k = smooth(since / PEEKS.eases) * smooth((PEEKS.long - since) / PEEKS.eases);
     const nods = s.calm ? 0 : Math.max(0, Math.sin(since * 9)) * 0.12;
     M.makeBasis(e.look, e.up, e.side).setPosition(e.at);
-    M.multiply(TURN.makeTranslation(0.36, 0.5 + 0.3 * (1 - k), 0));
-    M.multiply(TURN.makeRotationZ(-1.95 + nods));
+    M.multiply(TURN.makeTranslation(0.56, 0.57 + 0.3 * (1 - k), 0));
+    M.multiply(TURN.makeRotationZ(-2.5 + nods));
     this.toy(this.shown).at(M);
     this.drawn(this.shown + 1);
   }

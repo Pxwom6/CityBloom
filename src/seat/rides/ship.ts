@@ -348,11 +348,11 @@ export class ShipRide implements Ridden {
     const mid = end === carrier.berth(0).end ? 0 : 1;
     carrier.spot(mid, before, PHOTO.up, aside, cam.position);
     carrier
-      .spot(mid, 0, front ? 0.1 : PHOTO.look, aside, look)
+      .spot(mid, 0, (front ? 0.1 : PHOTO.look) + (carrier.hens.any ? 0.2 : 0), aside, look)
       .sub(cam.position)
       .normalize();
     up.set(0, 1, 0).transformDirection(carrier.at);
-    return both || front ? OFF.fov : PHOTO.fov;
+    return (both || front ? OFF.fov : PHOTO.fov) + (carrier.hens.any ? 6 : 0);
   }
 
   caption(s: Sat, brave: boolean): string {

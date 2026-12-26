@@ -218,12 +218,12 @@ export class CoasterRide implements Ridden {
     eye.addScaledVector(SIDE, across < 0 ? -from.side : from.side);
     look
       .set(...p.at)
-      .addScaledVector(up.set(...p.up), 1.35)
+      .addScaledVector(up.set(...p.up), this.carrier.hens.any ? 1.6 : 1.35)
       .sub(eye)
       .normalize();
     // (Half way between the train's up and everybody's: it leans, but the sky is on top.)
     up.set(p.up[0] * 0.35, 0.65 + p.up[1] * 0.35, p.up[2] * 0.35);
-    return from.fov;
+    return from.fov + (this.carrier.hens.any ? 5 : 0);
   }
 
   caption(s: Sat, brave: boolean): string {

@@ -2,7 +2,7 @@
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
 //   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups|haunted|slide] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
-//   [--hats] (Ada in the widest hat there is) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) [--street --stand 4,2 --turn 0.3] (the last of them down in the street, so far back and aside of the station) [--near 45,0.6,0.2] (or on the map, so far off and from there) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
+//   [--hats] (Ada in the widest hat there is) [--one] (only Ada has her hands up) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) [--street --stand 4,2 --turn 0.3] (the last of them down in the street, so far back and aside of the station) [--near 45,0.6,0.2] (or on the map, so far off and from there) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
@@ -188,7 +188,10 @@ try {
   await Promise.all(riders.map((p, k) => shot(p, `station-${PEOPLE[k][0]}`)));
   for (const p of riders) await until(p, (o) => o.seat?.phase === 'on', 'the train to go');
   const { seconds } = await seat(ada);
-  if (args.includes('--rock'))
+  if (args.includes('--one'))
+    // (Only the first of them has their hands up: whoever holds on gets the hen.)
+    await press(riders[0], 'seat-hands');
+  else if (args.includes('--rock'))
     for (const p of riders)
       await p.evaluate(() => setInterval(() => document.querySelector('[data-testid=seat-hands][data-now]')?.click(), 60)); // prettier-ignore
   else if (args.includes('--spin'))

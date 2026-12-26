@@ -98,6 +98,7 @@ const TURNS = 1.8;
 const WENT = 0.32;
 /** How far down they look by themselves (radians), by the shape of the picture: at their horse, with their friend over it. */
 const NODS = { wide: -0.25, tall: -0.3 } as const;
+const ASIDE = 0.2;
 /** Whoever asked for less movement goes up and down by so much of it. */
 const CALM = 0.4;
 /** The photographer stands before a pair, on the paving: so far out and up (m), and looks at a spot between them. */
@@ -542,7 +543,8 @@ export class CarouselRide implements Ridden {
       }
       if (what === 'phew') this.line = 'Phew, that was close!';
     }
-    if (a.t > 0.5) {
+    // (While they are on it: a friend's page may be a moment behind, and have it going yet.)
+    if (a.out && a.t > 0.5) {
       const { ran, eaten, saved, kissed } = carrier.gallop.mount(this.seat);
       this.tally = { ran, eaten, saved, kissed };
     }
@@ -585,8 +587,10 @@ export class CarouselRide implements Ridden {
   nod(_: Sat, aspect: number): number {
     return aspect < 1 ? NODS.tall : NODS.wide;
   }
-  turned(): number {
-    return 0;
+  /** On an inner horse they look a little outwards: there is only the organ on the other side. */
+  turned(s: Sat, aspect: number): number {
+    const inner = STANDS[s.seat % 12]!.far === INNER;
+    return inner && aspect > 1 ? ASIDE * (s.seat % 2 ? -1 : 1) : 0;
   }
   view(s: Sat, aspect: number): number {
     const { run } = this.carrier.gallop.mounts.get(this.seat) ?? { run: 0 };

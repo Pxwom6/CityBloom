@@ -1,7 +1,7 @@
 import { atan2, cos, sin } from '../maths';
 import type { Colour } from '../kit/colours';
 import { nearer } from '../kit/drawing';
-import { box, quad, type Tris, type V3 } from '../kit/geometry';
+import { box, quad, tri, type Tris, type V3 } from '../kit/geometry';
 import { ball, gem, rod, solid, TURN } from '../kit/parkToys';
 import { Maker } from '../kit/piece';
 import type { Role } from '../roles';
@@ -309,6 +309,46 @@ export function heartsShape(): Coloured {
   return coloured(aloft(m), FAIR);
 }
 
+/** The organ in the middle: pipes on every other side of it, a round window with lamps about it on the rest. */
+function organ(m: Maker): void {
+  const side = (i: number, x: number, y: number, out: number): V3 => {
+    const a = (i * TURN) / 8;
+    return [cos(a) * out - sin(a) * x, y, sin(a) * out + cos(a) * x];
+  };
+  const pipes: readonly Role[] = ['awning', 'frame', 'accent', 'frame', 'awning'];
+  pipes.forEach((role, k) => {
+    if (pipes.indexOf(role) !== k) return;
+    nearer(m, 'organ_pipe', role, (t) => {
+      for (let i = 0; i < 8; i += 2)
+        pipes.forEach((r, j) => {
+          if (r !== role) return;
+          const x = (j - 2) * 0.19;
+          rod(t, side(i, x, 1.66, 1.42), side(i, x, 3.35 - Math.abs(j - 2) * 0.42, 1.42), 0.078, 7);
+        });
+    });
+  });
+  nearer(m, 'organ_window', 'door', (t) => {
+    for (let i = 1; i < 8; i += 2) {
+      const ring = Array.from({ length: 14 }, (_, k): V3 => side(i, sin((k * TURN) / 14) * 0.4, 2.62 + cos((k * TURN) / 14) * 0.62, 1.41)); // prettier-ignore
+      const mid = side(i, 0, 2.62, 1.41);
+      ring.forEach((p, k) => tri(t, mid, p, ring[(k + 1) % 14]!));
+    }
+  });
+  nearer(m, 'organ_star', 'sign', (t) => {
+    for (let i = 1; i < 8; i += 2) gem(t, side(i, 0, 2.62, 1.42), 0.17);
+  });
+  nearer(m, 'organ_lamp', 'light', (t) => {
+    for (let i = 1; i < 8; i += 2)
+      for (let k = 0; k < 10; k++)
+        gem(t, side(i, sin((k * TURN) / 10) * 0.44, 2.62 + cos((k * TURN) / 10) * 0.68, 1.42), 0.045);
+  });
+  for (const [k, role] of (['awning', 'accent'] as const).entries())
+    nearer(m, 'organ_foot', role, (t) => {
+      for (let i = k; i < 8; i += 2)
+        quad(t, side(i, 0.5, 0.78, 1.64), side(i, -0.5, 0.78, 1.64), side(i, -0.5, 1.12, 1.64), side(i, 0.5, 1.12, 1.64)); // prettier-ignore
+    });
+}
+
 /** The lamps under the tent (`under`: how high that is, m), and round the middle: by night it is a room full of light. */
 export function crownShape(under: number, floor: number): Coloured {
   const m = new Maker(true);
@@ -344,6 +384,7 @@ export function crownShape(under: number, floor: number): Coloured {
         quad(t, at(a, r, y), at(b, r, y), at(b, r + wide, y), at(a, r + wide, y));
       }
   });
+  organ(m);
   m.part('crown_ray', 'sign', (t) => {
     for (let i = 0; i < rays; i++) {
       const a = (i * TURN) / rays;

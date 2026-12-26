@@ -20,7 +20,7 @@ import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
 import { cleanLooks } from './data/looks';
-import { decodeSave, fromNewer, openSave, readSlot } from './client/saves';
+import { decodeSave, fromNewer, latestOf, openSave, readSlot } from './client/saves';
 import { goTo } from './client/goTo';
 import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
@@ -57,7 +57,7 @@ import { notOpened } from './client/notOpened';
 import { townPose } from './client/townPose';
 import type { CameraPose, CameraPresetName } from './render/camera';
 import { planMatch, type MatchPlan } from './client/matchBoot';
-import { isAutosave, openedCity, roomCity } from './client/autosave';
+import { cityInRoom, isAutosave, openedCity } from './client/autosave';
 import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { runFrames } from './client/frameLoop';
@@ -576,15 +576,21 @@ async function boot(): Promise<void> {
   } else if (joined) {
     game.attachNet(joined.mp);
     // Its autosaves keep out of the player's own slot.
-    if (joinInvite) game.city = roomCity(joinInvite.code);
+    const { mine } = joined.mp;
+    if (joinInvite) game.city = cityInRoom(joinInvite.code, mine);
     game.setCamera(inTown(), true);
     // A friend's city records on this machine under the room's code; nothing is sent (M45).
-    if (joinInvite) void game.timelapse.begin(`room-${joinInvite.code}`, false);
+    const film = joinInvite && `room-${joinInvite.code}`;
+    if (film && !mine) void game.timelapse.begin(film, false);
     // Whom this player follows here, from their own copy of the friend's city: coming back, or a phone
-    // reloading the page, had them start again with nobody.
-    void readSlot(`auto-${game.city.id}`)
+    // reloading the page, had them start again with nobody. (In a room of their own, from their city's
+    // autosave, and its timelapse goes on.)
+    void (mine ? latestOf(game.city.id) : readSlot(`auto-${game.city.id}`))
       .catch(() => null)
-      .then((own) => game.life.begin(own?.meta ?? null));
+      .then((own) => {
+        if (film && mine) void game.timelapse.begin(own?.meta.timelapse ?? film, false);
+        game.life.begin(own?.meta ?? null);
+      });
     // (With what they have walked in on, and the way there.)
     const on = onNow(world.stats.festivals, world.stats.tick);
     const spot = on && world.civics.get(on.civic);
@@ -711,6 +717,12 @@ async function boot(): Promise<void> {
     game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
+    if (save && params.get('tab') === '1')
+      game.toast(
+        `You played ${world.stats.cityName} on in another tab: this is how you left it there.`,
+        'info',
+        7000,
+      );
     // An autosave set aside goes back to being the autosave as it's played.
     if (loadSlot && isAutosave(loadSlot)) game.slot = null;
     // A finished weekly challenge whose score is still to be posted (the challenge screen's button).

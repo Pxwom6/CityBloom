@@ -39,6 +39,7 @@ async function go(page: Page, address: string): Promise<void> {
   await page.evaluate(() => window.__game!.waitFrames(2));
 }
 const net = (p: Page) => p.evaluate(() => window.__game!.getNet());
+const filmOf = (p: Page) => p.evaluate(async () => (await window.__game!.getTimelapse()).key);
 const saves = (p: Page) =>
   p.evaluate(async () => (await window.__game!.saveList()).map((s) => `${s.label} | ${s.cityName}`));
 
@@ -85,6 +86,9 @@ test('two cities and a friend’s room: every one keeps its autosave, and Contin
   await host.getByTestId('room-lock').click();
   await expect.poll(async () => (await net(host))!.locked).toBe(true);
   await expect(host.getByTestId('room-lock')).toBeChecked();
+  expect(await host.evaluate(() => window.__game!.autosaveNow())).toBe(true);
+  const film = await filmOf(host);
+  expect(film).toBeTruthy();
   await host.close();
   const again = await ada.newPage();
   // (The browser lets go of the closed tab's place a moment later, longer on a busy machine: her next tab is her by it.)
@@ -97,6 +101,10 @@ test('two cities and a friend’s room: every one keeps its autosave, and Contin
   const back = (await net(again))!;
   expect(back).toMatchObject({ you: 1, host: true });
   expect(back.players.map((p) => p.name)).toEqual(['Ada', 'Sam']);
+  // And at her own city: its autosave and its timelapse go on, with no "Shared: Roomsby" beside them.
+  await expect.poll(() => filmOf(again)).toBe(film);
+  expect(await again.evaluate(() => window.__game!.autosaveNow())).toBe(true);
+  expect(await saves(again)).toEqual(['Autosave | Roomsby']);
   // While that tab is there, another in the same browser isn't her: the room is locked to it.
   const other = await ada.newPage();
   await keepNotices(other);

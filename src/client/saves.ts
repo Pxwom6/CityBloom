@@ -11,6 +11,7 @@ import {
   AUTO,
   autosaveNow,
   CHALLENGE,
+  gamesOwn,
   planAutosave,
   tooMany,
   type PageCity,
@@ -235,6 +236,12 @@ export async function readSlot(slot: string): Promise<SaveFile | null> {
     (s) => s.get(slot) as IDBRequest<SlotRecord | undefined>,
   );
   return rec ? decodeSave(rec.data) : null;
+}
+
+/** The latest save the game has made by itself of this city (`SaveMeta.city`): for what its page kept beside it. */
+export async function latestOf(city: string): Promise<SaveFile | null> {
+  const last = (await listSlots()).find((s) => s.city === city && gamesOwn(s.slot));
+  return last ? readSlot(last.slot) : null;
 }
 
 export async function listSlots(): Promise<SlotInfo[]> {

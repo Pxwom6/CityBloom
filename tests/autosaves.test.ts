@@ -280,6 +280,48 @@ describe('a second city and the first one’s autosave', () => {
     expect((await list()).filter((l) => l.includes('Kitsbury'))).toHaveLength(2);
   });
 
+  it('one city in two tabs: the first, looked at again, goes on from where it was played to in the second', async () => {
+    const goTo = vi.fn();
+    vi.stubGlobal('location', { pathname: '/', replace: goTo });
+    const first = await page('Ashford', { pop: 1000 });
+    let went = clock;
+    await first.away();
+    await first.g.cameBack(went);
+    expect(goTo, 'its own save').not.toHaveBeenCalled();
+    went = clock;
+    await first.away();
+    // An invite opened another tab; from there, Continue, and an hour of play.
+    const second = await page('', { slot: 'auto' });
+    await second.away(40_000, 3000);
+    await first.g.cameBack(went);
+    expect(goTo.mock.calls).toEqual([['/?load=auto&tab=1']]);
+    // (Another city's autosave since: this one's stands aside.)
+    await (await page('Brookton')).away();
+    await first.g.cameBack(went);
+    expect(goTo).toHaveBeenLastCalledWith(`/?load=auto-${first.g.city.id}&tab=1`);
+    // Not from a friend's room, in a region, nor when the city here is the one further on.
+    goTo.mockClear();
+    Object.assign(first.g, { net: {} });
+    await first.g.cameBack(went);
+    Object.assign(first.g, { net: null, region: {} });
+    await first.g.cameBack(went);
+    Object.assign(first.g, { region: null });
+    first.g.world.stats.tick = 90_000;
+    await first.g.cameBack(went);
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
+  it('an earlier save opened to look back at isn’t taken from the player as they look away and back', async () => {
+    const goTo = vi.fn();
+    vi.stubGlobal('location', { pathname: '/', replace: goTo });
+    const a = await page('Ashford', { pop: 100, tick: 1000 });
+    expect(await a.g.saveTo('s1', 'Ashford, early', true)).toBe(true);
+    await a.away(90_000, 20_000);
+    const early = await page('', { slot: 's1' });
+    await early.g.cameBack(clock);
+    expect(goTo).not.toHaveBeenCalled();
+  });
+
   it('going back to an earlier save and playing on: another city takes neither autosave away', async () => {
     const a = await page('Ashford', { pop: 100, tick: 1000 });
     expect(await a.g.saveTo('s1', 'Ashford, early', true)).toBe(true);
@@ -465,6 +507,55 @@ describe('a friend’s room and the player’s own autosave', () => {
       'Autosave: Samford | Samford | 300',
       'Shared: Roomsby | Roomsby | 8000',
     ]);
+  });
+
+  /** The player's own city in the room they made, and the page after a phone closed that one. */
+  const inOwnRoom = async (mine: ReturnType<typeof auto.sharedCity>, o: { pop: number; tick: number }) => {
+    const p = await page('Ashford', o);
+    const net = { mine, saved: (m: typeof mine) => void (net.mine = m), leave: () => undefined };
+    Object.assign(p.g, { net });
+    p.g.city = auto.cityInRoom('7KQ2MX', mine);
+    return { ...p, net };
+  };
+
+  it('a phone closes the page of the one who made the room: back in it, their city saves itself where it did', async () => {
+    const first = await page('Ashford', { pop: 300 });
+    await first.away();
+    const { id } = first.g.city;
+    let { mine } = (await inOwnRoom(auto.sharedCity(first.g.city), { pop: 900, tick: 9000 })).net;
+    // (Not "Shared: Ashford" beside it, which five looks at friends' rooms would push out.)
+    for (let k = 1; k <= 7; k++) {
+      const back = await inOwnRoom(mine, { pop: 1000 * k, tick: 10_000 * k });
+      await back.away();
+      ({ mine } = back.net);
+      const guest = await page(`Roomsby ${k}`, { pop: 50 });
+      guest.g.city = auto.roomCity(`7ROOM${k}`);
+      await guest.away();
+    }
+    const kept = (await saves.listSlots()).filter((s) => !s.label.startsWith('Shared'));
+    expect(kept.map((s) => [s.slot, s.city, s.population])).toEqual([['auto', id, 7000]]);
+    expect((await saves.latestOf(id))!.meta.population).toBe(7000);
+  });
+
+  it('and one who has played it on alone since loses neither, whichever is further on', async () => {
+    const first = await page('Ashford', { pop: 300 });
+    await first.away();
+    const room = auto.sharedCity(first.g.city);
+    const alone = await page('', { slot: 'auto' });
+    await alone.away(100, 20);
+    const back = await inOwnRoom(room, { pop: 5000, tick: 90_000 });
+    await back.away();
+    expect(await list()).toEqual(['Autosave | Ashford | 5000', 'Autosave: Ashford | Ashford | 320']);
+    // Another evening: the room's over the room's, and the other stays where it is.
+    const again = await inOwnRoom(back.net.mine, { pop: 6000, tick: 95_000 });
+    await again.away();
+    expect(await list()).toEqual(['Autosave | Ashford | 6000', 'Autosave: Ashford | Ashford | 320']);
+  });
+
+  it('nothing but a city of this browser’s own is taken for one', () => {
+    const guest = auto.roomCity('7KQ2MX');
+    for (const mine of [null, undefined, {}, { id: 'room7ABCDE', wrote: 'x' }, { id: '../x' }, { id: 7 }])
+      expect(auto.cityInRoom('7KQ2MX', mine as never)).toEqual(guest);
   });
 
   it('a challenge being played in a friend’s room keeps out of the player’s own challenge', async () => {
@@ -674,6 +765,31 @@ describe('a save the browser won’t keep', () => {
     expect(await g.autosave(now)).toBe(true);
     expect(await list()).toHaveLength(1);
     vi.restoreAllMocks();
+  });
+
+  it('is told of as the player is back, not to a phone on its way into a pocket', async () => {
+    const a = await page('Fullbridge');
+    const said: string[] = [];
+    const now = vi.spyOn(performance, 'now').mockReturnValue(100_000);
+    Object.assign(a.g, { unsavedSaid: -Infinity, autosaveFailed: -Infinity, pageAway: { gone: true } });
+    a.g.toast = (text) => said.push(text);
+    idb.refuses = 'QuotaExceededError';
+    expect(await a.g.saveOnHide()).toBe(false);
+    expect(said).toEqual([]);
+    Object.assign(a.g, { pageAway: { gone: false } });
+    await a.g.cameBack(clock);
+    await a.g.cameBack(clock);
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatch(/couldn’t be saved.*no room left/);
+    // One that went in after all is nothing to be told of.
+    Object.assign(a.g, { pageAway: { gone: true } });
+    await a.g.saveOnHide();
+    idb.refuses = null;
+    now.mockReturnValue(200_000);
+    expect(await a.g.saveOnHide()).toBe(true);
+    await a.g.cameBack(clock);
+    expect(said).toHaveLength(1);
+    now.mockRestore();
   });
 
   it('has Quit leave without it only then and there: played on, the city is saved again as it is left', async () => {

@@ -196,6 +196,15 @@ const HORNS = {
     make: horn([740], line(0, 0.06, 0.12, 0.1), { lp: 2500, buzz: 0.2 }),
     near: 16,
   },
+  /** A passenger's: a rubber bulb squeezed, and let go of. */
+  hornSqueeze: {
+    make(k: Kit) {
+      horn([311, 466], line(0, 0.13), { lp: 1500, sag: 0.8, buzz: 0.42 })(k);
+      horn([233, 349], line(0.2, 0.2), { lp: 1300, sag: 0.76, buzz: 0.42 })(k);
+      k.puff(0.4, { colour: 'pink', f: 1500, q: 0.8, gain: 0.1, a: 0.03, d: 0.12 });
+    },
+    near: 16,
+  },
   bikeBell: {
     make(k: Kit) {
       const f = 1760 * k.about(1, 0.02);

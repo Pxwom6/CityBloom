@@ -52,6 +52,14 @@ export class Teller {
   beep(): void {
     this.beeps++;
   }
+  /** How often they have sounded one, at the wheel or beside somebody who is. */
+  get toots(): number {
+    return this.beeps;
+  }
+  /** When the last word went (page clock, ms). */
+  get at(): number {
+    return this.sent?.at ?? -Infinity;
+  }
 
   /** Something else is news (a call to the others): it goes with the next word, and that goes soon. */
   nudge(): void {

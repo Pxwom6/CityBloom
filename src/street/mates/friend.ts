@@ -1,6 +1,8 @@
 import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vector2 } from 'three';
 import {
   DOINGS,
+  ridesWith,
+  type AlongSpot,
   type RideSpot,
   type StreetLook,
   type StreetNews,
@@ -56,6 +58,9 @@ export class Friend {
   private time = Math.random() * 9;
   private beeps: number | null = null;
   private waved = false;
+  /** The car they ride along in, on show, and which place of it is theirs; and how often they have waved from one. */
+  private sits: { car: OwnCar; seat: number } | null = null;
+  private waves: number | null = null;
   private tilt = 0;
   private lastY = 0;
   private braking = false;
@@ -93,7 +98,10 @@ export class Friend {
     const horn = this.beeps !== null && beeps > this.beeps;
     this.beeps = Math.max(beeps, this.beeps ?? 0);
     const waves = this.track.last?.doing === 'wave';
-    const wave = waves && !this.waved;
+    // (From a seat they say how often, as from a room.)
+    const times = m.a ? (m.h ?? 0) : null;
+    const wave = (waves && !this.waved) || (times !== null && this.waves !== null && times > this.waves);
+    this.waves = times;
     this.waved = waves;
     if (wave) this.wave = 0;
     if (horn) this.car?.honk();
@@ -121,8 +129,39 @@ export class Friend {
     }
   }
 
+  /** Whose car they say they are in, or beside at a fire, and what they do there; null: nobody's. */
+  get along(): AlongSpot | null {
+    return (!this.away && this.said?.m.a) || null;
+  }
+  /** What they last threw out of it, and to whom (`StreetPlace.o`). */
+  get thrown(): readonly number[] {
+    return (!this.away && this.said?.m.o) || [];
+  }
+  /** Whose car they sit in; null: nobody's. */
+  get rides(): number | null {
+    return ridesWith(this.along);
+  }
+
+  /**
+   * In that place of a car (a friend's, or the player's own), as part of it: they are where it is, whatever they last
+   * said. Null: in none that is here to sit in.
+   */
+  sitIn(car: OwnCar | null, seat = 0, dt = 0, still = false): void {
+    const { sits, figure } = this;
+    if (sits && (sits.car !== car || sits.seat !== seat)) {
+      sits.car.letGo(figure);
+      this.sits = null;
+      if (this.car) this.car.seat(figure);
+      else this.group.add(figure.group);
+    }
+    if (!car) return;
+    this.time += dt;
+    if (this.wave >= 0 && (this.wave += dt) > WAVE) this.wave = -1;
+    if (car.hold(seat, figure, this.wave, still ? 0 : this.time)) this.sits = { car, seat };
+  }
+
   /** A frame: `far` is how far the camera is from them if it is up over the city, else null. */
-  show(now: number, dt: number, far: number | null, still: boolean, blobs: Blobs | null): void {
+  show(now: number, dt: number, far: number | null, still: boolean, blobs: Blobs | null = null): void {
     const p = this.track.at(now, dt);
     if (!p) return;
     this.at = p;
@@ -149,13 +188,18 @@ export class Friend {
       });
     }
     this.lastY = p.y;
-    if (blobs && this.scale === 1 && this.there === 1) {
-      const { half, wide } = this.stranger;
-      if (!car) blobs.add(p.x, p.y, p.z, p.heading, 0.5, 0.5, this.tilt);
-      else
-        for (const s of car.body.stands)
-          blobs.add(p.x + s.x, p.y + s.y, p.z + s.z, s.heading, half * 1.1, wide * 1.2, s.pitch);
-    }
+    if (blobs) this.shade(blobs);
+  }
+
+  /** The soft patch under them, where the sun throws no shadows. */
+  shade(blobs: Blobs): void {
+    const { car, at: p } = this;
+    if (!p || !this.group.visible || this.scale !== 1 || this.there !== 1) return;
+    const { half, wide } = this.stranger;
+    if (!car) blobs.add(p.x, p.y, p.z, p.heading, 0.5, 0.5, this.tilt);
+    else
+      for (const s of car.body.stands)
+        blobs.add(p.x + s.x, p.y + s.y, p.z + s.z, s.heading, half * 1.1, wide * 1.2, s.pitch);
   }
 
   /** What they are seen in. */
@@ -235,6 +279,7 @@ export class Friend {
   }
 
   dispose(): void {
+    this.sits?.car.letGo(this.figure);
     this.group.removeFromParent();
     this.car?.dispose();
     this.figure.dispose();

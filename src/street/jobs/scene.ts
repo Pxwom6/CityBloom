@@ -234,7 +234,7 @@ export class JobScene {
     this.drops = new Many(
       ball(),
       new MeshBasicMaterial({ color: '#b9e6ff', transparent: true, opacity: 0.9 }),
-      90,
+      54 * 4,
       'water',
     );
     this.balls = new Many(ball(), new MeshLambertMaterial(), 220, 'bits');
@@ -353,9 +353,10 @@ export class JobScene {
   }
 
   /** The jet from the nozzle to where it lands, or none. */
-  water(from: P3 | null, to: P3 | null, time: number): void {
+  /** Every hose that is on: from whoever holds it to where its water lands. */
+  water(jets: readonly { from: P3; to: P3 }[], time: number): void {
     this.drops.begin();
-    if (from && to) {
+    for (const { from, to } of jets) {
       const n = 54;
       const at = { x: 0, y: 0, z: 0 };
       for (let k = 0; k < n; k++) {

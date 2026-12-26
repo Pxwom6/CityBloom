@@ -12,7 +12,7 @@ import { cityShape } from './front';
 import { earn, keepPurse, readPurse, type Purse } from './best';
 import { Chase } from './chase';
 import { CityMap, Follow } from './cityMap';
-import { Delivery } from './delivery';
+import { Delivery, type Been } from './delivery';
 import { Fire } from './fire';
 import { sack, scooter, Someone, type Mood, type Role } from './folk';
 import { aim, type P3 } from './hose';
@@ -20,6 +20,7 @@ import { TINT, type IconName } from './icons';
 import { Offers, type Waiting } from './offers';
 import { queued } from './queue';
 import { RULES } from './rules';
+import { goOf, readJob, wordOf, type Shown } from './shared';
 import { Bubbles, JobScene } from './scene';
 import { jobSound, type JobSound } from './sound';
 import { Taxi } from './taxi';
@@ -37,6 +38,8 @@ const DROP = 0.85;
 /** How far the engine rolls on once they are out at a fire (m). */
 const ROLL = 8;
 const LOST = { far: 14, long: 0.9 };
+/** How often it is noted where the car is, for the throws of whoever rides along (s). */
+const NOTED = 0.05;
 /** The nearest the button for somebody by the kerb shows (m), at the wheel and on foot. */
 const BESIDE = { car: 10, foot: 5.5 };
 
@@ -70,6 +73,11 @@ export class Jobs implements StreetPart {
   readonly name = 'jobs';
   job: Job | null = null;
   card: EndCard | null = null;
+  /** The job is a friend's, beside whom they sit or whom they came to a fire with: their page plays it, this one shows it. */
+  shared: Shown | null = null;
+  /** Which go it is, of this player's own or of that friend's; and theirs that has been put away already. */
+  private go = Math.floor(Math.random() * 1000);
+  private done = -1;
   listOpen = false;
   purse: Purse;
   /** Which way to go, for the arrow beside the words (radians, 0 is straight on), and how far (m). */
@@ -84,6 +92,8 @@ export class Jobs implements StreetPart {
   follow: Follow | null = null;
   private to: Stop | null = null;
   private lost = 0;
+  /** Where the car has been lately, the oldest first, and how long ago (s): `Delivery.caught`. */
+  private readonly been: (Been & { ago: number })[] = [];
   private look = 0;
   private hat: { hat: Hat | null; car: OwnCar } | null = null;
   private coming: { car: OwnCar; t: number; gone: () => void } | null = null;
@@ -126,13 +136,23 @@ export class Jobs implements StreetPart {
   }
 
   get me(): Me {
-    const { self, car } = this.host;
-    const driving = !!car && self.doing === 'drive';
+    const { self, car, guest } = this.host;
+    const driving = (!!car && self.doing === 'drive') || !!guest;
     return {
       ...{ x: self.x, y: self.y, z: self.z, heading: self.heading, speed: self.speed, driving },
-      ...{ bump: driving ? car.body.bumped : 0, rough: driving && car.body.rough },
-      held: driving && queued(car.body, this.host.game.renderer.traffic.flow.movers),
+      ...{ bump: car && driving ? car.body.bumped : 0, rough: !!car && driving && car.body.rough },
+      held: !!car && driving && queued(car.body, this.host.game.renderer.traffic.flow.movers),
     };
+  }
+
+  /** What they are in, whoever drives it. */
+  private get ridden(): OwnCar | null {
+    const { car, guest } = this.host;
+    return car ?? guest?.car ?? null;
+  }
+  /** Beside a friend, or at a fire with them: what is to be done is theirs to say. */
+  get guest(): boolean {
+    return !!this.shared || !!this.host.guest;
   }
 
   private sound(name: JobSound, how = 0): void {
@@ -151,8 +171,8 @@ export class Jobs implements StreetPart {
   }
 
   private hum(): void {
-    const { job, host } = this;
-    const called = !!host.car && !job?.result && (job instanceof Fire || job instanceof Chase);
+    const { job } = this;
+    const called = !!this.ridden && !job?.result && (job instanceof Fire || job instanceof Chase);
     this.keepOn('siren', called ? (job instanceof Chase ? 0.8 : 0.4) : null);
     // (Water on the flames sounds fuller than water in the air.)
     const wet = job instanceof Fire && !job.result && job.spraying;
@@ -178,6 +198,7 @@ export class Jobs implements StreetPart {
   }
 
   toggleList(open = !this.listOpen): void {
+    if (open && this.guest) return;
     this.listOpen = open && !this.job?.result;
     if (this.card && open) this.dismiss();
     if (open) this.listOpen = true;
@@ -187,8 +208,10 @@ export class Jobs implements StreetPart {
 
   /** Take a job: from whoever waits by the kerb, or out of the list. False: this town has none of it. */
   start(kind: JobKind, from: Waiting | null = null): boolean {
+    if (this.guest) return false;
     const { offers } = this.ready();
     this.clear();
+    this.go = (this.go + 1) % 1e6;
     const job = offers.make(kind, this.me, from);
     this.listOpen = false;
     if (!job) {
@@ -205,6 +228,8 @@ export class Jobs implements StreetPart {
 
   /** Enough of this one. */
   giveUp(): void {
+    // (A friend's isn't theirs to stop: they hop out of it.)
+    if (this.shared && !this.card) return;
     if (this.rider) this.hopOut(this.rider, null);
     this.rider = null;
     this.clear();
@@ -215,6 +240,7 @@ export class Jobs implements StreetPart {
   /** Friends want them for a race: the job, its card or the list makes way. */
   called(): void {
     this.listOpen = false;
+    if (this.shared) return this.clear();
     if (this.job || this.card) this.giveUp();
   }
 
@@ -255,8 +281,42 @@ export class Jobs implements StreetPart {
     host.game.drawNow();
   }
 
+  /** The driver's job as whoever rides with them must know it. */
+  tells(): number[] | null {
+    if (this.shared) return null;
+    const { job } = this;
+    return job ? wordOf(job, this.go, this.hosing) : [];
+  }
+
+  /** The job of the friend beside them, from that friend's page. */
+  hears(w: readonly number[] | null): void {
+    if (!w?.length) {
+      // (The card at the end of it is theirs to put away.)
+      if (this.shared && !this.card) this.clear();
+      return;
+    }
+    const go = goOf(w);
+    if (go === this.done) return;
+    const { map } = this.ready();
+    const was = this.shared && go === this.go ? this.shared : null;
+    const job = readJob(map, w, was, this.roll);
+    if (!job || was) return;
+    this.clear();
+    this.listOpen = false;
+    this.go = go;
+    this.job = this.shared = job;
+    if (job instanceof Taxi && job.aboard) {
+      // (Already on the way: whoever it is sits there.)
+      this.rider = this.borrow(`taxi/${job.fare.id}`, 'fare');
+      this.rider.group.removeFromParent();
+    }
+    this.host.game.drawNow();
+  }
+
   private clear(): void {
     const { job } = this;
+    if (this.shared && (this.card || this.shared.result)) this.done = this.go;
+    this.shared = null;
     if (job instanceof Chase) this.puffOff(this.beaten?.to ?? job.way.pos);
     this.beaten?.scooter.removeFromParent();
     this.beaten = null;
@@ -389,9 +449,17 @@ export class Jobs implements StreetPart {
   }
 
   private seat(who: Someone, car: OwnCar): void {
-    const [x, y, z] = car.passenger;
+    const at = car.passenger;
+    this.seated = `${car.model}/${at.join()}`;
     car.wear(who.group);
-    who.set(x, y, z, 0, { gone: 0, speed: 0, sit: true, wave: -1, time: 0 });
+    who.set(...at, 0, { gone: 0, speed: 0, sit: true, wave: -1, time: 0 });
+  }
+  /** Where the fare sits; they move over, or into the back, for a friend. */
+  private seated = '';
+  private moveOver(): void {
+    const { rider, hat } = this;
+    if (!rider || !hat || !this.seated || rider.group.parent === this.scene.group) return;
+    if (this.seated !== `${hat.car.model}/${hat.car.passenger.join()}`) this.seat(rider, hat.car);
   }
 
   /** How high whatever is on the road at a spot stands: the robber hops over it. */
@@ -429,14 +497,20 @@ export class Jobs implements StreetPart {
         }
       }
       if (this.job) {
-        if (host.car && this.hat?.car !== host.car) this.wearHat(host.car);
+        const { ridden, shared } = this;
+        if (ridden && this.hat?.car !== ridden) this.wearHat(ridden);
+        this.moveOver();
         this.hose(step);
-        this.job.step(me, step);
+        if (shared) shared.drift(me, step);
+        else {
+          this.friendsHelp(me, step);
+          this.job.step(me, step);
+        }
         this.tell(this.job.told());
         if (this.job.result && !this.card) this.end(this.job.result);
         const away = Math.hypot(me.x - this.endedAt.x, me.z - this.endedAt.z);
         if (this.card && this.clock > this.card.at + 2 && away > 45) this.dismiss();
-      } else if (this.live) offers.step(me, step);
+      } else if (this.live && !this.guest) offers.step(me, step);
       this.guide(me, step);
     }
     this.hum();
@@ -481,8 +555,10 @@ export class Jobs implements StreetPart {
 
   /** What the big button would do here. */
   offer(): Offer | null {
-    if (!this.live || this.card || this.listOpen) return null;
+    if (!this.live || this.card || this.listOpen || this.shared) return null;
     const { job, me } = this;
+    // (With a friend beside them the throwing is theirs; whoever drives has only to get there.)
+    if (job instanceof Delivery && this.along?.full) return null;
     if (job instanceof Delivery)
       return job.inReach(me) ? { label: 'Throw it!', away: 0, go: () => void job.throwTo(this.me) } : null;
     if (job || this.coming) return null;
@@ -494,6 +570,39 @@ export class Jobs implements StreetPart {
         go: () => void this.start(o.kind, o),
       }
     );
+  }
+
+  /** From the seat beside a friend: out of the window with it. */
+  aboard(): Offer | null {
+    const { shared: job } = this;
+    if (!this.live || this.card || !(job instanceof Delivery) || !job.inReach(this.me)) return null;
+    const go = () => {
+      const thrown = job.throwTo(this.me);
+      if (thrown) this.along?.threw(thrown);
+    };
+    return { label: 'Throw it!', note: `the ${GOODS[job.goods].one}`, away: 0, go };
+  }
+
+  private get along() {
+    return this.host.game.mates.here?.along ?? null;
+  }
+
+  /** What friends do for the player's own job: the throwing on a delivery, a hose each at a fire. */
+  private friendsHelp(me: Me, dt: number): void {
+    const { job, along, been } = this;
+    const throws = along?.takeThrows() ?? [];
+    if (job instanceof Delivery) {
+      for (const p of been) p.ago += dt;
+      while (been[0] && been[0].ago > RULES.delivery.ago) been.shift();
+      if (!been.length || been.at(-1)!.ago >= NOTED) been.push({ x: me.x, z: me.z, speed: me.speed, ago: 0 });
+      job.helped = !!along?.full;
+      // (They saw the car a moment later than it was, and it is a moment more since they pressed.)
+      for (const t of throws) job.caught(t, been);
+    } else been.length = 0;
+    if (!(job instanceof Fire)) return;
+    const hoses = along?.fellows.filter((f) => f.seat < 0 && f.hose > 0) ?? [];
+    job.helped = hoses.length > 0;
+    for (const f of hoses) job.soak(f.hose - 2);
   }
 
   private beside(me: Me): Waiting | null {
@@ -549,6 +658,7 @@ export class Jobs implements StreetPart {
             this.pullUp(car);
           }
           this.turn = { to: this.heart(), t: 0 };
+          this.outs.clear();
           this.sound('aboard');
           break;
         case 'hiss':
@@ -588,6 +698,10 @@ export class Jobs implements StreetPart {
 
   private wet = -1;
   private jet: { from: P3; to: P3 } | null = null;
+  /** What this player's hose is doing, as the others are told (`Fellow.hose`). */
+  private get hosing(): number {
+    return this.jet ? this.wet + 2 : 0;
+  }
 
   /** Water goes where they look, for as long as they stand there with the hose. */
   private hose(dt: number): void {
@@ -596,7 +710,8 @@ export class Jobs implements StreetPart {
     this.wet = -1;
     if (!(job instanceof Fire)) return;
     const street = host.game.street!;
-    if (this.turn && !host.car) {
+    this.steams(job);
+    if (this.turn && !this.ridden) {
       const { to } = this.turn;
       const cam = host.game.renderer.camera.position;
       const k = 1 - Math.exp(-dt / 0.13);
@@ -606,7 +721,10 @@ export class Jobs implements StreetPart {
       street.view.turn(yaw * k, pitch * k);
       if ((this.turn.t += dt) > 0.9) this.turn = null;
     }
-    if (!job.spraying) return;
+    if (!job.spraying || this.ridden) {
+      if (this.shared && this.along) this.along.hose = 0;
+      return;
+    }
     const cam = host.game.renderer.camera;
     cam.getWorldDirection(DIR);
     const land = aim(cam.position, DIR, job.flames, RULES.fire.reach + 4);
@@ -615,23 +733,44 @@ export class Jobs implements StreetPart {
     const s = Math.sin(street.view.yaw);
     this.jet = { from: { x: x + c * 0.6 - s * 0.3, y: y + 1.18, z: z + s * 0.6 + c * 0.3 }, to: land };
     this.wet = land.hit;
-    job.soak(land.hit);
+    if (this.shared && this.along) this.along.hose = this.hosing;
+    else job.soak(land.hit);
     this.scene.splash(land);
     // Standing still, they face what they spray.
     if (host.self.speed < 0.4) {
       const w = street.walker;
       w.heading = wrap(w.heading + wrap(street.view.yaw - w.heading) * (1 - Math.exp(-dt / 0.1)));
     }
-    const out = job.flames.filter((f) => f.heat <= 0).length;
-    if (out > this.outs) {
-      const f = this.lastWet;
-      if (f) this.scene.steam(f, 16);
-    }
-    this.outs = out;
-    this.lastWet = land.hit >= 0 ? job.flames[land.hit]! : this.lastWet;
   }
-  private outs = 0;
-  private lastWet: P3 | null = null;
+
+  /** One that has just gone out, whoever's water it was, is a puff of steam. */
+  private steams(job: Fire): void {
+    for (const f of job.flames) {
+      if (f.heat > 0 || this.outs.has(f)) continue;
+      this.outs.add(f);
+      this.scene.steam(f, 16);
+    }
+  }
+  private readonly outs = new Set<P3>();
+
+  /** Every hose there is water in: the player's, and those of the friends they are here with. */
+  private jets(): { from: P3; to: P3 }[] {
+    const { job, along, jet, shared } = this;
+    if (!(job instanceof Fire) || job.result || !along) return jet ? [jet] : [];
+    const { lead } = along;
+    const theirs = [
+      ...along.fellows.filter((f) => f.seat < 0),
+      ...(shared && lead ? [{ at: lead, hose: (job as Fire).theirs }] : []),
+    ];
+    const out = theirs.flatMap(({ at, hose }) => {
+      if (hose <= 0) return [];
+      const [c, s] = [Math.cos(at.heading), Math.sin(at.heading)];
+      const from = { x: at.x + c * 0.6 - s * 0.3, y: at.y + 1.18, z: at.z + s * 0.6 + c * 0.3 };
+      const to = job.flames[hose - 2] ?? { x: at.x + c * 11, y: at.y + 3.2, z: at.z + s * 11 };
+      return [{ from, to }];
+    });
+    return jet ? [jet, ...out] : out;
+  }
 
   // What is seen --------------------------------------------------------------------------------------
 
@@ -703,7 +842,7 @@ export class Jobs implements StreetPart {
     bubbles.begin();
     const over = (icon: IconName, kind: JobKind, s: Stop, through: boolean, size = 1) =>
       bubbles.put(icon, TINT[kind], s.px, this.height(s) + 2.15, s.pz, far(s), through, size);
-    if (!job && this.live)
+    if (!job && this.live && !this.guest)
       for (const o of this.offers?.list ?? []) {
         const d = far({ x: o.stop.px, z: o.stop.pz });
         if (d > 170) continue;
@@ -732,7 +871,7 @@ export class Jobs implements StreetPart {
     if (job instanceof Chase) this.showRobber(job, dt);
     scene.coinsAt(job instanceof Chase ? job.dropped : [], this.clock);
     scene.flamesAt(job instanceof Fire ? job.flames : [], this.clock, this.wet);
-    scene.water(this.jet?.from ?? null, this.jet?.to ?? null, this.clock);
+    scene.water(this.jets(), this.clock);
     const rings = job && !(job instanceof Fire && job.hosing) ? job.goals : [];
     scene.ringsAt(rings, TINTS[job?.kind ?? 'taxi'], this.clock, still);
     this.point(dt, still);
@@ -777,7 +916,8 @@ export class Jobs implements StreetPart {
         ? hud.arrow
         : wrap(this.pointAt + wrap(hud.arrow - this.pointAt) * (1 - Math.exp(-dt / 0.1)));
     const { x, y, z } = host.self;
-    const up = host.car ? over(host.car.model) : 2.35;
+    const { ridden } = this;
+    const up = ridden ? over(ridden.model) : 2.35;
     const nod = still ? 0 : Math.sin(this.clock * 4) * 0.07;
     this.scene.pointer({ x, y: y + up + nod, z }, yaw, this.pointAt, TINTS[job.kind]);
   }
@@ -845,7 +985,7 @@ export class Jobs implements StreetPart {
     const { self, game } = host;
     const p = job.way.pos;
     const yaw = game.street!.view.yaw;
-    const [on, over] = host.car ? [8, 3.8] : [3.6, 1.2];
+    const [on, over] = this.ridden ? [8, 3.8] : [3.6, 1.2];
     const side = game.settings.leftHanded ? -1 : 1;
     const x = self.x + Math.cos(yaw) * on - Math.sin(yaw) * over * side;
     const z = self.z + Math.sin(yaw) * on + Math.cos(yaw) * over * side;
@@ -903,14 +1043,14 @@ export class Jobs implements StreetPart {
     let t = 0;
     this.acts.push((dt) => {
       if (this.rider !== who) return false;
-      const { car } = this.host;
+      const car = this.ridden;
       if (!car) return true;
       t += dt / 0.45;
       if (t >= 1) {
         this.seat(who, car);
         return false;
       }
-      const b = car.body;
+      const b = this.host.self;
       who.set(
         from.x + (b.x - from.x) * t,
         from.y + (b.y - from.y) * t + Math.sin(t * Math.PI) * 1.4,
@@ -1068,7 +1208,7 @@ export class Jobs implements StreetPart {
   dispose(): void {
     const { job, map } = this;
     const { game } = this.host;
-    if (job && !job.result && map) {
+    if (job && !job.result && map && !this.shared) {
       kept = { job, map, game };
       game.toast(WAITS[job.kind].replace('{who}', job instanceof Taxi ? job.who : ''), 'info', 5000);
     }

@@ -125,6 +125,10 @@
   background: #58b86c;
   color: #fff;
 }
+/* A passenger's own horn: no pedal, so it doesn't look like one. */
+.street-big.go.squeeze {
+  background: #ff9f43;
+}
 .street-big.brake {
   width: 68px;
   height: 68px;

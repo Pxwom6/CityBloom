@@ -36,8 +36,8 @@ export interface Face {
   hair: string;
 }
 
-/** Both of them in one piece, with whoever drives in them; null: this one has none. */
-export function mirrorsOf(model: CarModel, { cap, skin, hair }: Face): BufferGeometry | null {
+/** Both of them in one piece, with whoever drives in them, or whoever sits beside in their own; null: it has none. */
+export function mirrorsOf(model: CarModel, driver: Face, beside = driver): BufferGeometry | null {
   const at = MIRRORS[model];
   if (!at) return null;
   const [x, y, out, r] = at;
@@ -45,6 +45,7 @@ export function mirrorsOf(model: CarModel, { cap, skin, hair }: Face): BufferGeo
   const wide = r * 0.74;
   for (const s of [1, -1]) {
     const z = s * out;
+    const { cap, skin, hair } = s > 0 ? beside : driver;
     const slab = (a: P3, b: P3, c: string) => {
       const half = (k: 0 | 1 | 2) => (a[k] + b[k]) / 2;
       t.add(new BoxGeometry(b[0] - a[0], b[1] - a[1], b[2] - a[2]), c, [half(0), half(1), half(2)]);

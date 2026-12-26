@@ -74,7 +74,7 @@ export function JobView({ jobs }: { jobs: Jobs }) {
 function shows(j: Jobs): string {
   const { job, card, hud } = j;
   return [
-    ...[j.listOpen, card && j.clock >= card.at ? card.at : '', j.purse.coins, job?.kind, job?.line],
+    ...[j.guest, j.listOpen, card && j.clock >= card.at ? card.at : '', j.purse.coins, job?.kind, job?.line],
     ...[metres(hud.far), hud.arrow?.toFixed(1), job?.left?.toFixed(1), job?.coins],
     ...[
       job instanceof Taxi ? `${job.aboard} ${job.smile.toFixed(1)}` : '',
@@ -144,7 +144,7 @@ function Layer({ jobs, redraw }: { jobs: Jobs; redraw: () => void }) {
   };
   return (
     <>
-      {(!job || shown) && (
+      {(!job || shown) && !jobs.guest && (
         <button
           type="button"
           class="jobs-open"
@@ -165,9 +165,15 @@ function Layer({ jobs, redraw }: { jobs: Jobs; redraw: () => void }) {
         </button>
       )}
       {listOpen && <List jobs={jobs} act={act} />}
-      {job && !card && <Line jobs={jobs} job={job} stop={act(() => jobs.giveUp())} />}
+      {job && !card && <Line jobs={jobs} job={job} stop={jobs.shared ? null : act(() => jobs.giveUp())} />}
       {job instanceof Fire && job.spraying && !card && <div class="jobs-sight" aria-hidden="true" />}
-      {shown && <End card={shown} again={act(() => jobs.again())} done={act(() => jobs.dismiss())} />}
+      {shown && (
+        <End
+          card={shown}
+          again={jobs.guest ? null : act(() => jobs.again())}
+          done={act(() => jobs.dismiss())}
+        />
+      )}
     </>
   );
 }
@@ -216,8 +222,8 @@ function List({ jobs, act }: { jobs: Jobs; act: (f: () => void) => () => void })
   );
 }
 
-/** What to do now, which way and how far, how long is left, and a way out of it. */
-function Line({ jobs, job, stop }: { jobs: Jobs; job: Job; stop: () => void }) {
+/** What to do now, which way and how far, how long is left, and a way out of it (none of a friend's: they hop out). */
+function Line({ jobs, job, stop }: { jobs: Jobs; job: Job; stop: (() => void) | null }) {
   const { arrow, far } = jobs.hud;
   const { left } = job;
   const share = left === null ? null : left / job.of;
@@ -266,17 +272,19 @@ function Line({ jobs, job, stop }: { jobs: Jobs; job: Job; stop: () => void }) {
           )}
         </span>
       </span>
-      <button
-        type="button"
-        class="jobs-stop"
-        data-testid="jobs-stop"
-        aria-label="Stop this job"
-        onClick={stop}
-      >
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 6l12 12M18 6 6 18" />
-        </svg>
-      </button>
+      {stop && (
+        <button
+          type="button"
+          class="jobs-stop"
+          data-testid="jobs-stop"
+          aria-label="Stop this job"
+          onClick={stop}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 6l12 12M18 6 6 18" />
+          </svg>
+        </button>
+      )}
     </div>
   );
 }
@@ -304,7 +312,7 @@ function Face({ smile }: { smile: number }) {
   );
 }
 
-function End({ card, again, done }: { card: EndCard; again: () => void; done: () => void }) {
+function End({ card, again, done }: { card: EndCard; again: (() => void) | null; done: () => void }) {
   const { result: r } = card;
   return (
     <div
@@ -344,9 +352,11 @@ function End({ card, again, done }: { card: EndCard; again: () => void; done: ()
         <button type="button" class="btn" data-testid="jobs-done" onClick={done}>
           Done <kbd>Enter</kbd>
         </button>
-        <button type="button" class="btn active" data-testid="jobs-again" onClick={again}>
-          Again <kbd>G</kbd>
-        </button>
+        {again && (
+          <button type="button" class="btn active" data-testid="jobs-again" onClick={again}>
+            Again <kbd>G</kbd>
+          </button>
+        )}
       </div>
     </div>
   );

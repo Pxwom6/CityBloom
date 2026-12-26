@@ -78,6 +78,33 @@ function roomiest(here: number, room: (s: number) => number, long: number): numb
   return best;
 }
 
+/** Two people who stand beside each other are this far apart (m), and see each other this far to the side of ahead. */
+const BESIDE = { steps: 2.4, least: 1.8, aside: 1.5 };
+
+/**
+ * Beside somebody who is out there: on the pavement near them, or a few steps along it where that is the very stone they
+ * stand on; or right by them where the pavement is another floor (a bridge, a hill). Looking their way with them a little
+ * to one side: straight ahead they are hidden behind one's own back.
+ */
+export function beside(
+  world: ClientWorld,
+  to: { x: number; y: number; z: number; heading: number },
+  yaw: number,
+): Landing {
+  const l = landing(world, to.x, to.z, yaw);
+  const far = Math.hypot(l.x - to.x, l.z - to.z);
+  const same = far < 25 && Math.abs(l.y - to.y) < 1.5;
+  const back = (heading: number) => ({
+    x: to.x - Math.cos(heading) * BESIDE.steps,
+    z: to.z - Math.sin(heading) * BESIDE.steps,
+    y: to.y,
+  });
+  const at = !same ? back(to.heading) : far < BESIDE.least ? back(l.heading) : l;
+  const [dx, dz] = [to.x - at.x, to.z - at.z];
+  const turn = Math.asin(Math.min(0.65, BESIDE.aside / Math.hypot(dx, dz)));
+  return { x: at.x, z: at.z, y: at.y, heading: Math.atan2(dz, dx) + turn };
+}
+
 /** The name of the street at a spot, or null off the streets. */
 export function streetAt(world: ClientWorld, at: { x: number; y: number; z: number }): string | null {
   const hit = roadAt(world, at, 14, (id) => !!world.netState.segments.get(id)?.name);

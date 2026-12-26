@@ -4541,6 +4541,10 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 
 - *A theme park opens at 1,000 residents, the tutorial's last step*: whoever gets that far has a treat to build and to ride in. It can't
   ruin a town of that size by its keep, and it asks first where its price would (docs/plans/first-hour-2.md).
+- *A city's first gate costs $5,000 and its first helter-skelter nothing, the travelling fair's present*: with the ride alone for
+  nothing a small town still waited months for the gate; for nothing at all it would be no decision (docs/plans/first-ride.md).
+- *Whoever was shown "Free" never pays*: the wish says so (`placeRide.gift`), and is refused if a friend was quicker.
+- *Whoever goes down second comes out beside a friend on foot*, within 400 m of what they look at: further off they mean to go there.
 - *"Step inside" can be switched in a running city, in its own Settings, and is the host's alone in a shared one.* Whoever is down
   there comes up the way they would by themselves and is told why: out of a room, off a ride, out of the haunted house.
 - *A card never offers what this city hasn't got*: with "Step inside" off, the tutorial's last card speaks of the park and not of a ride.

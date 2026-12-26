@@ -68,8 +68,8 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * flood puts out, how an engine gets out of a closed road), so a room kept to 14.
  * 15: one more command a shared city may have, `setWalk` ("Step inside" switched in a running city, the host's alone),
  * and a rule of the sim: a theme park may be built from 1,000 residents, not from 5,000. A region takes 5 to 15.
- * 16: a rule of the sim (docs/plans/first-ride.md): the first helter-skelter in a city's first theme park costs nothing.
- * No new message and no new command, but a page on 15 would come to another treasury. A region takes 5 to 16.
+ * 16: a rule of the sim (docs/plans/first-ride.md): a city's first theme park costs less, and its first helter-skelter
+ * nothing. No new message and no new command, but a page on 15 would come to another treasury. A region takes 5 to 16.
  */
 export const PROTOCOL_VERSION = 16;
 /** The oldest page a region still serves (no live battles for it). */

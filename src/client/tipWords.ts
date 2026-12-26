@@ -242,8 +242,8 @@ export const TIP_WORDS: Readonly<Record<string, { title: string; short: string }
     short: 'A loan builds it now, and is paid back a little every month.',
   },
   parkOpens: {
-    title: 'Room for a theme park',
-    short: 'A thousand people! Lay out a theme park, draw a rollercoaster, and go down to ride it.',
+    title: 'A present from the fair',
+    short: 'It left you its old helter-skelter. Open a theme park for it ($5,000), and ride it.',
   },
   stepDown: {
     title: 'Go down there',

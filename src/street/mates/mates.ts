@@ -25,7 +25,7 @@ import { Blobs } from '../blobs';
 import { Around, slide, type Moved } from '../body';
 import { OwnCar } from '../cars';
 import { doorstep } from '../doors';
-import { landing, streetAt } from '../landing';
+import { beside, streetAt } from '../landing';
 import { inThe } from '../inThe';
 import { placeName } from '../placeName';
 import type { Street } from '../street';
@@ -802,11 +802,7 @@ export class Mates {
     const room = this.roomOf(id);
     const since = performance.now();
     this.after = room && { room, x: now.x, z: now.z, since, till: since + LOOK };
-    // On the pavement near them, looking their way; or right beside them where that is another floor (a bridge, a hill).
-    const l = landing(g.world, now.x, now.z, g.renderer.controller.goal.yaw);
-    const same = Math.hypot(l.x - now.x, l.z - now.z) < 25 && Math.abs(l.y - now.y) < 1.5;
-    const near = same ? l : { x: now.x - Math.cos(now.heading) * 2, z: now.z - Math.sin(now.heading) * 2 };
-    this.put(s, { ...near, heading: Math.atan2(now.z - near.z, now.x - near.x) }, now.y + 1.2);
+    this.put(s, beside(g.world, now, g.renderer.controller.goal.yaw), now.y + 1.2);
   }
 
   /** In at the door of the friend they are after, from its step. */

@@ -36,7 +36,7 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect.poll(() => parkThings(page)).toBe(1);
       await expect(page.getByTestId('tool-question')).toHaveCount(0);
       await expect.poll(() => money(page)).toBeCloseTo(1_200, 0);
-      const told = page.getByTestId('toast').filter({ hasText: 'The travelling fair has moved on' });
+      const told = page.getByTestId('toast').filter({ hasText: 'It wouldn’t go back in the van' });
       await expect(told).toBeVisible();
       // One line, and not another beside it that asks for a ride.
       await expect(page.getByTestId('toast').filter({ hasText: 'Now it wants a ride' })).toHaveCount(0);
@@ -59,7 +59,8 @@ for (const orient of ['landscape', 'portrait'] as const) {
       for (const c of cards) expect(c.cut, c.id).toBeLessThanOrEqual(1);
       expect(new Set(cards.map((c) => Math.round(c.high))).size).toBe(1);
 
-      await page.getByTestId('park-slide').scrollIntoViewIfNeeded();
+      // (Held upright it lay past the end of the row, and nothing said so.)
+      await expect(page.getByTestId('park-slide')).toBeInViewport({ ratio: 1 });
       await page.getByTestId('park-slide').tap();
       await expect(say).toContainText('From the travelling fair.');
       const build = page.getByTestId('park-build');
@@ -161,7 +162,9 @@ test('whoever goes down second comes out beside the first, if they are on foot',
     const [p, q] = [(await down(ada))!, (await down(sam))!];
     return Math.hypot(p.x - q.x, p.z - q.z);
   };
-  await expect.poll(apart).toBeLessThan(26);
+  // (Side by side: not on each other's toes, and not a street away.)
+  await expect.poll(apart).toBeLessThan(5);
+  expect(await apart()).toBeGreaterThan(1.2);
 
   // Up again. Ada takes a car: there is nobody to stand beside, and Sam comes out where he looks.
   await sam.getByTestId('street-up').tap();

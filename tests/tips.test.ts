@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { tellFestivals } from '../src/client/festivalsTold';
 import { TIPS, pickTip } from '../src/client/tutorial';
 import { PARK_OPENS, ParkOpens } from '../src/client/roomForPark';
-import { PARK } from '../src/data/park';
+import { FUNFAIR, PARK } from '../src/data/park';
+import { TIP_WORDS } from '../src/client/tipWords';
 import { newcomerNote, raidNote } from '../src/client/friendsWar';
 import { raidVerdict } from '../src/net/regionLink';
 import { LONG_COMMUTE } from '../src/data/balance';
@@ -408,6 +409,10 @@ describe('the theme park, open at a thousand', () => {
 
   it('is told to a city that comes to it past the tutorial, whose last card says it', () => {
     expect(PARK_OPENS).toBe(PARK.unlockPopulation);
+    // (What it says a first gate costs is what it costs: the figures themselves come later than these words.)
+    const t = TIPS.find((o) => o.id === 'parkOpens')!;
+    for (const words of [t.text, t.touch, TIP_WORDS.parkOpens!.short])
+      expect(words).toContain(`$${FUNFAIR.gate.toLocaleString('en-US')}`);
     expect(looks([640, 990]).now).toBe(false);
     expect(looks([640, 990, 1_004]).now).toBe(true);
     expect(looks([640, 990, 1_004], { taught: true }).now).toBe(false);

@@ -28,7 +28,7 @@ export interface LifeNotice {
 
 /** Told to everybody in the city, once in its life (docs/plans/first-ride.md). */
 export const FAIR_LINE =
-  'The travelling fair has moved on and left you its old helter-skelter. It wouldn’t go back in the van.';
+  'The travelling fair left its old helter-skelter behind. It wouldn’t go back in the van, so it’s yours: put it up!';
 
 type Info = Record<string, number | string>;
 const count = (v: number | string | undefined): string => Math.round(Number(v) || 0).toLocaleString('en-US');

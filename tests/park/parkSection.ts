@@ -122,6 +122,11 @@ export function runParkTown(note: Note): string[] {
   put('carousel');
   put('popcorn');
   put('bench');
+  // The travelling fair's present: up, taken back and up again; and the next one, paid for.
+  put('slide');
+  go({ type: 'undo' });
+  go({ type: 'redo' });
+  put('slide');
   // A path of three squares wherever there is room for one, and the last of it taken up again.
   for (let b = 1; b < 30; b++)
     for (let a = -16; a < 14; a++) {

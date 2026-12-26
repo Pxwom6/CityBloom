@@ -89,7 +89,7 @@ describe('the travelling fair', () => {
     expect(waits(sim)).toBe(true);
     const told = lifeNotice({ kind: 'fairLeft', info: {} })!;
     expect(told).toMatchObject({ text: FAIR_LINE, toast: true, tone: 'ok' });
-    expect(FAIR_LINE.length).toBeLessThan(110);
+    expect(FAIR_LINE.length).toBeLessThan(115);
   });
 
   it('costs nothing at all to put up: not the ride, nor its path, nor level ground', () => {

@@ -6,7 +6,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { walkDown } from '../src/client/wayDown';
 import type { Game } from '../src/game';
 import { BState } from '../src/sim/world/buildings';
+import { beside, landing } from '../src/street/landing';
 import { Mates } from '../src/street/mates/mates';
+import { worldOf } from './drawn';
+import { connectPoint, newSim, road } from './helpers';
 
 vi.mock('virtual:citybloom-doors', () => ({ NAMES: {} }));
 
@@ -45,6 +48,39 @@ async function goes(friends: Out[], meet?: boolean): Promise<string> {
   return went;
 }
 const OWN = '130, 90';
+
+describe('beside a friend', () => {
+  const sim = newSim({ seed: 'x' });
+  const c = connectPoint(sim);
+  road(sim, [c, { x: c.x + 300, z: c.z }]);
+  const world = worldOf(sim);
+  /** How far off the friend is, and how far to the side of the way one looks (degrees). */
+  const seen = (to: { x: number; y: number; z: number; heading: number }) => {
+    const l = beside(world, to, 0);
+    const way = Math.atan2(to.z - l.z, to.x - l.x) - l.heading;
+    return { far: Math.hypot(to.x - l.x, to.z - l.z), aside: Math.abs((Math.atan2(Math.sin(way), Math.cos(way)) * 180) / Math.PI) }; // prettier-ignore
+  };
+
+  it('is a few steps from where they stand, not on their toes, with them in sight beside one’s own back', () => {
+    // (They came down here themselves: it is the very spot the pavement has for whoever asks for it.)
+    for (const x of [60, 150, 240]) {
+      const them = landing(world, c.x + x, c.z + 6, 0);
+      const { far, aside } = seen(them);
+      expect(far).toBeCloseTo(2.4, 1);
+      expect(aside).toBeGreaterThan(30);
+      expect(aside).toBeLessThan(45);
+    }
+  });
+
+  it('is on the pavement when they are in the road or on a lawn, and by them on another floor', () => {
+    const lawn = seen({ x: c.x + 150, y: landing(world, c.x + 150, c.z, 0).y, z: c.z + 14, heading: 0 });
+    expect(lawn.far).toBeGreaterThan(1.8);
+    expect(lawn.far).toBeLessThan(14);
+    expect(lawn.aside).toBeGreaterThan(5);
+    const bridge = seen({ x: c.x + 150, y: 9, z: c.z + 6, heading: 1 });
+    expect(bridge.far).toBeCloseTo(2.4, 1);
+  });
+});
 
 describe('going down', () => {
   it('comes out where the player looks, with nobody about', async () => {

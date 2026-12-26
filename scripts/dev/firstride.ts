@@ -3,13 +3,14 @@
  * with the travelling fair's ride alone, and with its pitch too; and how the town stands afterwards
  * (docs/plans/first-ride.md).
  *
- *   npx tsx scripts/dev/firstride.ts [seed:preset …] [--log]
+ *   npx tsx scripts/dev/firstride.ts [seed:preset …] [--log] [--save dir]   (--save: only the towns, at their thousand)
  *
  * The town is laid out street by street as one was in a played second hour (docs/plans/first-hour-2.md), by a player who
  * looks at it four times a month: what runs short first, then services, then the next streets while people want in. At
  * 1,000 residents it is saved, and played on several ways: with no park, and with one, by somebody who saves for it and
  * by somebody who goes on building meanwhile.
  */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { decodeSave, encodeSave } from '../../src/client/saves';
 import { CIVIC } from '../../src/data/civic';
 import { FUNFAIR, PARK, PARK_THING } from '../../src/data/park';
@@ -350,7 +351,8 @@ class Mayor {
 }
 
 const args = process.argv.slice(2);
-const towns = args.filter((a) => !a.startsWith('--'));
+const dir = args.includes('--save') ? args[args.indexOf('--save') + 1]! : null;
+const towns = args.filter((a) => !a.startsWith('--') && a !== dir);
 const log = args.includes('--log');
 const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.abs(Math.round(n)).toLocaleString('en-US')}`;
 /** Game months as minutes of play: three at the plain speed, one at the fastest. */
@@ -376,6 +378,11 @@ for (const town of towns.length ? towns : ['phone:river', 'phone:coast', 'phone:
     `1,000 residents after ${minutes(first.month)}; ${money(at.treasury)} in hand, ${money(at.netMonthly)} a month`,
   );
   const file = encodeSave(sim.save());
+  if (dir) {
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(`${dir}/${seed}-${preset}.citybloom`, file);
+    continue;
+  }
   const from = first.month;
   const on = (habit: Habit, deal?: Deal): Mayor => {
     const m = new Mayor(Sim.fromSave(decodeSave(file)), habit, deal);

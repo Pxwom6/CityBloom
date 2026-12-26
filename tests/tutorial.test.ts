@@ -813,6 +813,7 @@ describe('a lesson and the panels it uses', () => {
       const w = cardWords(finish, on(walks));
       for (const words of [wordsFor(w, false), wordsFor(w, true), w.short!]) {
         expect(words).toMatch(/theme park now/);
+        expect(words).toMatch(/the travelling fair (has )?left you/);
         expect(/\bride\b/.test(words), words).toBe(walks);
       }
     }

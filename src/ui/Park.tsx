@@ -4,6 +4,7 @@ import {
   coasterName,
   COASTER_LAST,
   COASTER_LOOK_IDS,
+  FUNFAIR,
   PARK,
   PARK_INFO,
   PARK_NAMES,
@@ -26,6 +27,7 @@ import { nameOfWish, priceOfWish, type ParkHands, type ParkTab, type Wish } from
 import { POOR, gateNo, tooDear } from '../tools/parkRisk';
 import { useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { IconEraser } from './icons';
+import { bringIn } from './layout';
 import { ParkFace, PriceFace, type ParkFaceId } from './parkFaces';
 import { Slider } from './Slider';
 
@@ -68,6 +70,13 @@ const canRide = (kind: ParkThing['kind']): boolean => kind !== 'coaster' && roun
 export function ParkOptions() {
   const game = useGameUpdates(120);
   const hands = game.tools.park.hands;
+  // On a phone held upright the first ride lies past the end of the row: the fair's present is brought into sight.
+  const present = !!hands?.free({ kind: FUNFAIR.ride }) && hands.tab === 'rides' && !hands.hand;
+  useEffect(() => {
+    const card = present && document.querySelector<HTMLElement>(`[data-testid=park-${FUNFAIR.ride}]`);
+    const row = card && card.closest<HTMLElement>('.subbar');
+    if (row) bringIn(row, card);
+  }, [present]);
   if (!hands) return null;
   if (!game.world.park) return <GateRow hands={hands} />;
   if (hands.sketch) return <SketchRow hands={hands} />;

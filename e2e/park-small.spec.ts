@@ -116,8 +116,11 @@ test.describe('while the money comes in', () => {
 
     await page.getByTestId('park-wheel').tap();
     await expect(page.getByTestId('park-say')).toContainText('Then ride it yourself.');
-    await page.getByTestId('park-build').tap();
-    await expect.poll(() => things(page)).toBe(3);
+    // (Straight after the last one, on the same spot, it is taken for the second half of a double tap: then again.)
+    await expect(async () => {
+      await page.getByTestId('park-build').tap();
+      await expect.poll(() => things(page), { timeout: 2000 }).toBe(3);
+    }).toPass();
     await expect(page.getByTestId('park-ride-now')).toHaveAttribute('aria-label', 'Ride the sunflower wheel');
     await page.getByTestId('park-ride-now').tap();
     await expect(page.getByTestId('seat-out')).toBeVisible({ timeout: 60_000 });

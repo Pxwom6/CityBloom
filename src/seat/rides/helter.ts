@@ -34,8 +34,8 @@ import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW } from '../sit';
 import { clamp, FLIES, high, landsAt, smooth, spot, STAIRS, theChute, whereIs, type Spot } from './climb'; // prettier-ignore
 import { Machine, Toy, ToyPaint } from './machine';
-import { ALWAYS, BOP, courseOf, guestBops, guestLeans, LONG, RACE, Race, SEATS } from './race';
-import { H, RATE, Watched, type Did, type Move } from './replay';
+import { BOP, lineOf, courseOf, LONG, RACE, Race, SEATS } from './race';
+import { H, RATE, Watched, type Did } from './replay';
 
 /**
  * The helter-skelter, for whoever goes on it (docs/plans/theme-park.md, "The helter-skelter"): up the stairs inside with a
@@ -46,9 +46,11 @@ const UP = new Vector3(0, 1, 0);
 const TAU = Math.PI * 2;
 /** From somebody's soles to their hips, sitting on something (m); and their eyes, standing, and sitting on a mat. */
 const HIPS = 0.66;
-const EYE = { stands: 1.5, sits: 0.92, before: 0.06 } as const;
+/** How far over they lean on a mat (radians). */
+const LEANS = 0.2;
+const EYE = { stands: 1.5, sits: 0.92, before: 0.06, sinks: 0.14, aside: 0.1 } as const;
 /** The mat over their heads: how high its middle is, and how far before them they hold it (m). */
-const OVER = { y: 1.86, x: 0.1, reach: 0.56 } as const;
+const OVER = { y: 1.86, x: 0.1, reach: 0.56, back: 0.3 } as const;
 /** A bop: when it is right up, when it lands, and when it is back over their own head (s). */
 const SWING = { up: 0.13, hits: 0.22, stays: 0.34, back: 0.72 } as const;
 /** From the end of the race on the winner has a crown (s). */
@@ -110,11 +112,6 @@ const DYE = {
   heap: ['#e8432e', '#2f86c9', '#f2b632', '#2b9a94'].map((c) => new Color(c)),
 };
 
-/** What the guest in this seat does all the way. */
-function guestDoes(seat: number, race: Race): readonly Move[] {
-  return [...guestBops(seat), ...guestLeans(seat, race.course)].sort((a, b) => a.tick - b.tick);
-}
-
 export class HelterCarrier implements Carrier {
   readonly group = new Group();
   private readonly machine: Machine;
@@ -132,7 +129,6 @@ export class HelterCarrier implements Carrier {
   private readonly loose: Bits;
   readonly race: Race;
   private readonly watched = new Watched();
-  private readonly guests: (readonly Move[])[];
   /** Which of the city's turns is its own people on the slide, and which the flag. */
   private readonly folk: number;
   private readonly stood: number[];
@@ -147,7 +143,7 @@ export class HelterCarrier implements Carrier {
   mine = false;
   seat = -1;
   posing = false;
-  crowned = 0;
+  private within = false;
 
   constructor(
     private readonly t0: ParkThing,
@@ -159,7 +155,6 @@ export class HelterCarrier implements Carrier {
     this.machine.shows(this.folk, false);
     this.stood = [...picture.angles(t0.id)];
     this.race = new Race(courseOf(t0.id));
-    this.guests = Array.from({ length: ALWAYS }, (_, seat) => guestDoes(seat, this.race));
     const toy = (c: ConstructorParameters<typeof Toy>[0], round = true, paint = this.paint) => {
       const made = new Toy(c, paint, round);
       this.made.push(made);
@@ -198,14 +193,10 @@ export class HelterCarrier implements Carrier {
     }
     this.was = this.t = t;
     this.seat = mine < 0 ? -1 : mine % SEATS;
+    this.within = eyes && !this.posing;
     this.warm.lights();
-    const riders = this.watched.riders(a, SEATS, this.mine);
-    this.guests.forEach((moves, seat) => {
-      const r = riders.get(seat);
-      if (r) r.before = moves;
-      else riders.set(seat, { player: false, moves });
-    });
-    race.to(t, riders);
+    race.to(t, this.watched.riders(a, SEATS, this.mine));
+    const { riders } = race;
     const done = race.sums.done;
     if (dt) {
       // (Reckoned again, some of it may be told twice: only what is fresh is news.)
@@ -227,6 +218,7 @@ export class HelterCarrier implements Carrier {
       const want = t > RACE.ready && race.mat(k).leans && !race.mat(k).done ? 1 : 0;
       this.lean[k]! += (want - this.lean[k]!) * (dt ? 1 - Math.exp(-dt * 9) : 1);
       if (this.posing && spots[k]!.how === 'sinks') spots[k]!.way = 0.12;
+      spots[k]!.way += Math.PI * this.turnsBack(k);
     }
     this.mats.forEach((mat, k) => {
       mat.group.visible = riders.has(k);
@@ -244,7 +236,7 @@ export class HelterCarrier implements Carrier {
 
     const put = (o: Sitter, m: Known) => {
       this.tall(o.seat % SEATS, m.p.crown);
-      this.sits(m.p, o.seat % SEATS, { time, wave: m.wave, id: o.id });
+      this.sits(m.p, o.seat % SEATS, { time, up: m.up, id: o.id });
     };
     this.people.show(this.with(all, riders), dt, put, this.open);
     this.catNaps(t, time);
@@ -252,11 +244,19 @@ export class HelterCarrier implements Carrier {
   }
   private with(all: readonly Sitter[], riders: ReadonlyMap<number, { player: boolean }>): Sitter[] {
     const out = [...all];
-    for (const [seat, r] of riders) if (!r.player) out.push(guest(this.t0.id, seat, false));
+    for (const [seat, r] of riders)
+      if (!r.player) out.push(guest(this.t0.id, seat, this.race.mat(seat).leans));
     return out;
   }
 
   // ---- everybody
+
+  /** Whoever bops somebody behind them turns round for it (0 to 1). */
+  turnsBack(seat: number): number {
+    const { bops, aims } = this.race.mat(seat);
+    if (bops > SWING.back || aims < 0 || lineOf(aims) < lineOf(seat)) return 0;
+    return smooth(clamp(bops / 0.12)) * (1 - smooth(clamp((bops - 0.42) / 0.3)));
+  }
 
   /** Somebody's own metres: from between their feet, their nose to +x; on the chute, from the middle of their mat. */
   frame(seat: number, out: Matrix4): Matrix4 {
@@ -286,7 +286,9 @@ export class HelterCarrier implements Carrier {
     const m = this.race.mat(seat);
     if (s.how === 'sits') return out.multiply(TURN.makeRotationY(this.jolt(seat) * 0.3).setPosition(0, 0.03, 0)); // prettier-ignore
     const { tips, reach } = swung(m.bops);
-    const over = TURN.makeRotationZ(tips - 0.06).setPosition(OVER.x + reach * 0.3, OVER.y - reach * 0.12, 0);
+    // (Their own is a bit further back, or it would be all they see.)
+    const x = OVER.x + reach * 0.3 - (this.within && seat === this.seat ? OVER.back * (1 - reach) : 0);
+    const over = TURN.makeRotationZ(tips - 0.06).setPosition(x, OVER.y - reach * 0.12, 0);
     if (s.how === 'stands' || s.how === 'climbs') {
       return out.multiply(over).multiply(TURN.makeTranslation(reach * OVER.reach, 0, 0));
     }
@@ -323,7 +325,7 @@ export class HelterCarrier implements Carrier {
   }
 
   /** Puts them where they are, and as they are. */
-  sits(p: Person, seat: number, to: { time: number; wave: number; id: number; own?: boolean }): void {
+  sits(p: Person, seat: number, to: { time: number; up: number; id: number }): void {
     const s = this.spots[seat]!;
     const m = this.race.mat(seat);
     const { time } = to;
@@ -339,8 +341,8 @@ export class HelterCarrier implements Carrier {
     p.joint('legR', 1.42 * fold + (-step * strides + lifts) * (1 - fold) - kicks, -0.06 * fold);
     // Both arms hold the mat over their heads; or its front, on the way down; or are in the air.
     const flung = s.how === 'flies' ? 1 : s.how === 'sinks' ? 1 - smooth(clamp((this.t - m.done * H - FLIES - 1) / 0.8)) : 0; // prettier-ignore
-    const cheers = s.how === 'sinks' && this.isCrowned(seat) ? 1 : 0;
-    const bumped = clamp(1 - m.bumped / 0.6);
+    const cheers = s.how === 'sinks' ? (this.isCrowned(seat) ? 1 : to.up) : 0;
+    const bumped = m.shoved ? clamp(1 - m.bumped / 0.6) : 0;
     const upTo = Math.max(flung, bumped, cheers, this.posing && s.how === 'sinks' ? 0.8 : 0);
     const { reach } = swung(m.bops);
     const holds = 2.92 - 0.5 * reach;
@@ -362,7 +364,7 @@ export class HelterCarrier implements Carrier {
     p.glow(byLamps.value * GLOW);
     p.moved({ speed: s.pace, air: s.how === 'flies', sit: fold > 0.5, time: time || 1 });
     this.frame(seat, p.group.matrix);
-    p.group.matrix.multiply(TURN.makeRotationX(lean * 0.3 * fold));
+    p.group.matrix.multiply(TURN.makeRotationX(lean * LEANS * fold));
     p.group.matrix.multiply(TURN.makeTranslation(-0.1 * fold, (0.07 - HIPS) * fold + Math.abs(step) * 0.05 * (1 - fold), 0)); // prettier-ignore
     if (duck) p.group.matrix.multiply(TURN.makeScale(1 + 0.12 * duck, 1 - 0.2 * duck, 1 + 0.12 * duck));
     p.group.matrixWorldNeedsUpdate = true;
@@ -383,7 +385,7 @@ export class HelterCarrier implements Carrier {
     const s = this.spots[seat]!;
     const fold = this.folds(seat);
     this.frame(seat, out);
-    out.multiply(TURN.makeRotationX(this.lean[seat]! * 0.3 * fold));
+    out.multiply(TURN.makeRotationX(this.lean[seat]! * LEANS * fold));
     const p = this.crowns_[seat] ?? 1.5;
     return out.multiply(TURN.makeTranslation(-0.1 * fold + 0.02, p + up + (0.07 - HIPS) * fold, 0)).multiply(TURN.makeRotationZ(s.how === 'sits' ? -0.05 : 0)); // prettier-ignore
   }
@@ -406,7 +408,7 @@ export class HelterCarrier implements Carrier {
       const jump = clamp(sits / 0.5);
       if (jump < 1) M.multiply(TURN.makeRotationY((1 - jump) * 5).setPosition(0.3 * (1 - jump), 1.6 * jump * (1 - jump) + 0.1 * (1 - jump), 0)); // prettier-ignore
       // (On their own it hangs over their forehead: that much of it they see.)
-      if (cat === this.seat && !this.posing) M.multiply(TURN.makeTranslation(0.2, 0.0, 0.02));
+      if (cat === this.seat && !this.posing) M.multiply(TURN.makeTranslation(0.3, -0.06, 0.02));
     }
     M.multiply(TURN.makeScale(breath, breath, breath));
     this.cat.group.visible = t < RACE.back || cat < 0;
@@ -453,7 +455,7 @@ export class HelterCarrier implements Carrier {
       }
     };
     if (what === 'bop') {
-      const hit = Race.next(seat, (i) => this.race.mat(i).on);
+      const hit = this.race.mat(seat).aims;
       if (hit < 0 || ago < SWING.hits) return;
       ago -= SWING.hits;
       V.setFromMatrixPosition(this.head(hit, 0, M));
@@ -555,10 +557,11 @@ export class HelterRide implements Ridden {
     return this.carrier.spots[this.seat]!;
   }
   private get climbs(): boolean {
-    return this.t < RACE.ready;
+    return this.t < BOP.till + 0.6;
   }
 
   get does(): readonly [string, string] {
+    if (this.me.done && this.t > 1) return ['Cheer!', 'Sit back'];
     return this.climbs ? ['Bop!', 'Bop!'] : ['Lean in!', 'Lean out'];
   }
   get hint(): { text: string; till: number } {
@@ -611,7 +614,7 @@ export class HelterRide implements Ridden {
       tally.time = race.time(this.seat) ?? 0;
       tally.cat = race.now.cat === this.seat;
     }
-    if (a.t > RACE.ready && this.once('ready')) this.line = 'Ready…';
+    if (a.t > RACE.go - 1 && this.once('ready')) this.line = 'Ready…';
     if (a.t > RACE.go && this.once('go')) this.line = 'Go!';
     const { over } = race.now;
     if (over && a.t > over * H + CROWNS + 0.5 && this.once('crown')) {
@@ -634,7 +637,7 @@ export class HelterRide implements Ridden {
     const { me, race, tally } = this;
     const mine = seat === this.seat;
     if (what === 'bop') {
-      const next = Race.next(seat, (i) => race.mat(i).on);
+      const next = race.mat(seat).aims;
       if (mine) {
         tally.bops++;
         this.drop = true;
@@ -654,6 +657,7 @@ export class HelterRide implements Ridden {
       this.line = me.shoved > 0 ? 'Bump! Off you go!' : 'Bump!';
     } else if (what === 'home' && mine && tick !== this.last) {
       this.last = tick;
+      this.drop = true;
       this.line = `${ORDER[me.place - 1]}! ${race.time(this.seat)!.toFixed(1)} seconds!`;
     }
   }
@@ -678,14 +682,16 @@ export class HelterRide implements Ridden {
     carrier.frame(this.seat, M);
     const bob = here.pace && !s.calm ? Math.abs(Math.sin(s.clock * (5 + here.pace * 2.6) * 0.5)) * 0.045 : 0;
     const leans = carrier.leaning(this.seat);
-    e.at.set(EYE.before - 0.22 * down, EYE.stands + bob + (EYE.sits - EYE.stands - bob) * down, leans * 0.16 * down); // prettier-ignore
+    const sinks = how === 'sinks' ? EYE.sinks * into : 0;
+    e.at.set(EYE.before - 0.22 * down, EYE.stands + bob + (EYE.sits - EYE.stands - bob) * down + sinks, leans * 0.1 * down + EYE.aside * (1 - down)); // prettier-ignore
     const hit = me.gotIt - SWING.hits;
     if (hit > 0 && hit < 0.6 && !s.calm) e.at.y -= 0.16 * Math.sin((hit / 0.6) * Math.PI);
     if (!s.calm) e.at.x += 0.05 * carrier.shaken(this.seat);
     e.at.applyMatrix4(M);
     // What there is to see: whoever goes up before them, the way ahead, the cushions, and who comes down after them.
     if (how === 'stands' || how === 'climbs' || how === 'runs' || (how === 'hops' && into < 0.3)) {
-      W.set(Math.cos(here.way), 0, Math.sin(here.way));
+      const way = here.way - (s.calm ? Math.PI * carrier.turnsBack(this.seat) : 0);
+      W.set(Math.cos(way), 0, Math.sin(way));
       const up = clamp((at[1] - 0.3) / 1.2) * clamp((SKELTER.h - 0.4 - at[1]) / 1.2);
       W.y = 0.38 * up + (aspect < 1 ? 0.12 : 0.02);
     } else if (how === 'flies') {
@@ -701,7 +707,10 @@ export class HelterRide implements Ridden {
     }
     W.normalize();
     if (this.fresh || !dt) this.looks.copy(W);
-    else this.looks.lerp(W, 1 - Math.exp(-dt * (how === 'sits' ? 9 : 5.5))).normalize();
+    else
+      this.looks
+        .lerp(W, 1 - Math.exp(-dt * (how === 'sits' ? 9 : carrier.turnsBack(this.seat) ? 14 : 5.5)))
+        .normalize();
     this.fresh = false;
     e.look.copy(this.looks);
     e.up.copy(UP);
@@ -716,8 +725,9 @@ export class HelterRide implements Ridden {
     const e = this.sees;
     carrier.mat(this.seat, M).premultiply(N.copy(e).invert());
     const race = here.how === 'sits' || (here.how === 'hops' && here.into > 0.6);
-    const loose = here.how === 'flies' || here.how === 'sinks' ? 1 : clamp(1 - me.bumped / 0.45);
-    const waves = here.how === 'sinks' ? smooth(clamp(1 - (this.t - me.done * H - FLIES - 1) / 0.8)) : loose;
+    const loose =
+      here.how === 'flies' || here.how === 'sinks' ? 1 : me.shoved ? clamp(1 - me.bumped / 0.45) : 0;
+    const waves = here.how === 'sinks' ? Math.max(s.up, smooth(clamp(1 - (this.t - me.done * H - FLIES - 1) / 0.8))) : loose; // prettier-ignore
     for (const [i, side] of [-1, 1].entries()) {
       const v = REST[i]!;
       v.set(race ? MATS.long * 0.5 : 0.1, race ? 0.24 : 0, side * (race ? 0.24 : MATS.wide / 2)).applyMatrix4(M); // prettier-ignore
@@ -746,7 +756,7 @@ export class HelterRide implements Ridden {
   }
   feet(legs: Person, s: Sat): void {
     this.carrier.tall(this.seat, legs.crown);
-    this.carrier.sits(legs, this.seat, { time: s.calm ? 0 : s.clock, wave: 0, id: 0, own: true });
+    this.carrier.sits(legs, this.seat, { time: s.calm ? 0 : s.clock, up: 0, id: 0 });
   }
 
   hear(sounds: SeatSounds, from: number, to: number, s: Sat): void {
@@ -763,7 +773,7 @@ export class HelterRide implements Ridden {
     for (const o of carrier.news) {
       // (What is near is loud; what is round the tower isn't.)
       const near = o.seat === this.seat ? 1 : clamp(1 - Math.abs(race.mat(o.seat).s - me.s) / 9) * 0.6;
-      const got = o.what === 'bop' && Race.next(o.seat, (i) => race.mat(i).on) === this.seat;
+      const got = o.what === 'bop' && race.mat(o.seat).aims === this.seat;
       if (o.what === 'bop') this.due.push({ t: o.tick * H + SWING.hits, how: got || near === 1 ? 1 : 0.35 });
       else if (o.what === 'home') this.lands.push({ t: o.tick * H + FLIES, how: near === 1 ? 1 : 0.55 });
       else if (near > 0.1) {
@@ -801,7 +811,7 @@ export class HelterRide implements Ridden {
   pose(me: Person, s: Sat): void {
     this.carrier.posing = true;
     this.carrier.tall(this.seat, me.crown);
-    this.carrier.sits(me, this.seat, { time: s.clock || 1, wave: 0, id: 0 });
+    this.carrier.sits(me, this.seat, { time: s.clock || 1, up: 0, id: 0 });
   }
   photographer(_: Sat, cam: PerspectiveCamera, look: Vector3, up: Vector3): number {
     cam.position.set(...PHOTO.at);

@@ -1,4 +1,4 @@
-import { H, movesBy, Replay, type Move, type Rider, type Step } from './replay';
+import { H, movesBy, Replay, type Move, type Rider, type Stay, type Step } from './replay';
 
 /**
  * How the helter-skelter goes (docs/plans/theme-park.md, "The helter-skelter"): up the stairs one behind the other, where
@@ -13,7 +13,7 @@ import { H, movesBy, Replay, type Move, type Rider, type Step } from './replay';
  * Seconds of a round; when they go up, when the lamp says ready, and go; when whoever is still out there is hurried, and
  * when everybody hops off the cushions.
  */
-export const RACE = { seconds: 38.5, up: 1, ready: 11, go: 13, late: 29.6, back: 34.6 } as const;
+export const RACE = { seconds: 37, up: 1, ready: 11, go: 13, late: 29.2, back: 33.3 } as const;
 /** So many have a mat; this many always do, players or not. */
 export const SEATS = 8;
 export const ALWAYS = 4;
@@ -21,8 +21,14 @@ export const ALWAYS = 4;
 export const LONG = 63.39;
 /** Rows of two at the start: so far apart (m). */
 export const ROWS = 1.02;
-/** Who sits in the outer line there. */
-export const outerAt = (seat: number): boolean => seat % 2 === 0;
+/**
+ * As the how-manieth of them (from 0) somebody goes up, and sits at the start: the first who gets on is the last of the
+ * four who always go, so that there is somebody before them to bop, and to overtake.
+ */
+export const lineOf = (seat: number): number => (seat < ALWAYS ? ALWAYS - 1 - seat : seat);
+/** Who sits in the outer line at the start. */
+export const outerAt = (seat: number): boolean => lineOf(seat) % 2 === 0;
+export const startOf = (seat: number): number => -0.62 - ROWS * (lineOf(seat) >> 1);
 
 /** Metres a second: by itself, on soap and in jam; what somebody's wake is good for, and what a cat costs. */
 export const PACE = { own: 3.85, soap: 5.9, jam: 2.6, wake: 0.35, cat: -0.3, last: 2.2 } as const;
@@ -32,7 +38,7 @@ const TAKES = { own: 1.1, soap: 3, jam: 4 } as const;
 const ACROSS = 2.5;
 const KEEPS = 0.9;
 /** A mat is so long (m), and so broad (of the way from line to line). */
-export const MAT = { long: 0.95, broad: 0.64 } as const;
+export const MAT = { long: 0.95, broad: 0.7 } as const;
 /** Not every touch is a bump: how much quicker the one behind is at least (m/s), and how long the two leave off then (s). */
 const BUMP = { from: 0.3, rests: 0.8, shove: 0.45 } as const;
 
@@ -92,14 +98,24 @@ export interface Mat {
   /** At which step it came to the end (0: not yet), and as the how-manieth. */
   done: number;
   place: number;
-  /** On the stairs: seconds since they bopped somebody, and since somebody bopped them. */
+  /** On the stairs: seconds since they bopped somebody, and whom; and since somebody bopped them. */
   bops: number;
+  aims: number;
   gotIt: number;
 }
 const LONG_AGO = 999;
 const mat = (seat: number): Mat => ({
-  ...{ on: false, s: -0.62 - ROWS * (seat >> 1), v: 0, line: outerAt(seat) ? 1 : 0, leans: false },
-  ...{ bumped: LONG_AGO, shoved: 0, under: null, done: 0, place: 0, bops: LONG_AGO, gotIt: LONG_AGO },
+  ...{ on: false, s: startOf(seat), v: 0, line: outerAt(seat) ? 1 : 0, leans: false },
+  ...{
+    bumped: LONG_AGO,
+    shoved: 0,
+    under: null,
+    done: 0,
+    place: 0,
+    bops: LONG_AGO,
+    aims: -1,
+    gotIt: LONG_AGO,
+  },
 });
 export interface State {
   n: number;
@@ -120,7 +136,7 @@ const copy = (s: State): State => ({ ...s, mats: s.mats.map((m) => ({ ...m })) }
 const towards = (a: number, b: number, most: number) => a + Math.min(most, Math.max(-most, b - a));
 
 /** What the guest in this seat does: they find the soap more often than not. */
-export function guestLeans(seat: number, course: Course): readonly Move[] {
+function guestLeans(seat: number, course: Course): readonly Move[] {
   const good = (k: number) => {
     let x = Math.imul(seat * 7 + k * 13 + course.cat.line * 3 + 5, 2654435761);
     x = Math.imul(x ^ (x >>> 15), 2246822519);
@@ -128,7 +144,7 @@ export function guestLeans(seat: number, course: Course): readonly Move[] {
   };
   const soaps = course.patches.filter((p) => p.what === 'soap');
   return movesBy((t) => {
-    const at = PACE.own * 1.08 * (t - RACE.go) - ROWS * (seat >> 1) + 2.6;
+    const at = PACE.own * 1.08 * (t - RACE.go) + startOf(seat) + 3.2;
     if (t < RACE.go - 0.5) return false;
     if (t < RACE.go + KEEPS) return !outerAt(seat);
     const k = soaps.findIndex((p) => at < p.till);
@@ -137,20 +153,30 @@ export function guestLeans(seat: number, course: Course): readonly Move[] {
   }, RACE.seconds);
 }
 /** And on the stairs: one bop each, somewhere on the way. */
-export const guestBops = (seat: number): readonly Move[] => {
+const guestBops = (seat: number): readonly Move[] => {
   const at = 3.4 + ((seat * 5) % 7) * 0.8;
   return movesBy((t) => t > at && t < at + 0.3, RACE.seconds);
 };
 
 export class Race {
   readonly sums: Replay<State>;
+  /** Everybody on it, by their seats: the players, and the guests on what is free of the first four. */
+  readonly riders = new Map<number, Rider>();
+  private readonly guests: readonly (readonly Move[])[];
   constructor(readonly course: Course) {
+    this.guests = Array.from({ length: ALWAYS }, (_, seat) =>
+      [...guestBops(seat), ...guestLeans(seat, course)].sort((a, b) => a.tick - b.tick),
+    );
     this.sums = new Replay<State>(SEATS, { start, copy, step: (...a) => this.step(...a) });
   }
   again(): void {
     this.sums.again();
   }
-  to(t: number, riders: ReadonlyMap<number, Rider>): void {
+  to(t: number, players: ReadonlyMap<number, Rider>): void {
+    const { riders, guests } = this;
+    riders.clear();
+    for (const [seat, r] of players) riders.set(seat, seat < ALWAYS ? { ...r, before: guests[seat]! } : r);
+    guests.forEach((moves, seat) => !riders.has(seat) && riders.set(seat, { player: false, moves }));
     this.sums.to(t, riders);
   }
   get now(): Readonly<State> {
@@ -159,11 +185,16 @@ export class Race {
   mat(seat: number): Readonly<Mat> {
     return this.now.mats[seat]!;
   }
-  /** Who goes up before whoever has this seat (or, for the first of them, behind). */
-  static next(seat: number, on: (seat: number) => boolean): number {
-    for (let i = seat - 1; i >= 0; i--) if (on(i)) return i;
-    for (let i = seat + 1; i < SEATS; i++) if (on(i)) return i;
-    return -1;
+  /**
+   * Whom somebody bops: the one before them, or behind if there is none; but a friend next to them rather than a guest.
+   * (-1: nobody is near.)
+   */
+  private aims(seat: number, on: (seat: number) => Stay | null): number {
+    const line = Array.from({ length: SEATS }, (_, i) => i).filter((i) => i === seat || on(i));
+    line.sort((a, b) => lineOf(a) - lineOf(b));
+    const at = line.indexOf(seat);
+    const near = [line[at - 1], line[at + 1]].flatMap((i) => i ?? []);
+    return near.find((i) => on(i)?.player) ?? near[0] ?? -1;
   }
   /** Seconds from "Go!" to the end of the chute; null: they are still on it. */
   time(seat: number): number | null {
@@ -202,11 +233,13 @@ export class Race {
       m.on = true;
       for (const o of stay.moves) {
         if (o.tick !== s.n) continue;
+        // (In the cushions that is for a cheer.)
         m.leans = o.out;
         if (!o.out || t < BOP.from || t > BOP.till || m.bops < BOP.rests) continue;
-        const next = Race.next(seat, (i) => mats[i]!.on || !!on(i));
+        const next = this.aims(seat, on);
         if (next < 0) continue;
         m.bops = 0;
+        m.aims = next;
         mats[next]!.gotIt = 0;
         did(seat, 'bop');
       }

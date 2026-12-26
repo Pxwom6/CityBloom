@@ -1,6 +1,6 @@
 import type { V3 } from '../../models/kit/geometry';
 import { Chute, GATES, HEAP, LINES, SKELTER } from '../../models/park/chute';
-import { RACE, ROWS, SEATS, type Mat } from './race';
+import { lineOf, outerAt, RACE, SEATS, startOf, type Mat } from './race';
 
 /**
  * Where everybody on the helter-skelter is (docs/plans/theme-park.md, "The helter-skelter"): in the queue under the slide, on
@@ -19,9 +19,12 @@ export const FLOOR = 0.25;
 const TOP = SKELTER.h + 0.14;
 /** The stairs go round from the one door to the other (radians). */
 export const STAIRS = GATES.top + TAU - GATES.foot;
-/** One behind the other (m), so fast (m/s). */
-const GAP = 0.6;
-const RUNS = 1.8;
+/** One behind the other (m; the last four stand closer), so fast (m/s). */
+const behind = (seat: number): number => {
+  const n = lineOf(seat);
+  return 0.95 * Math.min(n, 3) + 0.6 * Math.max(0, n - 3);
+};
+const RUNS = 1.95;
 /** From the door at the top onto their mat; from the end of the chute into the cushions; and up out of those (s). */
 export const HOPS = 0.85;
 export const FLIES = 0.62;
@@ -51,9 +54,9 @@ const chute = new Chute();
 /** How far from the middle they walk there. */
 function wide(round: number): number {
   const inside = chute.wall(high(round)) - 0.78;
-  if (round < -0.55) return 3.95;
-  if (round < 1.1) {
-    const k = clamp((round + 0.55) / 1.65);
+  if (round < -0.7) return 3.95;
+  if (round < 0.5) {
+    const k = clamp((round + 0.7) / 1.2);
     return mix(3.95, inside, smooth(k));
   }
   const left = STAIRS - round;
@@ -66,7 +69,7 @@ export function high(round: number): number {
 const about = (round: number, r: number, y: number): V3 => [Math.cos(round) * r, y, -Math.sin(round) * r];
 
 const N = 900;
-const FROM = -1.75;
+const FROM = -2.1;
 /** How far they have walked (m along the ground) by so far round. */
 const WALKED = (() => {
   const s = new Float64Array(N + 1);
@@ -95,7 +98,7 @@ const walkedBy = (round: number): number => {
   return mix(WALKED[a]!, WALKED[a + 1]!, k - a);
 };
 /** Where the first of the queue stands. */
-const FIRST = walkedBy(-0.5);
+const FIRST = walkedBy(-0.65);
 const ALL = WALKED[N]! - FIRST;
 
 /** How far the first of them has gone so many seconds into the round (m). */
@@ -104,11 +107,12 @@ const gone = (t: number): number => {
   return s < 0.6 ? (RUNS * s * s) / 1.2 : RUNS * (s - 0.3);
 };
 /** When whoever has this seat is out at the top (s into the round). */
-export const outAt = (seat: number): number => RACE.up + 0.3 + (ALL + seat * GAP) / RUNS;
+export const outAt = (seat: number): number => RACE.up + 0.3 + (ALL + behind(seat)) / RUNS;
 
 /** In the queue, or on the stairs. */
 function climbs(seat: number, t: number, out: Spot): void {
-  const walked = FIRST - seat * GAP + Math.min(gone(t), ALL + seat * GAP);
+  const back = behind(seat);
+  const walked = FIRST - back + Math.min(gone(t), ALL + back);
   const round = roundAt(walked);
   const d = 0.02;
   const [p, q] = [about(round - d, wide(round - d), 0), about(round + d, wide(round + d), 0)];
@@ -123,15 +127,10 @@ function slides(s: number, line: number, out: Spot): void {
   const c = chute.at(s, line);
   Object.assign(out, { at: c.at, way: c.way, down: c.down, roll: c.roll, how: 'sits', pace: 0 });
 }
-export const matAt = (seat: number): { s: number; line: number } => ({
-  s: -0.62 - ROWS * (seat >> 1),
-  line: seat % 2 ? 0 : 1,
-});
-
 /** Where the how-manieth of them comes down in the cushions: the first in the middle. */
 export function landsAt(place: number): V3 {
   if (place < 2) return [HEAP.x + 0.35, 0.5, HEAP.z];
-  const a = place * 2.4 + 0.5;
+  const a = (place - 2) * ((TAU * 3) / 7) + 0.5;
   return [HEAP.x + 0.1 + Math.cos(a) * 0.98, 0.34, HEAP.z + Math.sin(a) * 0.98];
 }
 
@@ -150,8 +149,7 @@ export function whereIs(seat: number, t: number, m: Readonly<Mat>, late: number,
   if (!m.done) {
     if (t >= RACE.go) slides(m.s + m.v * late, m.line, out);
     else {
-      const { s, line } = matAt(seat);
-      slides(s, line, out);
+      slides(startOf(seat), outerAt(seat) ? 1 : 0, out);
     }
     // Out of the door, round, and down onto it.
     const u = clamp((t - up) / HOPS);

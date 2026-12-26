@@ -83,11 +83,11 @@ export function courseShape(
       return chute.rim(phi, mid + across, lift, past);
     };
     if (what === 'soap') {
-      c.part('frost', (t) => strip(t, chute, from, till, mid - 0.5, mid + 0.5, 0.02));
+      c.part('frost', (t) => strip(t, chute, from, till, mid - 0.5, mid + 0.5, 0.045));
       c.part('snow', (t) => {
         for (let i = 0; i < 17; i++) {
           const s = from + 0.15 + (till - from - 0.3) * dice(i, k);
-          const [x, y, z] = on(s, (dice(i, k + 40) - 0.5) * 0.92, 0.02);
+          const [x, y, z] = on(s, (dice(i, k + 40) - 0.5) * 0.92, 0.04);
           const r = 0.05 + 0.08 * dice(i, k + 80);
           orb(t, [x, y, z], r, r * 0.8, 7);
         }
@@ -95,7 +95,7 @@ export function courseShape(
       // Arrows show the way to it.
       c.part('snow', (t) => {
         for (const back of [1.0, 1.7, 2.4]) {
-          const tip = (q: number, a: number) => on(from - back + q, a - (line ? 1 : -1) * back * 0.16, 0.018);
+          const tip = (q: number, a: number) => on(from - back + q, a - (line ? 1 : -1) * back * 0.16, 0.045);
           quad(t, tip(0, -0.24), tip(0.22, -0.24), tip(0.5, 0), tip(0.28, 0));
           quad(t, tip(0.28, 0), tip(0.5, 0), tip(0.22, 0.24), tip(0, 0.24));
         }
@@ -103,15 +103,15 @@ export function courseShape(
       return;
     }
     c.part('poppy', (t) => {
-      strip(t, chute, from, till, mid - 0.47, mid + 0.47, 0.022);
+      strip(t, chute, from, till, mid - 0.47, mid + 0.47, 0.047);
       for (let i = 0; i < 9; i++) {
-        const [x, y, z] = on(from + 0.1 + (till - from - 0.2) * dice(i, k + 9), (dice(i, k + 50) - 0.5) * 0.9, 0.01); // prettier-ignore
+        const [x, y, z] = on(from + 0.1 + (till - from - 0.2) * dice(i, k + 9), (dice(i, k + 50) - 0.5) * 0.9, 0.035); // prettier-ignore
         orb(t, [x, y, z], 0.08 + 0.09 * dice(i, k + 90), 0.05, 8);
       }
     });
     c.part('salmon', (t) => {
       for (let i = 0; i < 6; i++) {
-        const [x, y, z] = on(from + 0.2 + (till - from - 0.4) * dice(i, k + 19), (dice(i, k + 60) - 0.5) * 0.7, 0.035); // prettier-ignore
+        const [x, y, z] = on(from + 0.2 + (till - from - 0.4) * dice(i, k + 19), (dice(i, k + 60) - 0.5) * 0.7, 0.06); // prettier-ignore
         orb(t, [x, y, z], 0.05, 0.03, 7);
       }
     });

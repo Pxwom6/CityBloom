@@ -5,6 +5,7 @@ import { RoomClock } from '../../src/net/roomClock';
 import { CAROUSEL, Gallop, type News } from '../../src/seat/rides/gallop';
 import { bedOf, Ghosts } from '../../src/seat/rides/ghosts';
 import { HAUNT } from '../../src/seat/rides/bedway';
+import { BOP, courseOf, Race, RACE, SEATS } from '../../src/seat/rides/race';
 import { Watched } from '../../src/seat/rides/replay';
 import { bubblesOver, cupOf, OVER, SETTLES, Stir, TEA } from '../../src/seat/rides/stir';
 import { PLAIN } from '../../src/look/look';
@@ -44,6 +45,9 @@ class Page {
   readonly gallop = new Gallop(RIDE);
   readonly stir = new Stir();
   readonly ghosts = new Ghosts();
+  readonly race = new Race(courseOf(RIDE));
+  /** So much of the race this page has told its player of already. */
+  private heardOf = 0;
   /** How often their own cup has bubbled over, as this page told them. */
   over = 0;
   private readonly watched = new Watched();
@@ -62,7 +66,7 @@ class Page {
     private readonly room: () => number,
     private readonly say: (p: Page, m: object) => void,
     private readonly others: () => number,
-    private readonly what: 'horses' | 'cups' | 'beds',
+    private readonly what: 'horses' | 'cups' | 'beds' | 'mats',
   ) {
     this.zero = room() - Math.floor(roll() * 9e6);
     // (What time this device thinks it is: out by a little, and one in eight was set by hand.)
@@ -104,7 +108,12 @@ class Page {
       tell: (k) => page.say(page, { t: 'st', s: [Math.round(page.own()), 0, 0, 0, 0, 0, 6], k }),
     };
     const { heard } = this.clock;
-    const round = { cups: TEA.seconds * 1000, beds: HAUNT.seconds * 1000, horses: ROUND }[this.what];
+    const round = {
+      cups: TEA.seconds * 1000,
+      beds: HAUNT.seconds * 1000,
+      mats: RACE.seconds * 1000,
+      horses: ROUND,
+    }[this.what];
     this.seat = new Together(RIDE, round, () => line, undefined, undefined, true);
     this.seat.beats = true;
     this.asked = this.own();
@@ -127,9 +136,18 @@ class Page {
     const { at: left, told } = seat;
     const all = seat.here().map((o) => ({ ...o, look: PLAIN, shirt: '#d8433b' }));
     const a = { all, t: this.t, dt, time: this.t, mine: seat.seat, left, told };
-    const riders = this.watched.riders(a, 12, this.out);
+    const riders = this.watched.riders(a, this.what === 'mats' ? SEATS : 12, this.out);
     let drop = false;
-    if (this.what === 'beds')
+    if (this.what === 'mats') {
+      this.race.to(this.t, riders);
+      const { done } = this.race.sums;
+      for (const o of done.slice(Math.min(this.heardOf, done.length))) {
+        if (o.seat !== seat.seat || (o.what !== 'bop' && o.what !== 'home') || o.tick / 60 < this.t - 0.6) continue;
+        if (o.what === 'bop') this.over++;
+        drop = this.out;
+      }
+      this.heardOf = done.length;
+    } else if (this.what === 'beds')
       this.ghosts.to(this.t, riders, (b) => {
         if (b.by !== seat.seat) return;
         this.over++;
@@ -160,7 +178,7 @@ function ride(
   kinds: readonly Kind[],
   press: (p: Page, roll: () => number) => boolean,
   till: number = CAROUSEL.seconds - 0.5,
-  what: 'horses' | 'cups' | 'beds' = 'horses',
+  what: 'horses' | 'cups' | 'beds' | 'mats' = 'horses',
 ) {
   const roll = dice(seed);
   const clock = new FakeClock();
@@ -427,5 +445,51 @@ describe('friends in one bed, and the ghost in its box', () => {
     }
     expect(boos).toBeGreaterThan(240);
     expect(least).toBeGreaterThan(3);
+  });
+});
+
+describe('friends on their mats, on the stairs and down the slide', () => {
+  /** Bops as often as they can, and leans about as they please. */
+  const leans = (p: Page, roll: () => number) => {
+    const often = (every: number) => roll() < p.kind.frame() / 1000 / every;
+    if (p.t < BOP.till) return p.out ? often(3) : p.t > BOP.from && often(0.8);
+    return p.t > RACE.go - 0.5 && often(1.1);
+  };
+
+  it('come down in the same order, to the hundredth of a second, with the same bumps, on all of their pages', () => {
+    const all: Record<string, number> = {};
+    const winners = new Set<number>();
+    for (let seed = 0; seed < 40; seed++) {
+      const pages = ride(seed + 1300, mates(seed + 1300, 2 + (seed % 4)), leans, RACE.seconds - 0.5, 'mats');
+      const [first] = pages;
+      const story = (p: Page) => [
+        ...p.race.sums.done.map((o) => `${o.tick} ${o.seat} ${o.what}`),
+        ...p.race.now.mats.map((m) => `${m.place} ${m.done}`),
+        `cat ${p.race.now.cat}`,
+      ];
+      for (const p of pages) expect(story(p), `round ${seed}, page ${p.id}`).toEqual(story(first!));
+      for (const o of first!.race.sums.done) all[o.what] = (all[o.what] ?? 0) + 1;
+      winners.add(first!.race.now.mats.findIndex((m) => m.place === 1));
+      // A press is a bop, and is told as one.
+      for (const p of pages) {
+        const bops = first!.race.sums.done.filter((o) => o.what === 'bop' && o.seat === p.seat!.seat).length;
+        expect(Math.abs(p.over - bops), `round ${seed}, page ${p.id}`).toBeLessThan(2);
+      }
+    }
+    expect(all.bop).toBeGreaterThan(150);
+    expect(all.bump! + all.nudge!).toBeGreaterThan(200);
+    expect(all.cat).toBeGreaterThan(60);
+    // (Whoever sits down first doesn't win because of it.)
+    expect(winners.size).toBeGreaterThan(3);
+  });
+
+  it('go on agreeing when somebody comes while the others are out there', () => {
+    for (let seed = 0; seed < 14; seed++) {
+      const kinds = mates(seed + 1400, 3 + (seed % 2));
+      kinds.at(-1)!.comes = 9000 + seed * 1100;
+      const pages = ride(seed + 1400, kinds, leans, RACE.seconds - 0.5, 'mats');
+      const end = (q: Page) => q.race.now.mats.map((m) => `${m.place} ${m.done}`);
+      for (const q of pages) expect(end(q), `round ${seed}, page ${q.id}`).toEqual(end(pages[0]!));
+    }
   });
 });

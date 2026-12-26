@@ -12,7 +12,7 @@ import {
 import type { Coloured } from '../../models/park/train';
 import type { ModelData } from '../../render/assets/builder';
 import { Arrays, appendModel } from '../../render/modelMerge';
-import { lampLit } from '../../render/parkTrain';
+import { byLamps, lampLit } from '../../render/parkTrain';
 
 /**
  * What turns on a ride, in a hand of its own (docs/plans/theme-park.md, "The other rides, sat in"). In the city a wheel
@@ -111,7 +111,8 @@ export class Toy {
   readonly group = new Group();
   private readonly shapes: BufferGeometry[] = [];
 
-  constructor(c: Coloured, paint: ToyPaint) {
+  /** `round`: its edges are smooth, but for the sharp ones. */
+  constructor(c: Coloured, paint: ToyPaint, round = false) {
     for (const [a, b, mat] of [
       [0, c.lamps, paint.lit],
       [c.lamps, c.at.length / 3, paint.lamp],
@@ -120,7 +121,8 @@ export class Toy {
       const g = new BufferGeometry();
       g.setAttribute('position', new BufferAttribute(c.at.slice(a * 3, b * 3), 3));
       g.setAttribute('color', new BufferAttribute(c.colour.slice(a * 3, b * 3), 3));
-      g.computeVertexNormals();
+      if (round) g.setAttribute('normal', new BufferAttribute(rounded(c.at.subarray(a * 3, b * 3)), 3));
+      else g.computeVertexNormals();
       const mesh = new Mesh(g, mat);
       mesh.castShadow = mat === paint.lit;
       // (As with a train's: seen from its own seat, the shadow of its rim on itself is a row of squares.)
@@ -142,9 +144,54 @@ export class Toy {
   }
 }
 
+/** Faces that meet at less than this (its cosine: about 50 degrees) are one curve. */
+const SHARP = 0.64;
+/** The way every corner of a list of triangles looks: that of its own face, evened out with those it runs on into. */
+export function rounded(at: Float32Array): Float32Array {
+  const faces = at.length / 9;
+  const way = new Float32Array(faces * 3);
+  const heavy = new Float32Array(faces);
+  const meet = new Map<string, number[]>();
+  const spot = (i: number) => `${Math.round(at[i]! * 5e3)},${Math.round(at[i + 1]! * 5e3)},${Math.round(at[i + 2]! * 5e3)}`; // prettier-ignore
+  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  for (let f = 0; f < faces; f++) {
+    a.fromArray(at, f * 9);
+    b.fromArray(at, f * 9 + 3).sub(a);
+    c.fromArray(at, f * 9 + 6).sub(a);
+    const n = b.cross(c);
+    heavy[f] = n.length();
+    n.normalize().toArray(way, f * 3);
+    for (let k = 0; k < 3; k++) {
+      const key = spot(f * 9 + k * 3);
+      const list = meet.get(key);
+      if (list) list.push(f);
+      else meet.set(key, [f]);
+    }
+  }
+  const out = new Float32Array(at.length);
+  for (let f = 0; f < faces; f++)
+    for (let k = 0; k < 3; k++) {
+      a.fromArray(way, f * 3);
+      c.set(0, 0, 0);
+      for (const o of meet.get(spot(f * 9 + k * 3))!)
+        if (a.dot(b.fromArray(way, o * 3)) > SHARP) c.addScaledVector(b, heavy[o]!);
+      (c.lengthSq() > 1e-12 ? c.normalize() : a).toArray(out, f * 9 + k * 3);
+    }
+  return out;
+}
+
 /** The two paints of such toys. */
 export class ToyPaint {
-  readonly lit: MeshLambertMaterial = lampLit({ vertexColors: true });
+  private readonly lamps = { value: 0 };
+  readonly lit: MeshLambertMaterial;
+  /** `shade`: it stands under a roof, with lamps lit by day as well, so bright (0 to 1). */
+  constructor(private readonly shade = 0) {
+    this.lit = lampLit({ vertexColors: true }, shade ? this.lamps : byLamps);
+  }
+  /** Before every picture, for one with lamps of its own. */
+  lights(): void {
+    this.lamps.value = Math.max(this.shade, byLamps.value);
+  }
   readonly lamp = new MeshBasicMaterial({ vertexColors: true });
   dispose(): void {
     this.lit.dispose();

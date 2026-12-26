@@ -24,7 +24,6 @@ const server = spawn('npx', ['vite', 'preview', '--outDir', process.env.DIST ?? 
 // (A busy machine takes its time.)
 for (
   let i = 0;
-  let nth = 0;
   i < 240 &&
   !(await fetch(`http://127.0.0.1:${port}/`).then(
     (r) => r.ok,
@@ -109,6 +108,7 @@ try {
   const c = (await park()).things.find((t) => t.kind === opt('ride', 'coaster'));
   await page.evaluate((id) => window.__game.pickPark(id), c.id);
   let i = 0;
+  let nth = 0;
   const shot = async (name) => {
     await page.screenshot({ path: `${out}/${String(++i).padStart(2, '0')}-${kind}-${name}.png` });
     console.log(name, JSON.stringify((await park()).seat));
@@ -136,7 +136,8 @@ try {
   } else
     for (const k of opt('at', AT[opt('ride', 'coaster')]).split(',').map(Number)) {
       await page.evaluate((t) => window.__game.seatAt(t), k * all);
-      const holds = opt('ride', '') === 'carousel' ? opt('holds', '0,1.4,2.6,0,3.4').split(',').map(Number) : [];
+      const holds =
+        opt('ride', '') === 'carousel' ? opt('holds', '0,1.4,2.6,0,3.4').split(',').map(Number) : [];
       const hold = holds.length ? holds[nth++ % holds.length] : 0;
       await page.waitForTimeout(hold ? 1500 : 900);
       if (hold && !(await park()).seat.hands) await press('seat-hands');

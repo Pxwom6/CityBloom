@@ -14,9 +14,11 @@ import {
   jawShape,
   neckShape,
   NOSE,
+  REST,
   ROOT,
   stickShape,
   stringShape,
+  wholeShape,
 } from '../../models/park/galloper';
 import { SHIRTS } from '../../models/kit/parkToys';
 import type { ParkPicture } from '../../render/parkPicture';
@@ -73,15 +75,16 @@ const GUESTS: readonly number[] = [0, 1, 3, 4, 5, 7];
 const INNER = 3.055;
 const HIGH = 2;
 const TENT = 4.93;
+const DECK = 0.67;
 /** Its middle is so far before its pole (m), and a rider's hips are here on it: the pole is behind their back. */
 const PUT = 0.12;
 const HIPS = { x: 0.1, y: 0.46, soles: 0.74 } as const;
 const EYE = { x: HIPS.x + 0.17, y: HIPS.y + 0.79 } as const;
 /** The middle of its head at rest, and with its nose at the carrot. */
-const HEAD = { rest: [0.76, 0.66], out: [1.17, 0.5] } as const;
+const HEAD = { rest: [REST.x, REST.y], out: [1.17, 0.5] } as const;
 /** The tip of the stick, held away and held out; and the hand it is in: a rider's, and one's own as one sees it. */
 const TIP = {
-  away: [1.16, 1.74, 0.6],
+  away: [1.38, 1.66, 0.74],
   out: [HEAD.out[0] + NOSE + 0.03, HEAD.out[1] - 0.07 + HANGS, 0],
 } as const;
 const GRIP = { away: [0.55, 1.11, 0.32], out: [0.6, 0.84, 0.29] } as const;
@@ -98,11 +101,14 @@ const NODS = { wide: -0.25, tall: -0.3 } as const;
 /** Whoever asked for less movement goes up and down by so much of it. */
 const CALM = 0.4;
 /** The photographer stands before a pair, on the paving: so far out and up (m), and looks at a spot between them. */
-const PHOTO = { out: 9.1, y: 3.15, to: 4.1, look: 2.72, fov: 43 } as const;
+const PHOTO = { out: 9.1, y: 3.15, to: 4.1, look: 2.72, fov: 47 } as const;
 /** How far round from the first of the pair (as the horses are counted) they stand. */
 const PHOTO_AT: readonly number[] = [1.4, 1.4, 3.5, 7.5, 5.5, 5.5];
 /** As far round as a neck goes. */
 const CRANES = 1.25;
+
+/** The lamps under the tent are lit by day as well: so bright (1: as after dark). */
+const SHADE = 0.5;
 
 const TAU = Math.PI * 2;
 const wrap = (a: number) => a - TAU * Math.round(a / TAU);
@@ -151,6 +157,8 @@ const A = new Vector3();
 const B = new Vector3();
 const UP = new Vector3(0, 1, 0);
 
+type Parts = Record<'body' | 'neck' | 'head' | 'jaw' | 'ears' | 'stick' | 'string' | 'carrot', Toy>;
+
 /** One horse: a whole one, or in pieces that move, for whoever has a carrot. */
 class Nag {
   /** Without its rocking, and with it: from its own metres into the ride's. */
@@ -158,11 +166,8 @@ class Nag {
   readonly at = new Matrix4();
   /** How far it is turned round on its pole (radians). */
   turned = NaN;
-  private parts: Record<
-    'body' | 'neck' | 'head' | 'jaw' | 'ears' | 'stick' | 'string' | 'carrot',
-    Toy
-  > | null = null;
-  private whole: Toy[] = [];
+  private parts: Parts | null = null;
+  private whole: Toy | null = null;
   private readonly head = new Matrix4();
   /** How much of a carrot there is (0 to 1). */
   private carrot = 1;
@@ -178,52 +183,50 @@ class Nag {
   /** In pieces, or whole. */
   lives(yes: boolean): void {
     const { saddle, mane } = STANDS[this.seat]!;
-    if (yes ? this.parts : this.whole.length) return;
-    this.clear();
+    if (yes ? this.parts : this.whole) return;
+    this.dispose();
     const make = (c: ReturnType<typeof bodyShape>) => {
-      const toy = new Toy(c, this.paint);
+      const toy = new Toy(c, this.paint, true);
       this.group.add(toy.group);
       return toy;
     };
-    const [body, neck, head] = [bodyShape, neckShape, headShape].map((f) => make(f(saddle, mane)));
-    if (yes)
+    if (yes) {
+      const [body, neck, head] = [bodyShape, neckShape, headShape].map((f) => make(f(saddle, mane)));
       this.parts = {
         ...{ body: body!, neck: neck!, head: head!, jaw: make(jawShape()), ears: make(earsShape()) },
         ...{ stick: make(stickShape()), string: make(stringShape()), carrot: make(carrotShape()) },
       };
-    else this.whole = [body!, neck!, head!, make(jawShape()), make(earsShape())];
+    } else this.whole = make(wholeShape(saddle, mane));
   }
 
   /** `reach`: where the middle of its head is, in its own metres; `m`: how it feels; `look`: how far round (to the left). */
   pose(reach: Vector3, m: Mount | null, time: number, look: number, own: boolean): void {
-    const { at } = this;
-    const [body, neck, head, jaw, ears] = this.parts
-      ? [this.parts.body, this.parts.neck, this.parts.head, this.parts.jaw, this.parts.ears]
-      : this.whole;
-    body!.at(at);
+    const { at, parts } = this;
+    if (!parts || !m) return this.whole?.at(at);
+    const { body, neck, head, jaw, ears } = parts;
+    body.at(at);
     const [dx, dy] = [reach.x - ROOT.x, reach.y - ROOT.y];
     const long = Math.hypot(dx, dy);
     M.makeRotationZ(Math.atan2(dy, dx)).setPosition(ROOT.x, ROOT.y, 0);
-    neck!.at(M.scale(V.set(long, 1, 1)).premultiply(at));
+    neck.at(M.scale(V.set(long, 1, 1)).premultiply(at));
     // (Down a little at rest; it looks where it wants to go.)
-    const out = m ? m.neck : 0;
-    const chews = m && m.chews > 0 ? m.chews : 0;
+    const out = m.neck;
+    const chews = m.chews > 0;
     const nods = chews ? Math.sin(time * 13) * 0.07 : 0;
-    this.head.makeRotationY(look).multiply(T.makeRotationZ(-0.3 * (1 - out) + nods));
+    this.head.makeRotationY(look).multiply(T.makeRotationZ(-REST.hangs * (1 - out) + nods));
     this.head.setPosition(reach.x, reach.y, 0).premultiply(at);
-    head!.at(this.head);
-    const opens = !m ? 0 : m.kisses ? 0.04 : chews ? 0.16 + 0.16 * Math.cos(time * 13) : m.aims ? 0.5 : 0.08 + 0.12 * out; // prettier-ignore
+    head.at(this.head);
+    const opens = m.kisses ? 0.04 : chews ? 0.16 + 0.16 * Math.cos(time * 13) : m.aims ? 0.5 : 0.08 + 0.12 * out; // prettier-ignore
     M.makeRotationZ(-opens).setPosition(JAW.x, JAW.y, 0);
-    jaw!.at(M.premultiply(this.head));
-    const back = m ? 1.35 * m.ears - 0.25 * out * (1 - m.ears) : 0;
+    jaw.at(M.premultiply(this.head));
+    const back = 1.35 * m.ears - 0.25 * out * (1 - m.ears);
     M.makeRotationZ(back).setPosition(EARS.x, EARS.y, 0);
-    ears!.at(M.premultiply(this.head));
-    if (this.parts && m) this.holds(m, time, own);
+    ears.at(M.premultiply(this.head));
+    this.holds(parts, m, time, own);
   }
 
   /** The stick in its rider's hand, and the carrot on it. */
-  private holds(m: Mount, time: number, own: boolean): void {
-    const { stick, string, carrot } = this.parts!;
+  private holds({ stick, string, carrot }: Parts, m: Mount, time: number, own: boolean): void {
     const k = smooth(this.stick);
     const hand = own ? MINE : GRIP;
     lerp(hand.away, hand.out, k, A);
@@ -262,16 +265,10 @@ class Nag {
     else if (m?.spent && !m.chews && !m.kisses && m.eaten && this.carrot < 1) this.carrot = 0;
   }
 
-  shows(yes: boolean): void {
-    for (const p of this.parts ? Object.values(this.parts) : this.whole) p.group.visible = yes;
-  }
-  private clear(): void {
-    for (const p of this.parts ? Object.values(this.parts) : this.whole) p.dispose();
-    this.parts = null;
-    this.whole = [];
-  }
   dispose(): void {
-    this.clear();
+    for (const p of Object.values(this.parts ?? {})) p.dispose();
+    this.whole?.dispose();
+    this.parts = this.whole = null;
   }
 }
 
@@ -286,7 +283,7 @@ interface Pose {
 export class CarouselCarrier implements Carrier {
   readonly group = new Group();
   private readonly machine: Machine;
-  private readonly paint = new ToyPaint();
+  private readonly paint = new ToyPaint(SHADE);
   private readonly people = new People();
   private readonly crown: Toy;
   private readonly hearts: Toy;
@@ -318,7 +315,7 @@ export class CarouselCarrier implements Carrier {
     this.bobs = turns.flatMap((q, i) => (q.swing && q.on === this.floor + 1 && q.by === 'power' ? [i] : []));
     for (const i of this.bobs) this.machine.shows(i, false);
     this.stood = [...picture.angles(t.id)];
-    this.crown = new Toy(crownShape(TENT), this.paint);
+    this.crown = new Toy(crownShape(TENT, DECK), this.paint);
     this.hearts = new Toy(heartsShape(), this.paint);
     this.hearts.group.visible = false;
     this.group.add(this.machine.group, this.people.group, this.crown.group, this.hearts.group);
@@ -328,6 +325,7 @@ export class CarouselCarrier implements Carrier {
 
   show({ all, t, dt, time, mine = -1, eyes = false }: Aboard): void {
     const { gallop, nags } = this;
+    this.paint.lights();
     this.came = Math.min(1, this.came + dt / COMES);
     if (t < this.was - 0.5) gallop.again();
     this.was = t;

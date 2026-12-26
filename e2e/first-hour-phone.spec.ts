@@ -330,9 +330,13 @@ test('the card on how rooms work: a friend’s, short, its button on the screen;
   await expect(sam.getByTestId('room-intro-meet')).toContainText('tap Walk');
   await expect(card).not.toContainText(/wage war/i);
   await expect.poll(() => inReach(sam, 'room-intro-ok')).toBe(true);
+  // (Still, once the tips have had their turn to come: one landed on top of it, and pushed the button away.)
+  await sam.waitForTimeout(4_500);
+  expect(await inReach(sam, 'room-intro-ok')).toBe(true);
   // Ada, whose tips wait for the tutorial's end, is told as one of its lessons.
   await expect(ada.getByTestId('tutorial')).toHaveAttribute('data-step', 'firstMate', { timeout: 60_000 });
   await expect(ada.getByTestId('walk-down')).toBeVisible();
   await sam.getByTestId('room-intro-ok').tap();
   await expect(card).toHaveCount(0);
+  await expect(sam.getByTestId('tip')).toHaveAttribute('data-tip', 'mateWalk', { timeout: 30_000 });
 });

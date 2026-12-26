@@ -186,6 +186,8 @@ describe('its tips and the tutorial’s card', () => {
       },
     });
     expect(due(game({ net: net(true) }))).toBe('mateWalk');
+    // (Not on top of the card on how rooms work, which a phone then pushed off its screen: once that is read.)
+    expect(due(game({ net: net(true), roomIntro: true }))).toBeNull();
     expect(due(game({ net: net(false) }))).toBeNull();
   });
 

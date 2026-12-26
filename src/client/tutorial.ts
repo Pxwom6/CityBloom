@@ -1368,7 +1368,8 @@ export function pickTip(
   seen: ReadonlySet<string>,
 ): Tip | null {
   if (current) return (hidden && !current.when(g)) || current.done?.(g) ? null : current;
-  if (hidden) return null;
+  // (Nor on top of a friend's first card, on how rooms work.)
+  if (hidden || g.roomIntro) return null;
   const due = (t: Tip) => !seen.has(t.id) && t.when(g);
   return TIPS.find((t) => t.urgent && due(t)) ?? TIPS.find(due) ?? null;
 }

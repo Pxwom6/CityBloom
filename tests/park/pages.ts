@@ -12,6 +12,7 @@ import { HAUNT } from '../../src/seat/rides/bedway';
 import { courseOf, Race, RACE, SEATS } from '../../src/seat/rides/race';
 import { Watched } from '../../src/seat/rides/replay';
 import { cupOf, Stir, TEA } from '../../src/seat/rides/stir';
+import { CARS, Dodge, DODGE, HATS_LATE } from '../../src/seat/rides/bump';
 import { PLAIN } from '../../src/look/look';
 import { GONE, Together } from '../../src/seat/together';
 import { DROPS } from '../../src/seat/turns';
@@ -23,7 +24,7 @@ import { Mates } from '../../src/street/mates/mates';
  * page: it is put out of sight for a while, it is closed, or the computer it is on sleeps.
  */
 export const RIDE = 9;
-type What = 'horses' | 'cups' | 'beds' | 'mats' | 'tower';
+type What = 'horses' | 'cups' | 'beds' | 'mats' | 'tower' | 'cars';
 const ROUND = CAROUSEL.seconds * 1000;
 
 /** Numbers from 0 to 1, the same ones for the same seed. */
@@ -89,6 +90,7 @@ const THING = {
   mats: 'slide',
   tower: 'tower',
   horses: 'carousel',
+  cars: 'dodgems',
 } as const;
 
 /** One player's page: what `ParkSeat` and the carousel do with it, and nothing to draw. */
@@ -105,6 +107,11 @@ export class Page {
   readonly stir = new Stir();
   readonly ghosts = new Ghosts();
   readonly race = new Race(courseOf(RIDE));
+  readonly dodge = new Dodge();
+  /** The dodgems: what their thumb does at a moment of the round. */
+  thumb: (p: Page) => number = () => 0;
+  /** Whose hats each car was seen with, a little late (`HATS_LATE`), at the end of every tenth. */
+  readonly shown = new Map<number, string>();
   /** On whose heads the hen was as it came, and who kept it. */
   hens: number[] | null = null;
   kept: number[] = [];
@@ -207,12 +214,14 @@ export class Page {
       beds: HAUNT.seconds * 1000,
       mats: RACE.seconds * 1000,
       tower: DROP.seconds * 1000,
+      cars: DODGE.seconds * 1000,
       horses: ROUND,
     }[this.what];
     this.does(() => {
       const says = (id: number, came: boolean) => this.said.push(`${id} ${came ? 'came' : 'left'}`);
       this.seat = new Together(RIDE, round, () => this.mates.aboard, says, undefined, true);
       this.seat.beats = true;
+      if (this.what === 'cars') this.seat.drive = this.dodge.driven;
       this.mates.sit({ x: 0, y: 0, z: 0, heading: 0 }, this.seat);
     });
   }
@@ -259,7 +268,7 @@ export class Page {
       this.t = seat.here().length ? Math.max(0, now - seat.at) / 1000 : 0;
       this.hands(false);
       if (this.rounds++) {
-        for (const o of [this.gallop, this.stir, this.ghosts, this.race, this.watched]) o.again();
+        for (const o of [this.gallop, this.stir, this.ghosts, this.race, this.watched, this.dodge]) o.again();
         this.heardOf = 0;
       }
     }
@@ -275,6 +284,13 @@ export class Page {
       return seat.back();
     }
     const all = seat.here().map((o) => ({ ...o, look: PLAIN, shirt: '#d8433b' }));
+    if (this.what === 'cars') {
+      this.dodge.play(this.t, all, left, seat.seat, this.thumb(this));
+      const { bump } = this.dodge;
+      const piles = Array.from({ length: CARS }, (_, i) => bump.pile(i, HATS_LATE).join(' '));
+      this.shown.set(Math.floor(bump.n / 4), piles.join('/'));
+      return;
+    }
     const a = { all, t: this.t, dt, time: this.t, mine: seat.seat, left, told };
     const riders = this.watched.riders(a, this.what === 'mats' ? SEATS : 12, this.out);
     let drop = false;

@@ -9,6 +9,7 @@ import { makeDesign } from '../../src/models/kit/design';
 import '../../src/models/kit/parkPieces';
 import { readRecipe } from '../../src/models/kit/recipe';
 import carousel from '../../src/models/recipes/park/carousel';
+import dodgems from '../../src/models/recipes/park/dodgems';
 import haunted from '../../src/models/recipes/park/haunted';
 import ship from '../../src/models/recipes/park/ship';
 import slide from '../../src/models/recipes/park/slide';
@@ -25,7 +26,7 @@ import type { ParkThing } from '../../src/sim/park/plan';
 
 /** All of the park's rides, as somebody has them who tries one after another (docs/plans/theme-park.md). */
 
-const RECIPES = { wheel, tower, ship, carousel, teacups, haunted, slide } as const;
+const RECIPES = { wheel, tower, ship, carousel, teacups, haunted, slide, dodgems } as const;
 const KINDS = ['coaster', ...(Object.keys(RECIPES) as (keyof typeof RECIPES)[])] as const;
 
 function rideOf(kind: (typeof KINDS)[number], later = false): Ridden {
@@ -62,6 +63,7 @@ function round(on: Ridden, from = 0): Heard {
   const sounds = {
     speed() {},
     air() {},
+    hums() {},
     play: (name: string, how = 0) => void heard.plays.push({ t, name, how }),
     tune: (a: number, b: number, _loud: number, _high = 1, sad = false) => void heard.tunes.push({ t, from: a, to: b, sad }), // prettier-ignore
   } as unknown as SeatSounds;
@@ -153,7 +155,8 @@ describe('one ride after another', () => {
     it(`${kind}: the button, the words, the photo and the organ are of one kind with all the others`, () => {
       const on = rideOf(kind);
       expect(on.seconds).toBeGreaterThan(24);
-      expect(on.seconds).toBeLessThan(75);
+      // (The dodgems are a game: a round of them is as long as a round of anything.)
+      expect(on.seconds).toBeLessThan(kind === 'dodgems' ? 95 : 75);
       const h = round(on);
       // What the button does is short enough for it, and an invitation; what stops it is none.
       const [does, stops] = on.does;

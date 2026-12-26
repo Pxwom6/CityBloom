@@ -97,7 +97,10 @@ try {
   };
   for (const [tab, id] of [
     ['coasters', 'dipper'],
-    ...['wheel', 'tower', 'ship', 'carousel', 'teacups', 'haunted', 'slide'].map((r) => ['rides', r]),
+    ...['wheel', 'tower', 'ship', 'carousel', 'teacups', 'haunted', 'slide', 'dodgems'].map((r) => [
+      'rides',
+      r,
+    ]),
   ])
     // prettier-ignore
     await put(tab, id).catch(async (e) => {

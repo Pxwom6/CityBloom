@@ -72,7 +72,7 @@ const linear = (v: number): number => {
 let cloth: { colour: MeshLambertMaterial; lit: MeshLambertMaterial; depth: MeshDepthMaterial } | null = null;
 /** How much of the night it is for everybody at a wheel (0 to 1). */
 const dash = { value: 0 };
-const materials = () =>
+export const materials = () =>
   (cloth ??= {
     colour: new MeshLambertMaterial({ vertexColors: true }),
     lit: byTheDash(),
@@ -130,14 +130,17 @@ class Joints {
  * A mesh on joints: as much of three's own `SkinnedMesh` as its renderer asks for. (Three's would be in what everybody
  * fetches before the menu, for a street they may never go down to.)
  */
-class Jointed extends Mesh<BufferGeometry, MeshLambertMaterial> {
+export class Jointed<J extends Pick<Joints, 'frame' | 'boneTexture' | 'update'> = Joints> extends Mesh<
+  BufferGeometry,
+  MeshLambertMaterial
+> {
   readonly isSkinnedMesh = true;
   readonly bindMatrix = new Matrix4();
   readonly bindMatrixInverse = new Matrix4();
   constructor(
     shape: BufferGeometry,
     material: MeshLambertMaterial,
-    readonly skeleton: Joints,
+    readonly skeleton: J,
   ) {
     super(shape, material);
   }

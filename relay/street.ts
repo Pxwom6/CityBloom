@@ -75,6 +75,15 @@ export type RideSpot = [coaster: number, seat: number, at: number, state: number
 export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000, slip: 5000 } as const;
 
 /**
+ * How somebody drives a dodgem (docs/plans/theme-park.md, "The dodgems"), beside `k`: which way their thumb pushed in each
+ * tenth of a second of the round, a letter each, from the one numbered `from` on. With a `seat` it is what was heard of
+ * somebody who has got off since, said for whoever has only just come. What the letters mean is for the pages.
+ */
+export type DriveWord = [from: number, letters: string, seat?: number];
+/** Tenths there are in a round, and letters there may be. */
+export const DRIVES = { beats: 750, letters: /^[A-Za-z0-9_.-]+$/ } as const;
+
+/**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
  * plain one), and what they have on, as places in the wardrobe's lists (`src/look/look.ts`). A room only sees to it that
  * those are a few small numbers; what a page can't make sense of there it draws as the plain person's. None: the plain one.
@@ -89,8 +98,8 @@ export const LOOK = { slots: 24, most: 99 } as const;
 
 /**
  * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
- * often they have waved; on a coaster `k`, which and in what seat (`s` is its station); and from anywhere `c`, how often
- * they have called the others over.
+ * often they have waved; on a coaster `k`, which and in what seat (`s` is its station), and on the dodgems `d`, how they
+ * drive; and from anywhere `c`, how often they have called the others over.
  */
 export interface StreetPlace {
   t: 'st';
@@ -99,6 +108,7 @@ export interface StreetPlace {
   b?: number;
   r?: RoomSpot;
   k?: RideSpot;
+  d?: DriveWord;
   y?: RoomToys;
   h?: number;
   c?: number;
@@ -214,6 +224,18 @@ export function cleanRide(v: unknown): RideSpot | null {
   return out.every((n) => n !== null) ? (out as RideSpot) : null;
 }
 
+/** How they drive, or null for anything that isn't that. */
+export function cleanDrive(v: unknown): DriveWord | null {
+  if (!Array.isArray(v) || (v.length !== 2 && v.length !== 3)) return null;
+  const from = whole(v[0], 0, DRIVES.beats - 1);
+  const letters: unknown = v[1];
+  if (from === null || typeof letters !== 'string' || from + letters.length > DRIVES.beats) return null;
+  if (!DRIVES.letters.test(letters)) return null;
+  if (v.length === 2) return [from, letters];
+  const seat = whole(v[2], 0, RIDES.seats - 1);
+  return seat === null ? null : [from, letters, seat];
+}
+
 /** Which room it is, to hold against another's; null: none. */
 export const roomKey = (r: Readonly<RoomSpot> | undefined | null): string | null =>
   r ? `${r[0]}/${r[1]}/${r[2]}` : null;
@@ -247,6 +269,8 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     const [y, h] = [r && cleanToys(m.y), r && times(m.h)];
     // (Behind a door or in a train, not both.)
     const k = DOINGS[s[6]] === 'inside' && !r ? cleanRide(m.k) : null;
+    // (Nobody drives before it has set out.)
+    const d = k?.[3] ? cleanDrive(m.d) : null;
     return {
       t: 'st',
       s,
@@ -254,6 +278,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       ...(b !== null ? { b } : {}),
       ...(r ? { r } : {}),
       ...(k ? { k } : {}),
+      ...(d ? { d } : {}),
       ...(y ? { y } : {}),
       ...(h !== null ? { h } : {}),
       ...(c !== null ? { c } : {}),
@@ -418,7 +443,7 @@ export class StreetDesk {
     // In at a door, out of it, gone from their page and back, or a call: that is news to everybody.
     const news =
       roomKey(r) !== roomKey(was?.r) || (r && was?.r && away(r) !== away(was.r)) || (!!was && c !== was.c);
-    const { k: _, ...rest } = m;
+    const { k: _, d: __, ...rest } = m;
     const said = k ? m : rest;
     for (const p of this.peers()) {
       if (p.id === from) continue;

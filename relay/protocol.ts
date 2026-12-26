@@ -68,8 +68,11 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * flood puts out, how an engine gets out of a closed road), so a room kept to 14.
  * 15: one more command a shared city may have, `setWalk` ("Step inside" switched in a running city, the host's alone),
  * and a rule of the sim: a theme park may be built from 1,000 residents, not from 5,000. A region takes 5 to 15.
+ * 16: the dodgems, driven (docs/plans/theme-park.md). No command and no rule of the sim: one more field in the street's
+ * word, `d`, which way somebody's thumb pushed in each tenth of a second of the round. In a region a page on 13 to 15
+ * sees whoever drives as somebody who sits in a car a guest has.
  */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

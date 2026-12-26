@@ -230,7 +230,9 @@ export class Mates {
       [...this.friends.keys()].flatMap((id) => {
         const k = this.rideOf(id);
         const f = this.friends.get(id)!;
-        return k?.[0] === coaster ? [{ ...riderOf(id, k), ...f.turns.all, away: f.away }] : [];
+        return k?.[0] === coaster
+          ? [{ ...riderOf(id, k), ...f.turns.all, drove: f.dodges.now, away: f.away }]
+          : [];
       });
     return {
       get you() {
@@ -247,11 +249,14 @@ export class Mates {
       get way() {
         return mates.line.box.clock.way;
       },
-      tell: (k, look) => {
+      get slow() {
+        return mates.teller.slow;
+      },
+      tell: (k, look, d) => {
         const { sits } = this;
         if (!sits) return;
         const s = toSample({ ...sits.at, speed: 0, doing: 'inside' }, performance.now());
-        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k });
+        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k, ...(d ? { d } : {}) }); // prettier-ignore
       },
     };
   }
@@ -321,8 +326,10 @@ export class Mates {
     const { g, sits } = this;
     const all = [...this.friends.keys()].flatMap((id): Seen[] => {
       const k = this.rideOf(id);
-      const turns = this.friends.get(id)!.turns.all;
-      return k ? [{ ...riderOf(id, k), ...turns, coaster: k[0], ...this.wearing(id) }] : [];
+      const { turns, dodges } = this.friends.get(id)!;
+      return k
+        ? [{ ...riderOf(id, k), ...turns.all, drove: dodges.now, coaster: k[0], ...this.wearing(id) }]
+        : [];
     });
     if (!all.length && !this.riders.busy.size) return;
     const mine = sits && {

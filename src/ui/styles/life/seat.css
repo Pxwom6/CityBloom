@@ -23,6 +23,42 @@
 .seat-neck:active {
   cursor: grabbing;
 }
+/* The view as a wheel: a ring where the thumb is, and a knob under it that shows which way it pushes. */
+.seat-wheel,
+.seat-wheel:active {
+  cursor: crosshair;
+}
+.seat-ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+.seat-ring[data-on] {
+  opacity: 1;
+}
+.seat-ring::before,
+.seat-ring i {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.seat-ring::before {
+  inset: -58px;
+  border: 4px solid rgba(255, 255, 255, 0.8);
+  background: rgba(40, 52, 66, 0.16);
+  box-shadow: 0 2px 8px rgba(40, 52, 66, 0.25);
+}
+.seat-ring i {
+  inset: -26px;
+  background: #ffd257;
+  border: 4px solid #fff;
+  box-shadow: 0 3px 0 rgba(40, 52, 66, 0.28);
+}
 .seat-btn {
   pointer-events: auto;
   appearance: none;

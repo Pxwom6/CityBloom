@@ -85,7 +85,15 @@ no door is worse than 25 % now and nobody is hidden. It takes about 6 ms, once, 
 put out), `src/street/jobs/tell.ts` and `shared.ts` (a job in numbers, and the passenger's copy of it), `relay/street.ts`
 (what the room checks). Tests: `tests/streetSeats`, `streetAlong` and `streetShared` (real pages' code against the real
 room's desk, `tests/streetPages.ts`), `relay/tests/streetAlong`, `tests/streetPorch`, and two players in the browser,
-`e2e/two-in-a-car.spec.ts`. Pictures: `node scripts/dev/alongshot.mjs <out>`.
+`e2e/two-in-a-car.spec.ts`. Pictures: `node scripts/dev/alongshot.mjs <out>`. Sheets:
+`docs/screenshots/two-in-a-car/first.jpg` and `vans.jpg`.
+
+## Seen on the way, and not this branch's
+
+`e2e/mates-toys.spec.ts` wavers on `next-update-2` 806b3744 as it does here. Counted on both (three homes, six times each,
+Chromium on the iMac): 213 looks, 2 of them over the button, the same home and the same two moments. The words' corner laps
+over "what is in reach" by 4 px by 1 px: the place kept for it (`ACT`, `src/ui/inside/words.ts`) ends exactly where the
+button begins, and the words drift a hair with the camera after they are put down. A margin of 4 px there would mend it.
 
 ## Weakest
 

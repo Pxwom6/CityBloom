@@ -34,12 +34,15 @@ const PACE = [0, 60, 600, 1200] as const;
 
 /**
  * Play on to an hour of the day and stop there. By the room's clock: the games run behind it, on a busy machine
- * by hours, and go on to where it has got to when the room is paused.
+ * by hours, and go on to where it has got to when the room is paused. `slowly`: on this very day, whatever the machine
+ * (at the second speed one that looks up a few seconds late has missed it).
  */
-async function playTo(host: TestPlayer, all: TestPlayer[], hour: number): Promise<void> {
+async function playTo(host: TestPlayer, all: TestPlayer[], hour: number, slowly = false): Promise<void> {
   const toGo = () => (hour - hourOfDay(host.session.allowed) + 24) % 24;
-  host.session.setSpeed(2);
-  await until(() => toGo() < 6, 120_000, `six hours before ${hour}`);
+  if (!slowly) {
+    host.session.setSpeed(2);
+    await until(() => toGo() < 6, 120_000, `six hours before ${hour}`);
+  }
   host.session.setSpeed(1);
   await until(() => toGo() > 12, 120_000, `${hour} o'clock`);
   await settle(host, all);
@@ -139,10 +142,8 @@ describe.runIf(lifeReady('festivals') && lifeReady('water'))('City Life in a roo
     players.push(kit);
     await kit.session.start();
     expect(kit.driver.sim.state.festivals!.now?.id).toBe('blossom');
-    host.session.setSpeed(3);
-    const from = host.driver.tick;
-    await until(() => host.driver.tick > from + 12 * TICKS_PER_HOUR, 60_000, 'the evening');
-    await settle(host, players);
+    // (To that evening and no further: a slow machine ran on into June before it looked, and Midsummer was on.)
+    await playTo(host, players, 20, true);
     for (const s of sims()) expect(s.state.festivals!.now).toBeUndefined();
     agree(host.driver.sim, sam.driver.sim, 'after the festival');
     agree(host.driver.sim, kit.driver.sim, 'after the festival, Kit');

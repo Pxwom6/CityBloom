@@ -25,9 +25,9 @@ import {
   NECK,
   PACE,
   RISES,
-  Watched,
   type News,
 } from '../../src/seat/rides/gallop';
+import { Watched } from '../../src/seat/rides/replay';
 import { seated } from '../../src/seat/sit';
 import { GONE } from '../../src/seat/together';
 import type { ParkThing } from '../../src/sim/park/plan';

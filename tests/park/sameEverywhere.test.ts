@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { cleanStreet, StreetDesk, type StreetNews, type StreetPlace } from '../../relay/street';
 import { FakeClock } from '../../relay/tests/harness';
 import { RoomClock } from '../../src/net/roomClock';
-import { CAROUSEL, Gallop, moveOf, Watched, type News, type Rider } from '../../src/seat/rides/gallop';
+import { CAROUSEL, Gallop, type News } from '../../src/seat/rides/gallop';
+import { Watched } from '../../src/seat/rides/replay';
+import { PLAIN } from '../../src/look/look';
 import { GONE, riderOf, Together, type Aboard } from '../../src/seat/together';
 import { beatOf, BEAT, DROPS, Heard, Own, SAID, sayable } from '../../src/seat/turns';
 
@@ -113,13 +115,10 @@ class Page {
     // (As `ParkSeat.further` does: a little quicker or slower until it is where the others are.)
     const off = t - (this.t + dt);
     this.t = Math.abs(off) > 2.5 ? t : this.t + dt * (1 + Math.min(0.3, Math.max(-0.15, off / 1.2)));
-    const riders = new Map<number, Rider>();
-    const on = [{ seat: seat.seat, hands: this.out, ...seat.told }, ...seat.here()];
-    for (const o of on) {
-      const moves = this.watched.moves(o.seat, o.hands, this.t, o.turns, seat.at);
-      const since = o.since === undefined ? undefined : Math.max(0, moveOf({ at: o.since, out: false }, seat.at).tick); // prettier-ignore
-      riders.set(o.seat, { player: true, since, moves });
-    }
+    const { at: left, told } = seat;
+    const all = seat.here().map((o) => ({ ...o, look: PLAIN, shirt: '#d8433b' }));
+    const a = { all, t: this.t, dt, time: this.t, mine: seat.seat, left, told };
+    const riders = this.watched.riders(a, 12, this.out);
     let drop = false;
     gallop.to(this.t, riders, dt, (s, what) => {
       this.news.push({ t: this.t, seat: s, what });
@@ -273,7 +272,7 @@ describe('two friends, and more of them', () => {
     if (!p.out) return often(1.6);
     return aims ? often(0.45) : neck > 0.45 ? often(1.8) : often(6);
   };
-  const story = (p: Page) => p.gallop.done.map((o) => `${o.tick} ${o.seat} ${o.what}`);
+  const story = (p: Page) => p.gallop.sums.done.map((o) => `${o.tick} ${o.seat} ${o.what}`);
 
   it('have the same bites, narrow escapes and kisses on all of their pages, at the same moment of the ride', () => {
     const all = { crunch: 0, kiss: 0, phew: 0 };
@@ -282,14 +281,14 @@ describe('two friends, and more of them', () => {
       const pages = ride(seed, mates(seed, 2 + (seed % 3)), plays);
       const [first, ...rest] = pages;
       for (const p of rest) expect(story(p), `round ${seed}, page ${p.id}`).toEqual(story(first!));
-      for (const o of first!.gallop.done) all[o.what]++;
-      redone += pages.reduce((n, p) => n + p.gallop.redone, 0) / pages.length;
+      for (const o of first!.gallop.sums.done) all[o.what as keyof typeof all]++;
+      redone += pages.reduce((n, p) => n + p.gallop.sums.redone, 0) / pages.length;
       // What a page has told its player of their own horse is what the others saw of it.
       for (const p of pages) {
         const { seat } = p.seat!;
         const told = p.news.filter((o) => o.seat === seat && o.what === 'crunch').length;
         expect(told, `round ${seed}, page ${p.id}`).toBe(
-          first!.gallop.done.filter((o) => o.seat === seat && o.what === 'crunch').length,
+          first!.gallop.sums.done.filter((o) => o.seat === seat && o.what === 'crunch').length,
         );
       }
     }
@@ -312,7 +311,7 @@ describe('two friends, and more of them', () => {
       expect(on).toBeGreaterThan(8);
       // (What a guest did in their place is over; and a carrot that was out as they came is out before they sit.)
       const since = (q: Page) =>
-        q.gallop.done.filter((o) => o.tick / 60 > on + 6).map((o) => `${o.tick} ${o.seat} ${o.what}`);
+        q.gallop.sums.done.filter((o) => o.tick / 60 > on + 6).map((o) => `${o.tick} ${o.seat} ${o.what}`);
       for (const q of pages) expect(since(q), `round ${seed}, page ${q.id}`).toEqual(since(pages[0]!));
       expect(since(p).length).toBeGreaterThan(2);
     }
@@ -328,7 +327,7 @@ describe('two friends, and more of them', () => {
         const turns = p.news.filter((o) => o.what === 'kiss' || o.what === 'crunch').length;
         return !turns && (p.out ? p.id === 2 && p.t >= lets : p.t >= at[0]! && p.t < 9.3);
       }, lets + 5); // prettier-ignore
-      const kisses = pages.map((p) => p.gallop.done.filter((o) => o.what === 'kiss').length);
+      const kisses = pages.map((p) => p.gallop.sums.done.filter((o) => o.what === 'kiss').length);
       expect(kisses[0], `${n}`).toBe(kisses[1]);
       expect(story(pages[0]!)).toEqual(story(pages[1]!));
       if (kisses[0]) kissed++;

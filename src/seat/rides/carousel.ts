@@ -12,21 +12,8 @@ import type { Hands } from '../hands';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
 import { GLOW, waveWith } from '../sit';
-import {
-  CAROUSEL,
-  FAR,
-  Gallop,
-  guestDangles,
-  guestMoves,
-  KISSES,
-  moveOf,
-  PACE,
-  RISES,
-  Watched,
-  type Move,
-  type News,
-  type Rider,
-} from './gallop';
+import { CAROUSEL, FAR, Gallop, guestDangles, guestMoves, KISSES, PACE, RISES, type News } from './gallop';
+import { Watched, type Move, type Rider } from './replay';
 import { Machine, Toy, ToyPaint } from './machine';
 import {
   APART,
@@ -226,15 +213,8 @@ export class CarouselCarrier implements Carrier {
   }
 
   /** The players on it, and when their carrots were out: the same on every page (`turns.ts`). */
-  private riders({ all, t, mine = -1, left = 0, told }: Aboard): Map<number, Rider> {
-    const out = new Map<number, Rider>();
-    for (const o of mine < 0 ? all : [...all, { seat: mine, hands: this.mine, ...told }]) {
-      const seat = o.seat % 12;
-      const moves = this.watched.moves(seat, o.hands, t, o.turns, left);
-      const since =
-        o.since === undefined ? undefined : Math.max(0, moveOf({ at: o.since, out: false }, left).tick);
-      out.set(seat, { player: true, since, moves });
-    }
+  private riders(a: Aboard): Map<number, Rider> {
+    const out = this.watched.riders(a, STANDS.length, this.mine);
     // (Whoever got on opposite somebody who was on it already took the place of a guest.)
     for (const [seat, o] of out) {
       const p = out.get(partner(seat));

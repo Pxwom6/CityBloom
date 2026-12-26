@@ -17,8 +17,9 @@ import * as bedroom from '../../models/park/haunted/bedroom';
 import { DROP, frontShape, sideShape } from '../../models/park/haunted/outside';
 import * as hall from '../../models/park/haunted/hall';
 import * as tea from '../../models/park/haunted/tea';
-import { Crayon } from '../../models/park/crayon';
+import { Crayon, SlowCrayon } from '../../models/park/crayon';
 import { duckShape } from '../../models/park/teacup';
+import type { Coloured } from '../../models/park/train';
 import type { V3 } from '../../models/kit/geometry';
 import { byLamps } from '../../render/parkTrain';
 import { FRIGHT, HOUSE, ROOMS } from './bedway';
@@ -27,7 +28,7 @@ import { Toy, ToyPaint } from './machine';
 /**
  * The inside of the haunted house (docs/plans/theme-park.md, "The haunted house"): four rooms, everybody who lives in them,
  * and the light to see them by. Everything there goes by the ride's own time, so friends see the same thing at the same
- * moment. Nothing flashes: lamps come up and go down slowly.
+ * moment. Nothing flashes: lamps come up and go down slowly. It is made a piece at a time (`make`), while they get on.
  */
 
 const M = new Matrix4();
@@ -108,7 +109,9 @@ export class House {
   readonly group = new Group();
   private readonly paint = new ToyPaint(1);
   private readonly shines = new ToyPaint(1);
-  private readonly rooms: Toy[];
+  /** What there is still to make: all of it at once was a quarter of a second on a phone. */
+  private readonly jobs: (() => void)[] = [];
+  private readonly rooms: Toy[] = [];
   private readonly toys = new Map<string, Toy>();
   /** Which room everything is in: from one of them there is only the next to be seen, and the one before. */
   private readonly lives = new Map<Toy, number>();
@@ -131,59 +134,79 @@ export class House {
   private readonly lawn = new MeshBasicMaterial({ color: '#7fb86a', fog: false });
   private readonly sheet = new PlaneGeometry(1, 1);
   /** The shade of the bedside lamp, as bright as what is in it. */
-  private readonly shade: Toy;
+  private shade: Toy | null = null;
   private readonly glow = new ToyPaint(1);
 
   constructor() {
     // (By day and by night it is as dark in there: none of its paint goes by the park's lamps.)
-    this.rooms = [hall.hallShape, bath.bathShape, tea.teaRoomShape, bedroom.bedroomShape].map((s) => new Toy(s(), this.paint)); // prettier-ignore
-    const doors = new Crayon();
-    hall.firstDoor(doors);
-    bath.secondDoor(doors);
-    tea.thirdDoor(doors);
-    this.rooms.push(new Toy(doors.done(), this.paint));
-    for (const r of this.rooms) r.at(M.identity());
-    let room = 0;
-    const add = (name: string, toy: Toy) => {
-      toy.group.name = name;
-      this.lives.set(toy, room);
-      this.toys.set(name, toy);
-      this.group.add(toy.group);
+    const { paint, shines, jobs } = this;
+    /** Drawn piece by piece, whatever it is, and then made. */
+    const slowly = (draw: (c: Crayon) => unknown, made: (c: Coloured) => void) => {
+      const c = new SlowCrayon();
+      draw(c);
+      for (let i = c.left; i > 0; i--) jobs.push(() => c.next());
+      jobs.push(...this.inTwo(() => c.done(), made));
     };
-    const { paint, shines } = this;
-    add('cuckoo', new Toy(hall.cuckooShape(), paint, true));
-    add('pendulum', new Toy(hall.pendulumShape(), paint, true));
-    add('tongue', new Toy(hall.tongueShape(), paint, true));
-    add('duster', new Toy(hall.dusterShape(), paint, true));
+    const rooms = [hall.hallShape, bath.bathShape, tea.teaRoomShape, bedroom.bedroomShape];
+    const doors = (c: Crayon) => [hall.firstDoor, bath.secondDoor, tea.thirdDoor].forEach((d) => d(c));
+    [...rooms, doors].forEach((draw, i) =>
+      slowly(draw, (shape) => {
+        const toy = (this.rooms[i] = new Toy(shape, paint));
+        toy.at(M.identity());
+        this.group.add(toy.group);
+      }),
+    );
+    let room = 0;
+    const add = (name: string, shape: () => Coloured, by: ToyPaint = paint, round = true) => {
+      const lives = room;
+      const made = (c: Coloured) => {
+        const toy = new Toy(c, by, round);
+        toy.group.name = name;
+        this.lives.set(toy, lives);
+        this.toys.set(name, toy);
+        this.group.add(toy.group);
+      };
+      jobs.push(...this.inTwo(shape, made));
+    };
+    add('cuckoo', hall.cuckooShape);
+    add('pendulum', hall.pendulumShape);
+    add('tongue', hall.tongueShape);
+    add('duster', hall.dusterShape);
     room = 1;
-    add('bather', new Toy(bath.batherShape(), shines, true));
-    add('scrub', new Toy(bath.scrubShape(), shines, true));
-    add('mummy', new Toy(bath.mummyHead(), paint, true));
-    add('news', new Toy(bath.newsShape(), paint));
-    add('jaw', new Toy(bath.teethShape(false), paint, true));
-    add('bite', new Toy(bath.teethShape(true), paint, true));
-    for (let i = 0; i < 3; i++) add(`duck${i}`, new Toy(duckShape(), paint, true));
+    add('bather', bath.batherShape, shines);
+    add('scrub', bath.scrubShape, shines);
+    add('mummy', bath.mummyHead);
+    add('news', bath.newsShape, paint, false);
+    add('jaw', () => bath.teethShape(false));
+    add('bite', () => bath.teethShape(true));
+    const duck = once(duckShape);
+    for (let i = 0; i < 3; i++) add(`duck${i}`, duck);
     room = 2;
+    const [sip, drizzle] = [once(tea.sipShape), once(tea.drizzleShape)];
     tea.GUESTS.forEach(({ wears }, i) => {
-      add(`sipper${i}`, new Toy(tea.sipperShape(wears), shines, true));
-      add(`sip${i}`, new Toy(tea.sipShape(), shines, true));
-      add(`drizzle${i}`, new Toy(tea.drizzleShape(), paint, true));
+      add(`sipper${i}`, () => tea.sipperShape(wears), shines);
+      add(`sip${i}`, sip, shines);
+      add(`drizzle${i}`, drizzle);
     });
-    add('pot', new Toy(tea.selfPourer(), paint, true));
-    add('spider', new Toy(tea.spiderShape(), paint, true));
-    add('hat', new Toy(tea.spiderHat(), paint, true));
-    add('thread', new Toy(new Crayon().part('snow', (t) => threadOf(t)).done(), paint));
-    tea.BOOTS.forEach((c, i) => add(`boot${i}`, new Toy(tea.spiderLeg(c), paint, true)));
+    add('pot', tea.selfPourer);
+    add('spider', tea.spiderShape);
+    add('hat', tea.spiderHat);
+    add('thread', () => new Crayon().part('snow', (t) => threadOf(t)).done(), paint, false);
+    tea.BOOTS.forEach((c, i) => add(`boot${i}`, () => tea.spiderLeg(c)));
     room = 3;
-    add('monster', new Toy(bedroom.monsterShape(), paint, true));
-    add('phone', new Toy(bedroom.monsterArm(-1), paint, true));
-    add('teddy', new Toy(bedroom.monsterArm(1), paint, true));
-    add('bottom', new Toy(bedroom.bottomShape(), paint, true));
-    add('hill', new Toy(bedroom.hillShape(), paint));
-    add('cover', new Toy(bedroom.coverShape(), paint));
-    add('flap', new Toy(bedroom.flapShape(), paint, true));
-    this.shade = new Toy(bedroom.shadeShape(), this.glow, true);
-    this.shade.at(M.makeTranslation(...bedroom.LAMP));
+    add('monster', bedroom.monsterShape);
+    add('phone', () => bedroom.monsterArm(-1));
+    add('teddy', () => bedroom.monsterArm(1));
+    add('bottom', bedroom.bottomShape);
+    add('hill', bedroom.hillShape, paint, false);
+    add('cover', bedroom.coverShape, paint, false);
+    add('flap', bedroom.flapShape);
+    const lit = (c: Coloured) => {
+      this.shade = new Toy(c, this.glow, true);
+      this.shade.at(M.makeTranslation(...bedroom.LAMP));
+      this.group.add(this.shade.group);
+    };
+    jobs.push(...this.inTwo(bedroom.shadeShape, lit));
 
     const eyes = hall.PORTRAITS.length * 2 + bedroom.FLUFFS.length * 2;
     this.whites = new InstancedMesh(this.ball, this.white, eyes);
@@ -191,7 +214,6 @@ export class House {
     this.whites.frustumCulled = this.pupils.frustumCulled = false;
     this.whites.name = this.pupils.name = 'eyes';
     this.group.add(this.whites, this.pupils, this.hemi, this.bedLamp, this.lamp, this.also);
-    this.group.add(this.shade.group, ...this.rooms.map((r) => r.group));
     // (Further off than a bed is long: they sat behind the sky, those who are out first.)
     for (const [x, z, turn, drop, shape] of [
       [-HOUSE.mid, -HOUSE.out, 0, DROP.mouth, frontShape],
@@ -209,15 +231,33 @@ export class House {
       out.position.set(x, 0, z);
       out.rotation.y = turn;
       out.name = 'day';
-      const face = new Toy(shape(), this.walls);
-      face.group.name = 'front';
-      face.at(M.identity());
-      this.fronts.push(face);
       this.days.push(out);
-      this.group.add(out, face.group);
+      this.group.add(out);
+      const made = (c: Coloured) => {
+        const face = new Toy(c, this.walls);
+        face.group.name = 'front';
+        face.at(M.identity());
+        this.fronts.push(face);
+        this.group.add(face.group);
+      };
+      jobs.push(...this.inTwo(shape, made));
     }
     this.group.name = 'house';
     this.hemi.position.set(0, 1, 0);
+  }
+
+  /** First its shape, and what is drawn of it another time. */
+  private inTwo(shape: () => Coloured, made: (c: Coloured) => void): (() => void)[] {
+    let c: Coloured | null = null;
+    return [() => (c = shape()), () => made(c!)];
+  }
+
+  /** Makes what there is still to make for about so long (ms), a piece at the least: is it all there now? */
+  make(ms = Infinity): boolean {
+    const till = performance.now() + ms;
+    do this.jobs.shift()?.();
+    while (this.jobs.length && performance.now() < till);
+    return !this.jobs.length;
   }
 
   private toy(name: string): Toy {
@@ -353,7 +393,7 @@ export class House {
 
     this.rooms.forEach((r, i) => (r.group.visible = i > 3 || Math.abs(i - room) < 2));
     for (const [toy, i] of this.lives) if (Math.abs(i - room) > 1) toy.group.visible = false;
-    this.shade.group.visible = room > 1;
+    this.shade!.group.visible = room > 1;
     this.days.forEach((d, i) => (d.visible = i ? room === 3 : room < 2));
     this.fronts.forEach((f, i) => (f.group.visible = this.days[i]!.visible));
   }
@@ -492,7 +532,8 @@ export class House {
 
   dispose(): void {
     this.group.removeFromParent();
-    for (const t of [...this.rooms, ...this.toys.values(), ...this.fronts, this.shade]) t.dispose();
+    this.jobs.length = 0;
+    for (const t of [...this.rooms, ...this.toys.values(), ...this.fronts, this.shade]) t?.dispose();
     for (const p of [this.paint, this.shines, this.glow, this.walls]) p.dispose();
     for (const m of [this.white, this.black, this.day, this.lawn]) m.dispose();
     for (const e of [this.whites, this.pupils]) e.dispose();
@@ -500,6 +541,11 @@ export class House {
     this.ball.dispose();
     this.sheet.dispose();
   }
+}
+/** The same thing again, for whoever asks twice. */
+function once<T>(make: () => T): () => T {
+  let had: T | undefined;
+  return () => (had ??= make());
 }
 const NIGHT = new Color('#2b3a66');
 const NONE = new Matrix4().makeScale(0, 0, 0);

@@ -5,6 +5,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  Sphere,
   Vector3,
   type Material,
   type MeshLambertMaterial,
@@ -28,24 +29,24 @@ function shapesOf(m: ModelData): (BufferGeometry | null)[] {
   const all = new Arrays(false);
   appendModel(all, m, 0, 0, 0, 0, false, undefined, 1);
   const whole = all.geometry();
-  const { position } = whole.attributes;
-  return (m.turns ?? []).map((_, i) => {
-    const of: number[] = [];
-    m.turning?.forEach((n, t) => n === i + 1 && of.push(t * 3, t * 3 + 1, t * 3 + 2));
+  const at = whole.attributes.position!.array;
+  const lists = (m.turns ?? []).map((): number[] => []);
+  m.turning?.forEach((n, t) => n && lists[n - 1]!.push(t * 3, t * 3 + 1, t * 3 + 2));
+  return lists.map((of) => {
     if (!of.length) return null;
     // (The corners are the whole model's, once on the graphics card; a part is a list of its own among them.)
     const g = new BufferGeometry();
     for (const [name, a] of Object.entries(whole.attributes)) g.setAttribute(name, a);
     g.setIndex(new BufferAttribute(Uint32Array.from(of), 1));
-    const [mid, v] = [new Vector3(), new Vector3()];
-    for (const k of of) mid.add(v.fromBufferAttribute(position!, k));
-    mid.divideScalar(of.length);
-    g.computeBoundingSphere();
-    const ball = g.boundingSphere!;
-    ball.center.copy(mid);
-    ball.radius = 0;
+    let [x, y, z, far] = [0, 0, 0, 0];
+    for (const k of of) {
+      x += at[k * 3]! / of.length;
+      y += at[k * 3 + 1]! / of.length;
+      z += at[k * 3 + 2]! / of.length;
+    }
     for (const k of of)
-      ball.radius = Math.max(ball.radius, mid.distanceTo(v.fromBufferAttribute(position!, k)));
+      far = Math.max(far, (at[k * 3]! - x) ** 2 + (at[k * 3 + 1]! - y) ** 2 + (at[k * 3 + 2]! - z) ** 2);
+    g.boundingSphere = new Sphere(new Vector3(x, y, z), Math.sqrt(far));
     return g;
   });
 }
@@ -106,31 +107,56 @@ export class Machine {
 }
 const AXLE = new Vector3();
 
+/** What toys of one and the same shape are drawn with, made once; kept while there is one of them. */
+const SHAPES = new WeakMap<Coloured, { sharp?: Shape; round?: Shape }>();
+interface Shape {
+  /** What the lamps shine on, and the lamps. */
+  parts: { geometry: BufferGeometry; lamp: boolean }[];
+  users: number;
+}
+function shapeOf(c: Coloured, round: boolean): Shape {
+  const parts: Shape['parts'] = [];
+  for (const [a, b, lamp] of [
+    [0, c.lamps, false],
+    [c.lamps, c.at.length / 3, true],
+  ] as const) {
+    if (b <= a) continue;
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new BufferAttribute(c.at.slice(a * 3, b * 3), 3));
+    geometry.setAttribute('color', new BufferAttribute(c.colour.slice(a * 3, b * 3), 3));
+    if (round) geometry.setAttribute('normal', new BufferAttribute(rounded(c.at.subarray(a * 3, b * 3)), 3));
+    else geometry.computeVertexNormals();
+    parts.push({ geometry, lamp });
+  }
+  return { parts, users: 0 };
+}
+
 /** A toy made for whoever sits in it, in the park's colours: its lamps are lit by themselves. */
 export class Toy {
   readonly group = new Group();
-  private readonly shapes: BufferGeometry[] = [];
+  private readonly drop: () => void;
+  private gone = false;
 
-  /** `round`: its edges are smooth, but for the sharp ones. */
+  /** `round`: its edges are smooth, but for the sharp ones. (Two of the very same shape cost one.) */
   constructor(c: Coloured, paint: ToyPaint, round = false) {
-    for (const [a, b, mat] of [
-      [0, c.lamps, paint.lit],
-      [c.lamps, c.at.length / 3, paint.lamp],
-    ] as const) {
-      if (b <= a) continue;
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(c.at.slice(a * 3, b * 3), 3));
-      g.setAttribute('color', new BufferAttribute(c.colour.slice(a * 3, b * 3), 3));
-      if (round) g.setAttribute('normal', new BufferAttribute(rounded(c.at.subarray(a * 3, b * 3)), 3));
-      else g.computeVertexNormals();
-      const mesh = new Mesh(g, mat);
-      mesh.castShadow = mat === paint.lit;
+    let had = SHAPES.get(c);
+    if (!had) SHAPES.set(c, (had = {}));
+    const which = round ? 'round' : 'sharp';
+    const shape = (had[which] ??= shapeOf(c, round));
+    shape.users++;
+    for (const { geometry, lamp } of shape.parts) {
+      const mesh = new Mesh(geometry, lamp ? paint.lamp : paint.lit);
+      mesh.castShadow = !lamp;
       // (As with a train's: seen from its own seat, the shadow of its rim on itself is a row of squares.)
       mesh.receiveShadow = false;
-      this.shapes.push(g);
       this.group.add(mesh);
     }
     this.group.matrixAutoUpdate = false;
+    this.drop = () => {
+      if (--shape.users > 0) return;
+      for (const { geometry } of shape.parts) geometry.dispose();
+      delete had[which];
+    };
   }
 
   at(m: Matrix4): void {
@@ -139,8 +165,10 @@ export class Toy {
   }
 
   dispose(): void {
+    if (this.gone) return;
+    this.gone = true;
     this.group.removeFromParent();
-    for (const g of this.shapes) g.dispose();
+    this.drop();
   }
 }
 
@@ -149,34 +177,52 @@ const SHARP = 0.64;
 /** The way every corner of a list of triangles looks: that of its own face, evened out with those it runs on into. */
 export function rounded(at: Float32Array): Float32Array {
   const faces = at.length / 9;
+  // Each face's own way to look, and that as long as the face is large.
   const way = new Float32Array(faces * 3);
-  const heavy = new Float32Array(faces);
-  const meet = new Map<string, number[]>();
-  const spot = (i: number) => `${Math.round(at[i]! * 5e3)},${Math.round(at[i + 1]! * 5e3)},${Math.round(at[i + 2]! * 5e3)}`; // prettier-ignore
-  const [a, b, c] = [new Vector3(), new Vector3(), new Vector3()];
+  const heavy = new Float32Array(faces * 3);
+  // Corners at the same spot (to the fifth of a millimetre) are one; the faces that meet there, one after another.
+  const spots = new Map<number, number>();
+  const last: number[] = [];
+  const spot = new Int32Array(faces * 3);
+  const next = new Int32Array(faces * 3);
   for (let f = 0; f < faces; f++) {
-    a.fromArray(at, f * 9);
-    b.fromArray(at, f * 9 + 3).sub(a);
-    c.fromArray(at, f * 9 + 6).sub(a);
-    const n = b.cross(c);
-    heavy[f] = n.length();
-    n.normalize().toArray(way, f * 3);
+    const i = f * 9;
+    const [x, y, z] = [at[i]!, at[i + 1]!, at[i + 2]!];
+    const [bx, by, bz] = [at[i + 3]! - x, at[i + 4]! - y, at[i + 5]! - z];
+    const [cx, cy, cz] = [at[i + 6]! - x, at[i + 7]! - y, at[i + 8]! - z];
+    const [nx, ny, nz] = [by * cz - bz * cy, bz * cx - bx * cz, bx * cy - by * cx];
+    const long = Math.sqrt(nx * nx + ny * ny + nz * nz);
+    heavy.set([nx, ny, nz], f * 3);
+    if (long) way.set([nx / long, ny / long, nz / long], f * 3);
     for (let k = 0; k < 3; k++) {
-      const key = spot(f * 9 + k * 3);
-      const list = meet.get(key);
-      if (list) list.push(f);
-      else meet.set(key, [f]);
+      const j = i + k * 3;
+      // (Good for toys up to 26 m from their middle, and 13 m up.)
+      const key = ((Math.round(at[j]! * 5e3) + 131072) * 262144 + Math.round(at[j + 2]! * 5e3) + 131072) * 131072 + Math.round(at[j + 1]! * 5e3) + 65536; // prettier-ignore
+      let n = spots.get(key);
+      if (n === undefined) {
+        spots.set(key, (n = last.length));
+        last.push(-1);
+      }
+      spot[f * 3 + k] = n;
+      next[f * 3 + k] = last[n]!;
+      last[n] = f * 3 + k;
     }
   }
   const out = new Float32Array(at.length);
-  for (let f = 0; f < faces; f++)
-    for (let k = 0; k < 3; k++) {
-      a.fromArray(way, f * 3);
-      c.set(0, 0, 0);
-      for (const o of meet.get(spot(f * 9 + k * 3))!)
-        if (a.dot(b.fromArray(way, o * 3)) > SHARP) c.addScaledVector(b, heavy[o]!);
-      (c.lengthSq() > 1e-12 ? c.normalize() : a).toArray(out, f * 9 + k * 3);
+  for (let q = 0; q < faces * 3; q++) {
+    const f = Math.floor(q / 3) * 3;
+    const [ax, ay, az] = [way[f]!, way[f + 1]!, way[f + 2]!];
+    let [x, y, z] = [0, 0, 0];
+    for (let o = last[spot[q]!]!; o >= 0; o = next[o]!) {
+      const g = Math.floor(o / 3) * 3;
+      if (ax * way[g]! + ay * way[g + 1]! + az * way[g + 2]! <= SHARP) continue;
+      x += heavy[g]!;
+      y += heavy[g + 1]!;
+      z += heavy[g + 2]!;
     }
+    const long = Math.sqrt(x * x + y * y + z * z);
+    out.set(long > 1e-6 ? [x / long, y / long, z / long] : [ax, ay, az], q * 3);
+  }
   return out;
 }
 

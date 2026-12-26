@@ -26,6 +26,7 @@ import {
   WHEEL,
   wheelShape,
 } from '../../models/park/teacup';
+import type { Coloured } from '../../models/park/train';
 import type { Role } from '../../models/roles';
 import { Toy, type ToyPaint } from './machine';
 import { CUPS, OVER, SETTLES, TO_A_CUP, type Surprise } from './stir';
@@ -62,10 +63,21 @@ export class Cup {
     /** The city's own, in whose place it is: where it stands on the floor. */
     readonly x: number,
     readonly z: number,
+    /** What the other cups are made of already: all of them have the same wheel. */
+    had: Map<string, Coloured>,
   ) {
-    this.cup = new Toy(cupShape(skin), paint, true);
-    this.turner = new Toy(wheelShape(), paint, true);
-    this.tea = new Toy(teaShape(), paint);
+    const same = (what: string, make: () => Coloured): Coloured => {
+      const shape = had.get(what) ?? make();
+      had.set(what, shape);
+      return shape;
+    };
+    this.cup = new Toy(
+      same(skin, () => cupShape(skin)),
+      paint,
+      true,
+    );
+    this.turner = new Toy(same('wheel', wheelShape), paint, true);
+    this.tea = new Toy(same('tea', teaShape), paint);
     into.add(this.cup.group, this.turner.group, this.tea.group);
     this.cup.group.name = 'cup';
     this.turner.group.name = 'wheel';

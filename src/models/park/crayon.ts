@@ -32,22 +32,42 @@ export class Crayon {
 
   done(): Coloured {
     const list = [...this.parts.values()].sort((a, b) => Number(a.lamp) - Number(b.lamp));
-    const at: number[] = [];
-    const colour: number[] = [];
-    let lamps = -1;
+    const long = list.reduce((n, { t }) => n + t.length, 0);
+    const [at, colour] = [new Float32Array(long), new Float32Array(long)];
+    let [n, lamps] = [0, -1];
     for (const { c, lamp, t } of list) {
-      if (lamp && lamps < 0) lamps = at.length / 3;
+      if (lamp && lamps < 0) lamps = n / 3;
       const rgb = linear(c);
-      for (let i = 0; i < t.length; i += 3) {
-        at.push(t[i]!, t[i + 1]!, t[i + 2]!);
-        colour.push(...rgb);
-      }
+      at.set(t, n);
+      for (let i = 0; i < t.length; i++) colour[n++] = rgb[i % 3]!;
     }
-    return {
-      at: Float32Array.from(at),
-      colour: Float32Array.from(colour),
-      lamps: lamps < 0 ? at.length / 3 : lamps,
-    };
+    return { at, colour, lamps: lamps < 0 ? long / 3 : lamps };
+  }
+}
+
+/** One that notes what it is told to draw, and draws it when there is time for it: a piece at a time (`next`). */
+export class SlowCrayon extends Crayon {
+  private readonly jobs: (() => void)[] = [];
+  private draws = false;
+
+  override part(c: Colour, make: (t: Tris) => void, lamp = false): this {
+    if (this.draws) return super.part(c, make, lamp);
+    this.jobs.push(() => super.part(c, make, lamp));
+    return this;
+  }
+  override put(at: V3, how: Parameters<typeof set>[3], draw: (c: Crayon) => void): this {
+    if (this.draws) return super.put(at, how, draw);
+    this.jobs.push(() => super.put(at, how, draw));
+    return this;
+  }
+  /** How many pieces there are still to draw. */
+  get left(): number {
+    return this.jobs.length;
+  }
+  next(): void {
+    this.draws = true;
+    this.jobs.shift()?.();
+    this.draws = false;
   }
 }
 

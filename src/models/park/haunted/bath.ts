@@ -25,8 +25,7 @@ export const BATHER: V3 = [0, 1.18, -0.42];
 export const LOO = { at: [0.1, 0, 8.4] as V3, turn: Math.PI } as const;
 export const MUMMY = { head: [0, 1.42, 0.06] as V3, paper: [0, 1.02, 0.46] as V3 } as const;
 
-export function bathShape(): Coloured {
-  const c = new Crayon();
+export function bathShape(c = new Crayon()): Coloured {
   const { x0, x1, z0, z1, high } = BATH;
   wall(c, [x0, z0], [x0, z1], high, PAPER);
   wall(c, [x0, z1], [x1, z1], high, PAPER);

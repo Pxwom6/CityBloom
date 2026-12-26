@@ -2,6 +2,7 @@ import { Group, Matrix4, Vector3, type PerspectiveCamera } from 'three';
 import type { SeatSounds } from '../../audio/seatSounds';
 import type { Person } from '../../look/person';
 import { CUP, SEAT, WHEEL } from '../../models/park/teacup';
+import type { Coloured } from '../../models/park/train';
 import type { Role } from '../../models/roles';
 import type { ParkPicture } from '../../render/parkPicture';
 import { byLamps } from '../../render/parkTrain';
@@ -146,11 +147,12 @@ export class TeacupsCarrier implements Carrier {
       return on.reduce((p, q) => (far(q) < far(p) ? q : p));
     });
     this.stood = [...picture.angles(t.id)];
+    const shapes = new Map<string, Coloured>();
     this.cups = TAKEN.map(([k, skin]) => {
       const i = this.turns[k]!;
       this.machine.shows(i, false);
       const [x, , z] = turns[i]!.at;
-      return new Cup(this.group, this.paint, skin, x, z);
+      return new Cup(this.group, this.paint, skin, x, z, shapes);
     });
     this.foam = new Foam(this.group, this.paint);
     this.pot = new Pot(this.group, this.paint, this.cups);

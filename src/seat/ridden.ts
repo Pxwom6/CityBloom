@@ -64,8 +64,10 @@ export interface Stage {
   readonly scene: Scene;
   /** Are the eyes of whoever has this seat in there, so many seconds into the round? */
   holds(t: number, seat: number): boolean;
-  /** All of the ride is in that scene from now on, or back in the city. */
+  /** All of the ride is in that scene from now on, or back in the city. (Whatever isn't made yet is, at once.) */
   within(yes: boolean): void;
+  /** Makes what there is in there, for about so long (ms): is it all there now? */
+  ready(ms: number): boolean;
 }
 
 export interface Ridden {

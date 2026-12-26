@@ -557,9 +557,24 @@ blanket and is sorry; and out under the cat flap. 57 seconds (`rides/bedway.ts`,
   in place of 1,346. For whoever sits down it comes running from wherever it is just then, and walks on from where they
   leave it.
 - **More than four** take a second bed that follows the first; it is only there when somebody sits in it.
-- **What it costs:** nothing in the save, the protocol or the sim. The rooms are made while they get on (77,500 triangles,
-  7.5 MB, about 50 ms on a laptop) and given back when they get off. 1.4 to 1.9 ms of work a frame in there, 2.5 outside.
+- **What it costs:** nothing in the save, the protocol or the sim. The rooms (77,500 triangles, 7.5 MB) are made while they
+  get on, in about 300 pieces ("Made while they get on"), and given back when they get off. 1.4 to 1.9 ms of work a frame in there, 2.5 outside.
   Pictures: `docs/screenshots/park-rides/haunted.jpg`.
+
+### Made while they get on
+
+A ride with a place of its own (`Stage`) isn't made at the press of "Ride it!", nor at its door, but a little with every
+picture on the way into the seat (`ParkSeat.warm`): so many pieces as fit into 2.5 ms (`Stage.ready`; the haunted house has
+about 300, for a `SlowCrayon` notes what a room is drawn with and draws it one piece at a time), then one paint a picture for
+the graphics card to make a program for, then every mesh drawn once into one dot of a corner. Whoever comes to friends who
+are in there already gets the rest at once. For every ride: guests are dressed one after another (`dressing` in `crew.ts`),
+and so is the player as the camera by the track sees them; toys of one shape share it (`Toy`), and rounding their edges takes
+two fifths of the time it did.
+
+Measured with `seatshot.mjs --hitch 5` (the phone's picture, the processor five times slower than this laptop's), the longest
+frame of the haunted house from "Ride it!" on went from 726 and 748 ms to 240 and 289, and the one at its door from 35 to 47
+ms to one like any other (under 32). The teacups' went from 439 to 253 by the way, the carousel's from 369 to 258. What is left at the press is the
+bed itself, the part of the page that has the rides in it, and the first picture with them.
 
 ### The same on every page
 

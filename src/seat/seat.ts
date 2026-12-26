@@ -1,4 +1,4 @@
-import { Group, Matrix4, Vector3, type PerspectiveCamera } from 'three';
+import { Group, Light, Matrix4, Mesh, PerspectiveCamera, Vector3, Vector4, type Scene } from 'three';
 import { SeatSounds } from '../audio/seatSounds';
 import { fileName, shareOrDownload } from '../client/shareFile';
 import { myColour } from '../client/profile';
@@ -14,7 +14,7 @@ import type { Speed } from '../sim/time';
 import { beside, stationsOf } from './stations';
 import { Glide } from '../street/glide';
 import { SETS_OUT } from './arrive';
-import type { Sitter } from './crew';
+import { dressing, type Sitter } from './crew';
 import { eyesFor, turnHead } from './eyes';
 import { RideGears } from './gears';
 import { Hands } from './hands';
@@ -37,6 +37,12 @@ export const SAYS = 2600;
 const NECK = { yaw: 2.5, up: 0.9, down: 0.8 };
 /** How bright the photographer's flash is (1: as the park's own lamps after dark). */
 const FLASH = 0.75;
+/** So long at a time what a ride has of its own is made while they get on (ms). */
+const SLICE = 2.5;
+/** So many corners at a time of that are drawn once before it matters, on a layer of their own. */
+const TRIES = { corners: 18_000, layer: 9 } as const;
+const TRY = new PerspectiveCamera();
+const DOT = new Vector4();
 /** How far shadows reach from here (m). */
 const SHADE = { phone: 45, else: 170 };
 
@@ -88,7 +94,17 @@ export class ParkSeat implements Sat {
 
   private readonly root = new Group();
   private readonly hands: Hands;
-  private readonly me: Person;
+  /** Themselves as the camera by the track sees them, dressed when there is time for it. */
+  private get me(): Person {
+    if (this.self) return this.self;
+    const me = (this.self = seated(this.wears, this.shirt));
+    me.group.visible = false;
+    this.root.add(me.group);
+    return me;
+  }
+  private self: Person | null = null;
+  private readonly wears: ReturnType<typeof myLook>;
+  private readonly shirt: string;
   /** Their own legs, on a ride that shows them. */
   private readonly legs: Person | null;
   private sitters: Sitter[] = [];
@@ -127,11 +143,11 @@ export class ParkSeat implements Sat {
     const mine = myLook();
     const shirt = myColour(game.mates.line?.color);
     this.hands = new Hands(shirt, SKINS[mine.skin]!);
-    this.me = seated(mine, shirt);
-    this.me.group.visible = false;
+    this.wears = mine;
+    this.shirt = shirt;
     this.legs = on.feet ? new Person(mine, shirt, 'legs') : null;
     if (this.legs) this.legs.group.matrixAutoUpdate = false;
-    this.root.add(on.carrier.group, this.hands.group, this.me.group);
+    this.root.add(on.carrier.group, this.hands.group);
     if (this.legs) this.root.add(this.legs.group);
     stand(this.root, frameOf(world.park)!, t);
     this.root.name = 'seat';
@@ -163,7 +179,6 @@ export class ParkSeat implements Sat {
     }
     this.gears = phone ? new RideGears(game) : null;
     this.place(0);
-    this.warm();
     this.glide = new Glide(c.camera, game.lessMotion ? 0 : TIMES.in, true);
     c.eye = this.eye;
   }
@@ -285,6 +300,7 @@ export class ParkSeat implements Sat {
       }
     }
     this.clock += dt;
+    this.warm();
     const { together } = this;
     if (this.phase !== 'out') {
       this.board();
@@ -423,7 +439,10 @@ export class ParkSeat implements Sat {
   /** All of it where the clock says. */
   private place(dt: number, eyes = true): void {
     this.goes(!this.glide && !!this.on.stage?.holds(this.t, this.seat));
+    // (Whoever sits there is dressed while the player is on the way there: one after another, from the first picture on.)
+    dressing.most = this.phase !== 'in' || this.game.lessMotion ? Infinity : this.glide ? 1 : 0;
     this.on.place({ ...this.aboard(), dt, eyes, out: this.phase === 'on' });
+    dressing.most = Infinity;
     const want = this.handsUp && this.riding ? 1 : 0;
     this.up = dt ? this.up + (want - this.up) * Math.min(1, dt * 9) : want;
   }
@@ -437,15 +456,62 @@ export class ParkSeat implements Sat {
     r.stage = within ? on.stage.scene : null;
     on.stage.within(within);
   }
-  /** All that is in there is made ready while they get on, so that nothing stops at its door. */
+  /**
+   * What there is still to do for the ride's own place: to make it; to have the graphics card make a program for each paint
+   * in there; and to draw every mesh once.
+   */
+  private cold: 'all' | { paints: Mesh[]; meshes: Mesh[] } | null = 'all';
+  /** It is made ready while they get on, a little with every picture, so that nothing stops: neither here nor at its door. */
   private warm(): void {
-    if (!this.on.stage) return;
+    const { stage } = this.on;
     const { renderer: r } = this.game;
+    if (!this.self && this.clock > 0.3) return void this.me;
+    if (!stage || !this.cold || r.stage) return;
+    if (this.cold === 'all') {
+      if (!stage.ready(SLICE)) return;
+      const paints = new Map<unknown, Mesh>();
+      const meshes: Mesh[] = [];
+      this.goes(true);
+      this.root.traverse((o) => {
+        if (o instanceof Mesh) {
+          paints.set(o.material, o);
+          meshes.push(o);
+        } else if (o instanceof Light) o.layers.enable(TRIES.layer);
+      });
+      this.goes(false);
+      this.cold = { paints: [...paints.values()], meshes };
+      return;
+    }
+    const { paints, meshes } = this.cold;
     this.goes(true);
-    this.on.place({ ...this.aboard(), dt: 0 });
-    r.renderer.compile(this.on.stage.scene, r.controller.camera);
+    // (The graphics card's own part of it takes its time, and nobody waits for that.)
+    if (paints.length) r.renderer.compile(paints.pop()!, r.controller.camera, stage.scene);
+    else this.tries(meshes, stage.scene);
     this.goes(false);
-    this.place(0);
+    if (!meshes.length) this.cold = null;
+  }
+  /** Draws a few of them into one dot in a corner, which the picture itself covers at once: then they are on the card. */
+  private tries(meshes: Mesh[], scene: Scene): void {
+    const { renderer: r } = this.game;
+    const lot: Mesh[] = [];
+    for (let n = 0; meshes.length && n < TRIES.corners;) {
+      const m = meshes.pop()!;
+      n += m.geometry.attributes.position?.count ?? 0;
+      m.layers.enable(TRIES.layer);
+      if (m.frustumCulled) lot.push(m);
+      m.frustumCulled = false;
+    }
+    TRY.copy(r.controller.camera, false).layers.set(TRIES.layer);
+    const g = r.renderer;
+    g.setRenderTarget(null);
+    g.getScissor(DOT);
+    g.setScissor(0, 0, 1, 1);
+    g.setScissorTest(true);
+    g.render(scene, TRY);
+    g.setScissorTest(false);
+    g.setScissor(DOT);
+    for (const m of lot) m.frustumCulled = true;
+    scene.traverse((o) => o instanceof Mesh && o.layers.disable(TRIES.layer));
   }
 
   /** Which half of a photo that is two in one is taken just now. */
@@ -587,7 +653,7 @@ export class ParkSeat implements Sat {
     game.mates.here?.sit(null);
     this.on.dispose();
     this.hands.dispose();
-    this.me.dispose();
+    this.self?.dispose();
     this.legs?.dispose();
     r.scene.remove(this.root);
   }

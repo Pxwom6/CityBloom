@@ -35,6 +35,12 @@ export interface Known {
   sat?: Matrix4;
 }
 
+/**
+ * How many people may be dressed for one picture. (It takes a phone a while for each: so for the player who gets on, one
+ * after another while the camera is on its way there, `ParkSeat`.)
+ */
+export const dressing = { most: Infinity };
+
 /** Everybody on a ride but the player, each in what they wear; `put` says where they sit. */
 export class People {
   readonly group = new Group();
@@ -51,11 +57,16 @@ export class People {
     floats = false,
   ): void {
     const seen = new Set<number>();
+    let [dressed, later] = [0, false];
     for (const o of all) {
       seen.add(o.id);
       const wears = JSON.stringify([o.look, o.shirt]);
       let m = this.known.get(o.id);
       if (m?.wears !== wears) {
+        if (++dressed > dressing.most) {
+          later = true;
+          continue;
+        }
         m?.p.dispose();
         const p = seated(o.look, o.shirt);
         const comes =
@@ -90,7 +101,7 @@ export class People {
     this.balloons.frame(dt);
     if (this.balloons.count && !this.balloons.group.parent) this.group.add(this.balloons.group);
     else if (!this.balloons.count) this.balloons.group.removeFromParent();
-    this.begun = true;
+    this.begun ||= !later;
   }
 
   /** A moment on somebody's way in or out; at the end of it there is none any more. */

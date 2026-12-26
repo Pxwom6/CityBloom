@@ -32,8 +32,7 @@ export const TONGUE = { who: 2, at: [0, -0.2] } as const;
 /** The clock's two doors, where its bat comes out (and which way), and where its pendulum hangs from. */
 export const CLOCK = { at: [-3.42, 0, 0.55] as V3, turn: -Q, bat: [0, 2.62, 0.2] as V3, swings: [0, 1.62, 0.16] as V3 } as const; // prettier-ignore
 
-export function hallShape(): Coloured {
-  const c = new Crayon();
+export function hallShape(c = new Crayon()): Coloured {
   const { x0, x1, z0, z1, high } = HALL;
   wall(c, [x0, z0], [x0, z1], high, PAPER);
   wall(c, [x1, z1], [x1, z0], high, PAPER);

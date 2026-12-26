@@ -22,8 +22,7 @@ export const SITS = { out: 1.42, y: 1.32 } as const;
 /** Where the spider's thread comes from, and how far down it lets itself. */
 export const THREAD = { at: [7.75, 4.5, -0.35] as V3, down: 2.6, size: 1.4 } as const;
 
-export function teaRoomShape(): Coloured {
-  const c = new Crayon();
+export function teaRoomShape(c = new Crayon()): Coloured {
   const { x0, x1, z0, z1, high } = TEAROOM;
   wall(c, [x0, z1], [x1, z1], high, PAPER);
   wall(c, [x1, z1], [x1, z0], high, PAPER);

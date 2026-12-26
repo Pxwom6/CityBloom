@@ -1,10 +1,11 @@
 // Dev (theme park): the front seat, as a player gets to it: a park built by touch, a ride's card, "Ride it!".
 // Usage: npm run build:test && node scripts/dev/park/seatshot.mjs <out> [--ride wheel|tower|ship|carousel|teacups|haunted] [--coaster dipper|caterpillar|noodle] [--held side|up|laptop]
 //        [--map distance,yaw,tilt] (nobody rides: the ride on the map, --moments 8 of them, --every 1.6 seconds)
+//        [--hitch 5] (the longest frames from "Ride it!" on for --till 12 seconds of the round, the page's processor so many times slower; --profile: and what they were at)
 //        [--hour 13] [--at 0.1,0.35,…] (shares of the round) [--calm] (less motion) [--winter] [--film] (no stops: a picture every second) [--rock] (pressing whenever the button says so) [--perf] (how long its frames take) [--holds 0,1.2,2.4] (a carrot held out so long before each picture, by turns) (env PORT 4273, DIST dist-test)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { clickMain } from '../menu.mjs';
 
 const args = process.argv.slice(2);
@@ -156,6 +157,48 @@ try {
   await page.getByTestId('park-ride').waitFor();
   await page.waitForTimeout(800);
   await shot('card');
+  if (args.includes('--hitch')) {
+    const cdp = await ctx.newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(opt('hitch', '5')) });
+    await page.waitForTimeout(3000);
+    if (args.includes('--profile')) await cdp.send('Profiler.enable').then(() => cdp.send('Profiler.start'));
+    await page.evaluate(() => {
+      const w = (window.__long = { from: performance.now(), all: [], tasks: [] });
+      let was = performance.now();
+      const step = () => {
+        const now = performance.now();
+        w.all.push([was - w.from, now - was]);
+        was = now;
+        if (!w.over) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+      new PerformanceObserver((l) => l.getEntries().forEach((e) => w.tasks.push([e.startTime - w.from, e.duration]))).observe({ entryTypes: ['longtask'] }); // prettier-ignore
+      document.querySelector('[data-testid=park-ride]').click();
+    });
+    const till = Number(opt('till', '12'));
+    let s = null;
+    while (!s || s.phase !== 'on' || s.t < till) {
+      await page.waitForTimeout(1500);
+      s = (await park()).seat;
+    }
+    if (args.includes('--profile')) {
+      const { profile } = await cdp.send('Profiler.stop');
+      writeFileSync(`${out}/hitch.cpuprofile`, JSON.stringify(profile));
+    }
+    const got = await page.evaluate(async () => {
+      window.__long.over = true;
+      const { t } = (await window.__game.getPark()).seat;
+      return { ...window.__long, zero: performance.now() - window.__long.from - t * 1000 };
+    });
+    const said = ([at, ms]) => `${ms.toFixed(0)} ms at ${((at - got.zero) / 1000).toFixed(1)}`;
+    const top = (all) => [...all].sort((a, b) => b[1] - a[1]).slice(0, 14).sort((a, b) => a[0] - b[0]).map(said).join(', '); // prettier-ignore
+    const sorted = got.all.map((q) => q[1]).sort((a, b) => a - b);
+    console.log(`frames ${sorted.length}, median ${sorted[sorted.length >> 1].toFixed(1)} ms; the longest (at so many seconds of the round): ${top(got.all)}`); // prettier-ignore
+    console.log(`tasks: ${top(got.tasks)}`);
+    await browser.close();
+    process.kill(-server.pid);
+    process.exit(0);
+  }
   await press('park-ride');
   await until(() => window.__game.getPark().then((p) => !!p.seat));
   await page.waitForTimeout(700);

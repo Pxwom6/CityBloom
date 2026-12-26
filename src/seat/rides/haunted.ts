@@ -261,7 +261,6 @@ export class HauntedCarrier implements Carrier {
 
     const { house } = this;
     if (house) {
-      house.group.visible = within;
       if (within) {
         this.sees = dt ? Math.min(1, this.sees + dt / 0.9) : this.sees;
         const own = this.beds[bedOf(Math.max(0, mine))] ?? this.beds[0]!;
@@ -476,10 +475,13 @@ export class HauntedRide implements Ridden {
       },
       within: (yes) => {
         carrier.within = yes;
+        if (carrier.house) carrier.house.group.visible = yes;
         if (!yes) return;
         carrier.house ??= new House();
+        carrier.house.make();
         carrier.group.add(carrier.house.group);
       },
+      ready: (ms) => (carrier.house ??= new House()).make(ms),
     };
   }
 

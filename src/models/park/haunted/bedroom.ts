@@ -36,8 +36,7 @@ export const FLUFFS: readonly { at: V3; r: number; turn: number; c: Colour }[] =
   { at: [-0.5, 1.72, -3.2], r: 0.18, turn: Math.PI, c: 'lime' },
 ];
 
-export function bedroomShape(): Coloured {
-  const c = new Crayon();
+export function bedroomShape(c = new Crayon()): Coloured {
   const { x0, x1, z0, z1, high } = BEDROOM;
   wall(c, [x1, z1], [x1, z0], high, PAPER);
   wall(c, [x1, z0], [x0, z0], high, PAPER);

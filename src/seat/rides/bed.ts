@@ -90,10 +90,11 @@ export class Bed {
   constructor(into: Group, paint: ToyPaint, shines: ToyPaint) {
     this.quilt = new Quilt(paint.lamps);
     this.frame = new Toy(bedShape(), paint, true);
-    this.legs = [0, 1, 2, 3].map(() => new Toy(legShape(), paint, true));
+    const [leg, cord] = [legShape(), cordShape()];
+    this.legs = [0, 1, 2, 3].map(() => new Toy(leg, paint, true));
     this.foot = new Toy(oddFoot(), paint, true);
     this.box = new Toy(boxShape(), paint);
-    this.cords = SEATS.map(() => new Toy(cordShape(), paint));
+    this.cords = SEATS.map(() => new Toy(cord, paint));
     this.bobbles = (['poppy', 'aqua', 'lemon', 'lime'] as const).map((c) => new Toy(bobbleShape(c), paint, true)); // prettier-ignore
     this.ghost = new Toy(ghostShape(), shines, true);
     this.wears = KINDS.map((k) => new Toy(ghostWears(k), shines, true));

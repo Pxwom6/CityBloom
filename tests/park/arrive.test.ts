@@ -108,6 +108,22 @@ describe('getting on a ride and off it', () => {
     expect(people.group.children).toHaveLength(0);
   });
 
+  it('holds on with the hand away from the player beside them', () => {
+    for (const hand of [1, -1] as const) {
+      const people = new People();
+      const put = (_: Sitter, m: { p: { group: Object3D }; hand: 1 | -1 }) => {
+        m.hand = hand;
+        m.p.group.matrix.makeTranslation(SEAT);
+      };
+      people.show([], 0.1, put, true);
+      people.show([sitter(2)], 0.6, put, true);
+      const [who, balloons] = people.group.children as [Object3D, Object3D];
+      const at = spot(balloons.children[0]!).applyMatrix4(who.matrix.clone().invert());
+      expect(at.toArray()).toEqual([0.19, 1.57, 0.34 * hand].map((q) => expect.closeTo(q, 5) as number));
+      people.dispose();
+    }
+  });
+
   it('and for a picture that stands still everybody is where they are', () => {
     const { people, run } = bench();
     run([sitter(1)], 0.1, true);

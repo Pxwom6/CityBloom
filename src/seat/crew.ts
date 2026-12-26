@@ -24,6 +24,8 @@ export interface Known {
   up: number;
   wave: number;
   across: number;
+  /** The hand that has the balloons: the one away from the player beside them (1: the one on their right). */
+  hand: 1 | -1;
   /** On their way into the seat, or out of it; and where they sat then. */
   way: Way | null;
   sat?: Matrix4;
@@ -56,7 +58,7 @@ export class People {
           !m && this.begun && dt > 0
             ? { t: 0, floats: floats && !isGuest(o.id), off: false }
             : (m?.way ?? null);
-        m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6, way: comes };
+        m = { p, wears, up: 0, across: NaN, wave: m ? 0 : 1.6, hand: -1, way: comes };
         this.known.set(o.id, m);
         this.group.add(p.group);
       }
@@ -94,11 +96,11 @@ export class People {
     w.t += dt;
     if (w.t >= longOf(w)) {
       m.way = null;
-      if (!w.off) this.balloons.drop(id, matrix);
+      if (!w.off) this.balloons.drop(id, matrix, m.hand);
       return;
     }
     onTheWay(matrix, w);
-    if (w.floats) this.balloons.hold(id, matrix, wayOf(w).size);
+    if (w.floats) this.balloons.hold(id, matrix, wayOf(w).size, m.hand);
   }
 
   dispose(): void {

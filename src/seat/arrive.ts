@@ -16,9 +16,9 @@ const HOP = { long: 0.42, high: 0.55 } as const;
 const FLOAT = { long: 1.7, high: 2.6 } as const;
 /** Balloons nobody holds any more: how fast they rise (m/s), and for how long they are to be seen (s). */
 const LOOSE = { up: 1.7, long: 3.2 } as const;
-/** Somebody's hips, over their soles (m): a toy grows from there. And the hand that holds the strings. */
+/** Somebody's hips, over their soles (m): a toy grows from there. And the hand that holds the strings (at -z or +z). */
 const HIPS = 0.74;
-const HAND = new Vector3(0.19, 1.57, -0.34);
+const HAND = { x: 0.19, y: 1.57, z: 0.34 } as const;
 /** What `wave` is while that hand is up and still (see `sitIn`: a sine of thirteen times it). */
 export const HOLDS = (5 * Math.PI) / 13;
 
@@ -48,6 +48,8 @@ export function wayOf(w: Way): { up: number; aside: number; size: number } {
 
 const M = new Matrix4();
 const V = new Vector3();
+const handOf = (at: Matrix4, side: number, out: Vector3): Vector3 =>
+  out.set(HAND.x, HAND.y, HAND.z * side).applyMatrix4(at);
 
 /** Everybody's balloons: those in a hand, and those that were let go. */
 export class Balloons {
@@ -62,21 +64,21 @@ export class Balloons {
   }
 
   /** In the hand of somebody who is there (`at`), so much of them. */
-  hold(id: number, at: Matrix4, size: number): void {
+  hold(id: number, at: Matrix4, size: number, side: 1 | -1): void {
     let toy = this.held.get(id);
     if (!toy) {
       toy = new Toy(balloonsShape(), (this.paint ??= new ToyPaint()));
       this.held.set(id, toy);
       this.group.add(toy.group);
     }
-    toy.at(M.makeScale(size, size, size).setPosition(V.copy(HAND).applyMatrix4(at)));
+    toy.at(M.makeScale(size, size, size).setPosition(handOf(at, side, V)));
   }
   /** Let go (they sit), or gone with whoever held them. */
-  drop(id: number, at: Matrix4 | null): void {
+  drop(id: number, at: Matrix4 | null, side: 1 | -1 = -1): void {
     const toy = this.held.get(id);
     if (!toy) return;
     this.held.delete(id);
-    if (at) this.loose.push({ toy, at: new Vector3().copy(HAND).applyMatrix4(at), t: 0 });
+    if (at) this.loose.push({ toy, at: handOf(at, side, new Vector3()), t: 0 });
     else toy.dispose();
   }
 

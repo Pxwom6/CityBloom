@@ -12,7 +12,7 @@ import { brimOf } from '../neighbour';
 import { guest, isGuest } from '../guests';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
-import { GLOW } from '../sit';
+import { GLOW, waveWith } from '../sit';
 import { Machine, Toy, ToyPaint } from './machine';
 import { goesAt, HIGHS, MOST, photoOf, SWAY, swayAt, weightAt, wideAt } from './sway';
 
@@ -56,6 +56,7 @@ interface Pose {
   up: number;
   time: number;
   wave?: number;
+  hand?: 1 | -1;
   light: number;
   /** How far round their head is (radians to the left). */
   look: number;
@@ -135,15 +136,15 @@ export class ShipCarrier implements Carrier {
     }
 
     const own = eyes && mine >= 0 ? this.berth(mine) : null;
-    const put = (o: Sitter, m: Pick<Known, 'p' | 'up' | 'wave'>) => {
+    const put = (o: Sitter, m: Known) => {
       const b = this.berth(o.seat);
       const about = (Math.sin(time * 0.37 + o.id * 2.3) + 0.6 * Math.sin(time * 0.9 + o.id)) * 0.3;
       const beside =
         own && !isGuest(o.id) && own.end === b.end && own.x === b.x ? Math.sign((own.z - b.z) * -b.end) : 0;
       const ahead = beside ? NEXT.ahead - NEXT.less * Math.max(0, brimOf(m.p) - NEXT.brim) : 0;
       const look = this.posing ? 0 : own && !beside ? about * 0.4 : about;
-      const { light } = this;
-      this.sits(m.p, o.seat, { up: m.up, time, wave: m.wave, light: light.call(this, b.end), look, ahead, near: beside }); // prettier-ignore
+      m.hand = beside < 0 ? 1 : -1;
+      this.sits(m.p, o.seat, { up: m.up, time, wave: m.wave, hand: m.hand, light: this.light(b.end), look, ahead, near: beside }); // prettier-ignore
     };
     this.people.show(sits, dt, put, t > SETS_OUT && t < SWAY.seconds - SETS_OUT);
   }
@@ -170,7 +171,8 @@ export class ShipCarrier implements Carrier {
     // (`armL` is on the right of somebody who looks ahead; next to the player it goes straight up.)
     const spread = (side: number) => (side === to.near ? 0.06 : 0.32) * up;
     p.joint('armL', arm + wag, spread(1));
-    p.joint('armR', to.wave ? 2.7 : arm - wag, to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -spread(-1));
+    p.joint('armR', arm - wag, -spread(-1));
+    if (to.wave) waveWith(p, to.hand ?? -1, to.wave);
     // (Whoever is up there looks at whoever is down here, and not at their own knees.)
     p.joint('head', this.angle * end * 0.3 + 0.1 * light, 0, look);
     p.lean(0.1 * press);

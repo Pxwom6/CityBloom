@@ -19,6 +19,11 @@ export const GLOW = 2.2;
 const AT = new Matrix4();
 const PLACE = new Matrix4();
 
+/** An arm up and waving (`side`: 1 the one on their right, -1 the other), so long as `wave` runs down (s). */
+export function waveWith(p: Person, side: 1 | -1, wave: number): void {
+  p.joint(side > 0 ? 'armL' : 'armR', 2.7, side * (0.35 - Math.sin(wave * 13) * 0.35));
+}
+
 /** Next to the player an arm goes up straighter than this wide apart (`near`), or it would be up before their own nose. */
 const NEAR_ARM = 0.2;
 

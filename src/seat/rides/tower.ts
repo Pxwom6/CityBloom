@@ -11,7 +11,7 @@ import { square, type Eyes } from '../eyes';
 import { brimOf } from '../neighbour';
 import { rideName } from '../ridable';
 import type { Aboard, Carrier, Ridden, Sat } from '../ridden';
-import { GLOW } from '../sit';
+import { GLOW, waveWith } from '../sit';
 import {
   DROP,
   DROP_DIP,
@@ -88,6 +88,8 @@ interface Pose {
   up: number;
   time: number;
   wave?: number;
+  /** The arm they wave with, or hold on to balloons (1: the one on their right). */
+  hand?: 1 | -1;
   /** How light they are: 1 in the fall, less than nothing where the air catches them. */
   light: number;
   /** How far they turn their head (radians to the left). */
@@ -179,7 +181,7 @@ export class TowerCarrier implements Carrier {
     }
     this.ring.at(M.makeRotationY(-Math.PI / 2 - this.faces).setPosition(0, this.y, 0));
 
-    const put = (o: Sitter, m: Pick<Known, 'p' | 'up' | 'wave'>) => {
+    const put = (o: Sitter, m: Known) => {
       const next = besideOf(o.seat, seats);
       const about = (Math.sin(time * 0.37 + o.id * 2.3) + 0.6 * Math.sin(time * 0.9 + o.id)) * 0.4;
       const g = this.steady || !next ? 0 : glanceAt(t);
@@ -187,6 +189,8 @@ export class TowerCarrier implements Carrier {
       const seen = eyes && mine >= 0 && benchOf(mine) === benchOf(o.seat);
       const wide = seen ? Math.max(0, brimOf(m.p) - NEXT.brim) : 0;
       const ahead = seen ? NEXT.ahead - NEXT.less * wide : 0;
+      const near = seen ? Math.sign(alongOf(mine) - alongOf(o.seat)) : 0;
+      m.hand = near < 0 ? 1 : -1;
       this.sits(m.p, o.seat, {
         up: m.up,
         time,
@@ -194,7 +198,8 @@ export class TowerCarrier implements Carrier {
         light: this.light,
         look,
         ahead,
-        near: seen ? Math.sign(alongOf(mine) - alongOf(o.seat)) : 0,
+        near,
+        hand: m.hand,
         glance: g,
         lean: seen ? PEEK[this.tall ? 'tall' : 'wide'].lean * Math.max(0.85, 1 - wide * 2) * peekAt(t) : 0,
       });
@@ -228,11 +233,8 @@ export class TowerCarrier implements Carrier {
     // (Straight up on the player's side: `armL` is on the right of somebody who looks ahead.)
     const spread = (side: number) => (side === to.near ? 0.06 : 0.3) * high(side);
     p.joint('armL', arm(1) + wag, spread(1));
-    p.joint(
-      'armR',
-      to.wave ? 2.7 : arm(-1) - wag,
-      to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -spread(-1),
-    );
+    p.joint('armR', arm(-1) - wag, -spread(-1));
+    if (to.wave) waveWith(p, to.hand ?? -1, to.wave);
     p.joint('head', 0.16 * light + 0.12 * up, 0, look);
     p.lean(to.lean ?? 0);
     p.glow(byLamps.value * GLOW);

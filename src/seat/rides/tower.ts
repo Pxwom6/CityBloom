@@ -85,6 +85,8 @@ interface Pose {
   /** How far ahead of the bench they are drawn (m); which of their arms the player has before their nose (−1: the left). */
   ahead?: number;
   near?: number;
+  /** How much of a look at each other it is just now: that arm comes down, or it would be across their face (0 to 1). */
+  glance?: number;
 }
 
 export class TowerCarrier implements Carrier {
@@ -177,6 +179,7 @@ export class TowerCarrier implements Carrier {
         look,
         ahead,
         near: seen ? Math.sign(alongOf(mine) - alongOf(o.seat)) : 0,
+        glance: g,
       });
     });
   }
@@ -202,11 +205,16 @@ export class TowerCarrier implements Carrier {
     }
     const wag = time ? Math.sin(time * 9 + seat * 2.1) * 0.12 * up : 0;
     // (Whoever holds on is lifted off the seat as well, but for their hands.)
-    const arm = 1 + 2 * up + 0.35 * fly * (1 - up);
+    const high = (side: number) => (side === to.near ? up * (1 - (to.glance ?? 0)) : up);
+    const arm = (side: number) => 1 + 2 * high(side) + 0.35 * fly * (1 - high(side));
     // (Straight up on the player's side: `armL` is on the right of somebody who looks ahead.)
-    const spread = (side: number) => (side === to.near ? 0.06 : 0.3) * up;
-    p.joint('armL', arm + wag, spread(1));
-    p.joint('armR', to.wave ? 2.7 : arm - wag, to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -spread(-1));
+    const spread = (side: number) => (side === to.near ? 0.06 : 0.3) * high(side);
+    p.joint('armL', arm(1) + wag, spread(1));
+    p.joint(
+      'armR',
+      to.wave ? 2.7 : arm(-1) - wag,
+      to.wave ? -0.35 + Math.sin(to.wave * 13) * 0.35 : -spread(-1),
+    );
     p.joint('head', 0.16 * light + 0.12 * up, 0, look);
     p.lean(0);
     p.glow(byLamps.value * GLOW);

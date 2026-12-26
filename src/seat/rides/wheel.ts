@@ -30,11 +30,12 @@ const EYE = { y: -0.27, before: 0.17 } as const;
 /**
  * With somebody opposite they sit further back (m behind their own head) and look on from a little higher up, or a face an
  * arm's length off is all there would be to see: more so where the picture is narrow. `right`: a little past them
- * (radians); `out`: how much further out than ever their right arm is (m), beside that face.
+ * (radians); `out`: how much further out than ever their right arm is (m), beside that face. `calm`: so far back sits
+ * somebody alone who asked for less movement (m): they don't slide round, and the petals are less of the view from there.
  */
 const ACROSS = {
-  wide: { behind: 0.1, up: 0.08, right: 0.06, out: 0.36 },
-  tall: { behind: 0.48, up: 0.3, right: 0.1, out: 0.38 },
+  wide: { behind: 0.1, up: 0.08, right: 0.06, out: 0.36, calm: 0.27 },
+  tall: { behind: 0.48, up: 0.3, right: 0.1, out: 0.38, calm: 0.42 },
 } as const;
 const acrossIn = (aspect: number) => (aspect > 1 ? ACROSS.wide : ACROSS.tall);
 /**
@@ -333,7 +334,8 @@ export class WheelRide implements Ridden {
     const [c, z] = [Math.cos(faces), Math.sin(faces)];
     // They lean out of it a little as they rock it.
     const to = acrossIn(aspect);
-    const back = POT.out - EYE.before + this.near * (EYE.before + to.behind) - s.up * 0.1;
+    const sits = this.near * (EYE.before + to.behind) + (s.calm ? (1 - this.near) * to.calm : 0);
+    const back = POT.out - EYE.before + sits - s.up * 0.1;
     e.at.set(-c * back + z * side, EYE.y + this.near * to.up, -z * back - c * side).applyMatrix4(pot.at);
     // (Their neck takes most of what the pot swings, more where they are rolled by it; all of it, if they asked for less
     // movement.)

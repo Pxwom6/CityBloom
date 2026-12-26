@@ -133,6 +133,12 @@ try {
   const all = (await park()).seat.seconds;
   if (args.includes('--film')) {
     while ((await park()).seat?.phase === 'on') {
+      if (args.includes('--perf')) {
+        const { t } = (await park()).seat;
+        const all = Object.entries(await page.evaluate(() => window.__game.recordFrames(2500)));
+        console.log(t.toFixed(1), all.map(([what, ms]) => `${what} ${(ms.reduce((a, b) => a + b, 0) / ms.length).toFixed(1)} ms`).join(', ')); // prettier-ignore
+        continue;
+      }
       await page.waitForTimeout(900);
       await shot('film');
     }

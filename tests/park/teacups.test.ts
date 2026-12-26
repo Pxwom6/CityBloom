@@ -492,6 +492,9 @@ describe('what there is to see from a cup', () => {
             expect(Math.abs(head.x), `${say}, ${i}`).toBeLessThan(0.9);
             expect(Math.abs(head.y), `${say}, ${i}`).toBeLessThan(0.85);
             expect(seen.part(String(i)), `${say}, ${i}`).toBeGreaterThan(i ? 0.004 : 0.012);
+            // Nobody shows only the back of their head: it is turned to the lens, or nearly.
+            const to = cam.position.clone().applyMatrix4(p.matrix.clone().invert());
+            expect(Math.abs(Math.atan2(to.z, to.x)), `${say}, ${i}`).toBeLessThan(2.1);
           });
           expect(seen.part('foam'), say).toBeGreaterThan(0.1);
           expect(q.caption()).toBe('100% bubbles · and over the rim');

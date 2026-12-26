@@ -61,13 +61,13 @@ const NODS = { wide: -0.23, tall: -0.3 } as const;
 const GRIP = { round: 0.72, stroke: 0.42, lift: 0.07 } as const;
 const REST = [0.34, 1.14, 0.3] as const;
 const THROWN = [0.76, EYE.y + 0.22, 0.7] as const;
-/** For a steady view the pot stays so far to the side of whoever sits opposite (radians). */
-const ASIDE = 0.62;
+/** For a steady view the pot stays so far to the side of whoever sits opposite (radians): both its eyes are in the gap. */
+const ASIDE = 0.56;
 /** The photographer hangs over the cup, across from the player: so far out and up (m), and looks at this height. */
-const PHOTO = { out: 2, y: 3.6, look: 1.44, to: 0.02, fov: 49 } as const;
+const PHOTO = { out: 1.95, y: 3.45, look: 1.44, to: 0.05, fov: 49 } as const;
 /** The pot's spout is in the way there (radians to either side). */
 const SPOUT = 0.75;
-const CRANES = 1.3;
+const CRANES = 1.4;
 /** They lean so much further forward to have their hands on the wheel (radians). */
 const REACH = 0.24;
 
@@ -225,7 +225,7 @@ export class TeacupsCarrier implements Carrier {
   private steadies(i: number, turned: number, went: number, place: number, dt: number): void {
     const { x, z } = this.cups[i]!;
     const a = (QUARTERS[place]! * TAU) / 4;
-    const to = a - Math.atan2(z, x) - ASIDE;
+    const to = a - Math.atan2(z, x) + (z > 0 ? -ASIDE : ASIDE);
     const left = wrap(to - turned - this.off[i]!);
     // (As they get on it is so at once: they aren't in it yet to see it.)
     if (this.steady && !this.settled && this.came < 0.15) {
@@ -280,11 +280,11 @@ export class TeacupsCarrier implements Carrier {
   photographer(seat: number, at: Vector3, sees: Vector3): void {
     const c = this.cups[cupOf(seat)]!;
     const a = (QUARTERS[seat % TO_A_CUP]! * TAU) / 4;
-    // Across from them, or as near to it as the pot's nose leaves room.
+    // Across from them and between the two who sit there, who only look over a shoulder then; where the pot's nose leaves room.
     const nose = Math.atan2(-c.z, 3.31 - c.x);
     const turned = Math.atan2(-c.at.elements[2], c.at.elements[0]) - Math.atan2(-this.deck.elements[2]!, this.deck.elements[0]!); // prettier-ignore
     let best = Math.PI;
-    for (const by of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2]) {
+    for (const by of [0.78, -0.78, 0.5, -0.5, 1.1, -1.1]) {
       best = a + Math.PI + by;
       if (Math.abs(wrap(best - turned - nose)) > SPOUT) break;
     }

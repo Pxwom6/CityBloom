@@ -69,6 +69,8 @@ Then every room was marked (below), and the ten lowest made again as well (`seco
   is only together that the pigs come out with a cake. What one does has to be worth it alone, and to say that it wants another.
 - **A mat that is seen to be a mat** (`mat` in `homes/_pair.ts`), in front of what it works and clear of chairs, for a person
   sitting at the table hides 60 cm of floor behind them.
+- **Leave floor for a finger.** On a phone a tap in the middle of the picture should be a walk as often as a toy: no lamp or bucket
+  between the door and the mats.
 - **An old tale is a room's worth**: the turnip, the three pigs, the frog prince. Everybody knows what comes next, so the joke is
   what comes instead.
 - **People from straight above are six pixels.** Whatever goes on under a glass floor has to be a third bigger than life.

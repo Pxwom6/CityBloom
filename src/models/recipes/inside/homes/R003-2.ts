@@ -684,7 +684,7 @@ const room: RoomRecipe = {
     { p: 'in_plant', at: [-1.02, 0.9, 1.1], o: { h: 0.5, kind: 2 } },
     { p: 'in_counter', wall: ['left', -1.5], o: { w: 2, skin: 'one', has: 'both' } },
     { nook: 'table', at: [2, 0, -2] },
-    { p: 'in_floor_lamp', at: [0.25, 0, -2.55], o: { skin: 'fuchsia' } },
+    { p: 'in_floor_lamp', at: [-2.15, 0, 2.5], o: { skin: 'fuchsia' } },
     { p: 'in_bed', wall: ['right', 1.75], o: { w: 1.5, l: 1.9, pattern: 'patch', quilt: 'three' } },
     { nook: 'bed', wall: ['back', 3.2] },
     { nook: 'fond', at: [-3.3, 0, 0.2], deg: -20 },

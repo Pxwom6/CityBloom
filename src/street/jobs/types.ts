@@ -98,6 +98,12 @@ export interface Job {
   back(me: Me): void;
 }
 
+/** How long is left of a friend's go, and out of how much, as their page last said (s). */
+export interface Clock {
+  left: number | null;
+  of: number;
+}
+
 /** Dice: 0 up to 1. */
 export type Roll = () => number;
 export const pick = <T>(list: readonly T[], roll: Roll): T => list[Math.floor(roll() * list.length)]!;

@@ -21,6 +21,7 @@ export const TRIM: Record<OnceName | LoopName | AroundName, number> = {
   hornTram: -15.9,
   hornBoat: -23.6,
   hornScooter: -20.7,
+  hornSqueeze: -21.0,
   bikeBell: -13.4,
   jump: -9.2,
   land: -7.2,

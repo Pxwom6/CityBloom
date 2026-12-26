@@ -47,6 +47,7 @@ sounds.indoors = 1; // shut in a room: the street is hardly heard, and rain is o
 | `bump` | Two toys bump, or a car and a wall (`how`: how hard) |
 | `brakes`, `airBrakes` | A car has stopped smartly; a bus, fire engine or tram sets its brakes |
 | `hornCar` `hornTaxi` `hornVan` `hornBus` `hornFire` `hornTram` `hornBoat` `hornScooter` | The horn of each |
+| `hornSqueeze` | The rubber-bulb horn of whoever rides along beside a friend |
 | `bikeBell` | A bicycle's bell |
 | `doorOpen`, `doorShut` | A house's door |
 | `shopBell` | The bell over a shop's door, as somebody goes in |

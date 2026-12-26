@@ -2,12 +2,23 @@ import { Arrive } from './arrive';
 import { doorsFrom } from './choose';
 import type { CityMap } from './cityMap';
 import { result, RULES } from './rules';
-import { pick, type Job, type JobEvent, type Me, type Result, type Roll, type Stop } from './types';
+import { stopWord, type Reader } from './tell';
+import {
+  pick,
+  type Clock,
+  type Job,
+  type JobEvent,
+  type Me,
+  type Result,
+  type Roll,
+  type Stop,
+} from './types';
 import { DELIVERY, GOODS, short, type Goods } from './words';
 
 const R = RULES.delivery;
 /** Which home is nearest is asked again this often (s): the road ahead decides, not the order they were rung up in. */
 const AGAIN = 1.2;
+const KINDS = Object.keys(GOODS) as Goods[];
 
 /** Fetch what a shop sends out and throw it to whoever ordered it, before it goes cold. */
 export class Delivery implements Job {
@@ -22,6 +33,10 @@ export class Delivery implements Job {
   left: number | null = null;
   private doors: Stop[];
   readonly all: number;
+  /** A friend's go: it ends when their page says so, whatever has been thrown from this one. */
+  private theirs = false;
+  /** Those this player threw to, and for how much longer their page is waited for to say so too (s). */
+  private flying: { id: number; t: number }[] = [];
   private ask = 0;
   private hurried = false;
   private events: JobEvent[] = [{ what: 'start' }];
@@ -39,9 +54,10 @@ export class Delivery implements Job {
     readonly goods: Goods,
     doors: Stop[],
     private readonly roll: Roll,
+    all = doors.length,
   ) {
     this.doors = doors;
-    this.all = doors.length;
+    this.all = all;
   }
 
   get goals(): readonly Stop[] {
@@ -56,11 +72,11 @@ export class Delivery implements Job {
     return `${n > 1 ? `${n} ${g.many}` : `Last ${g.one}`} · ${short(this.doors[0]!)}`;
   }
 
-  /** The home near enough to throw to, if there is one. */
-  inReach(me: Me): Stop | null {
+  /** The home near enough to throw to, if there is one. (`more`: so much further, by the reckoning of another page.) */
+  inReach(me: Me, more = 0): Stop | null {
     if (!this.loaded || this.result) return null;
     let best: Stop | null = null;
-    let d: number = me.driving ? R.reach : R.onFoot;
+    let d: number = (me.driving ? R.reach : R.onFoot) + more;
     for (const s of this.doors) {
       const a = Math.hypot(me.x - s.px, me.z - s.pz);
       if (a < d) [best, d] = [s, a];
@@ -69,8 +85,8 @@ export class Delivery implements Job {
   }
 
   /** The big button: over to them it flies. */
-  throwTo(me: Me): boolean {
-    const to = this.inReach(me);
+  throwTo(me: Me, more = 0): boolean {
+    const to = this.inReach(me, more);
     if (!to) return false;
     const great = me.driving && Math.abs(me.speed) >= R.fly;
     this.doors = this.doors.filter((s) => s !== to);
@@ -80,7 +96,8 @@ export class Delivery implements Job {
     this.events.push({ what: 'thrown', n: this.given, from: { x: me.x, z: me.z }, to, good: great });
     this.events.push({ what: 'say', words: pick(great ? DELIVERY.great : DELIVERY.caught, this.roll) });
     this.ask = 0;
-    if (!this.doors.length) this.finish();
+    if (this.theirs) this.flying.push({ id: to.id, t: 2 });
+    else if (!this.doors.length) this.finish();
     return true;
   }
 
@@ -206,6 +223,55 @@ export class Delivery implements Job {
     );
     this.coins = this.result.coins;
     this.events.push({ what: 'done', won: false });
+  }
+
+  // With a friend who rides along (`shared.ts`) ----------------------------------------------------------
+
+  tells(): number[] {
+    const { loaded, goods, all, given, great, shop, doors } = this;
+    return [
+      ...[+loaded, KINDS.indexOf(goods), all, given, great, ...stopWord(shop), doors.length],
+      ...doors.flatMap(stopWord),
+    ];
+  }
+
+  /** A friend's go as their page tells it: a new one, or this page's own of it made to be the same. */
+  static shown(r: Reader, was: Delivery | null, clock: Clock, roll: Roll): Delivery | null {
+    const [loaded, goods, all] = [r.yes(), r.of(KINDS), r.num(1, R.drops)];
+    const [given, great] = [r.num(0, all * 2), r.num(0, all * 2)];
+    const shop = r.stop([was?.shop]);
+    const doors = Array.from({ length: r.num(0, R.drops) }, () => r.stop(was?.doors));
+    if (r.bad || !shop || doors.some((d) => !d)) return null;
+    const list = doors as Stop[];
+    const t = was ?? new Delivery(r.map, shop, goods, list, roll, all);
+    const before = was && { loaded: was.loaded, doors: was.doors, great: was.great };
+    // (What this player has just thrown is on its way, though the other page hasn't said so yet.)
+    t.flying = t.flying.filter((f) => list.some((d) => d.id === f.id) && f.t > 0);
+    const left = list.filter((d) => t.flying.every((f) => f.id !== d.id));
+    Object.assign(t, { loaded, shop, great, left: clock.left, of: clock.of, theirs: true, doors: left });
+    t.given = Math.max(given, given + t.flying.length);
+    if (!before) t.events = [];
+    else if (loaded && !before.loaded) t.events.push({ what: 'aboard', stop: shop });
+    else
+      for (const d of before.doors)
+        if (left.every((o) => o.id !== d.id))
+          t.events.push({
+            what: 'thrown',
+            n: given,
+            from: { x: d.x, z: d.z },
+            to: d,
+            good: great > before.great,
+          });
+    return t;
+  }
+  drift(_me: Me, dt: number): void {
+    if (this.loaded && !this.result && this.left !== null) this.left = Math.max(0, this.left - dt);
+    for (const f of this.flying) f.t -= dt;
+  }
+  ends(r: Result): void {
+    this.result = r;
+    this.coins = r.coins;
+    this.events.push({ what: 'done', won: r.won });
   }
 
   told(): JobEvent[] {

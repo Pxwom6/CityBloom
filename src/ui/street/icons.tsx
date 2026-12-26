@@ -38,6 +38,13 @@ export const IconHorn = (p: P) => (
     <path d="M3 10v4h3l8 4.5v-13L6 10zM17.5 9.5a4 4 0 0 1 0 5M20 7a8 8 0 0 1 0 10" />
   </svg>
 );
+/** The one a passenger brings along: a rubber bulb behind a little trumpet. */
+export const IconSqueeze = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="6.4" cy="15.6" r="4" />
+    <path d="M9.4 12.8 13 9.4M12 8.4l2.4 2.4c2.4-.6 4.6-.2 6.6 1.2L12.8 2.8c-.4 2.2-.2 4-.8 5.6zM4.8 14.6l1.2-1.2" />
+  </svg>
+);
 export const IconWave = (p: P) => (
   <svg {...base} {...p}>
     <path d="M8 13V6.2a1.4 1.4 0 0 1 2.8 0V11M10.8 11V4.4a1.4 1.4 0 0 1 2.8 0V11M13.6 11V5.6a1.4 1.4 0 0 1 2.8 0V13M8 12.5 6.2 10.6a1.5 1.5 0 0 0-2.2 2l4 6.2a5 5 0 0 0 4.2 2.2h.8a4.4 4.4 0 0 0 4.4-4.4V9a1.2 1.2 0 0 1 2.4 0" />

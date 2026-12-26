@@ -9,7 +9,7 @@ import { IconTop } from '../look/icons';
 import { openWardrobe } from '../look/open';
 import { IconWheel } from '../icons';
 import { FirstWords } from './StreetCard';
-import { IconBrake, IconGo, IconHorn, IconJump, IconSnap, IconUp, IconWave } from './icons';
+import { IconBrake, IconGo, IconHorn, IconJump, IconSnap, IconSqueeze, IconUp, IconWave } from './icons';
 
 /** How far the thumb goes from where it landed to the stick's edge (px), and how far past it the stick comes along. */
 const EDGE = 52;
@@ -45,7 +45,7 @@ export function StreetView() {
       data-phase={s.phase}
       data-touch={touch ? '' : undefined}
       data-hand={game.settings.leftHanded ? 'left' : 'right'}
-      data-driving={s.car ? '' : undefined}
+      data-driving={s.car || s.guest ? '' : undefined}
     >
       <Pad street={s} touched={setTouch} />
       <Keys street={s} />
@@ -127,7 +127,8 @@ function Pad({ street: s, touched }: { street: Street; touched: (touch: boolean)
       const left = e.clientX - r.left < r.width * 0.46;
       const mine = s.game.settings.leftHanded ? !left : left;
       hold(el, e.pointerId);
-      if (!mouse && mine && !stick) {
+      // (Beside a friend there is nothing to steer: both thumbs look round.)
+      if (!mouse && mine && !stick && !s.guest) {
         stick = { id: e.pointerId, x: e.clientX, y: e.clientY };
         controls.stick.held = true;
         push(e);
@@ -315,6 +316,11 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
         <Big id="photo" class="small" label="Take a photo" hint={key('P')} press={press('photo')}>
           <IconSnap />
         </Big>
+        {s.guest && !touch && (
+          <Big id="horn" class="small" label="Honk" hint="H" press={press('horn')}>
+            <IconSqueeze />
+          </Big>
+        )}
         {s.car ? (
           <Big id="horn" class="small" label="Horn" hint={key('H')} press={press('horn')}>
             <IconHorn />
@@ -359,6 +365,10 @@ function Buttons({ street: s, touch }: { street: Street; touch: boolean }) {
                 <IconGo />
               </Big>
             </div>
+          ) : s.guest ? (
+            <Big id="horn" class="go squeeze" label="Honk" press={press('horn')}>
+              <IconSqueeze />
+            </Big>
           ) : (
             <Big id="jump" class="go" label="Jump" press={press('jump')}>
               <IconJump />

@@ -18,8 +18,9 @@ import { bodyFor, Fittings } from './garageRide';
 import { mirrorsOf } from './mirrors';
 import type { Place } from './place';
 import { Figure } from './people';
+import { placesIn } from './seats';
 import { seeThrough } from './seeThrough';
-import { carParts, painted, type CarModel, type CarParts } from './toys';
+import { carParts, painted, type CarModel, type CarParts, type P3 } from './toys';
 
 /** The big ones of the everyday four are followed from further off: from behind a lorry's box there was only its box. */
 export const VIEWS: Partial<Record<CarModel, { back: number; up: number }>> = {
@@ -37,16 +38,21 @@ const partsOf = (m: CarModel): CarParts => {
 /** The roof over whoever drives: from inside, and its top (m over their feet). None over an open one. */
 export type Roof = readonly [under: number, over: number];
 const OPEN: Roof = [Infinity, Infinity];
-const roofs = new Map<CarModel, Roof>();
-/** Measured on the shape itself, straight up from the driver's seat; under a bubble's glass there is only that. */
-export function roofOver(model: CarModel): Roof {
-  let r = roofs.get(model);
+const roofs = new Map<string, Roof>();
+/**
+ * Measured on the shape itself, straight up from the driver's seat, or from the `n`th of the others' (`OwnCar.places`);
+ * under a bubble's glass there is only that.
+ */
+export function roofOver(model: CarModel, n = -1): Roof {
+  const key = `${model}/${n}`;
+  let r = roofs.get(key);
   if (!r) {
-    const { body, glass, seat } = partsOf(model);
+    const { body, glass, seat: driver } = partsOf(model);
+    const seat = placesIn(model, driver)[n] ?? driver;
     const [first, ...more] = above(body, seat).length ? above(body, seat) : above(glass, seat);
     // (What stands on a roof, a ladder or a sign, is no part of it.)
     r = first === undefined ? OPEN : [first, more.filter((y) => y < first + 0.4).at(-1) ?? first];
-    roofs.set(model, r);
+    roofs.set(key, r);
   }
   return r;
 }
@@ -122,6 +128,8 @@ export class OwnCar {
   private who: Figure | null = null;
   /** How high over its seat's zero they, or their hat, reach (m). */
   private top = 0;
+  /** Whoever rides along, by their places. */
+  private readonly along: (Figure | null)[] = [];
   /** Where they can step ashore, looked for by `lands`. */
   private shore: { x: number; y: number; z: number } | null = null;
 
@@ -213,10 +221,49 @@ export class OwnCar {
     this.tilt.add(o);
   }
 
-  /** Where a passenger sits, beside the driver: their feet's zero. */
-  get passenger(): readonly [number, number, number] {
+  /** Where others may sit in it, the best first (`seats.ts`): their feet's zero. */
+  get places(): readonly P3[] {
+    return placesIn(this.model, partsOf(this.model).seat);
+  }
+
+  /**
+   * Where a job's own passenger sits: in the first place no friend has, or, where they have them all, squeezed in
+   * behind the driver.
+   */
+  get passenger(): P3 {
+    const { places } = this;
+    const free = places.find((_, n) => !this.along[n]);
     const [x, y, z] = partsOf(this.model).seat;
-    return [x, y, -z];
+    return free ?? (places.length ? [x - 0.75, y, 0] : [x, y, -z]);
+  }
+
+  /**
+   * Somebody in the `n`th place, for as long as they are held there: part of the car, which goes nowhere without them.
+   * `wave`: seconds into one, or less than nothing; `time`: seconds of the page's clock. False: it has no such place.
+   */
+  hold(n: number, who: Figure, wave = -1, time = 0): boolean {
+    const at = this.places[n];
+    if (!at) return false;
+    if (who.group.parent !== this.tilt) {
+      this.tilt.add(who.group);
+      who.group.visible = true;
+    }
+    this.along[n] = who;
+    const top = who.crown + sits(who.crown, roofOver(this.model, n));
+    who.set(at[0], at[1] + top - who.crown, at[2], 0, { gone: 0, speed: 0, sit: true, wave, time });
+    return true;
+  }
+  /** They have got out of it, wherever they are put next. */
+  letGo(who: Figure): void {
+    const n = this.along.indexOf(who);
+    if (n < 0) return;
+    this.along[n] = null;
+    who.glow(0);
+    if (who.group.parent === this.tilt) who.group.removeFromParent();
+  }
+  /** Who sits in the `n`th place now. */
+  held(n: number): Figure | null {
+    return this.along[n] ?? null;
   }
 
   /** Off its springs again: what is drawn follows the sums. */
@@ -268,6 +315,7 @@ export class OwnCar {
     const night = Math.max(0, (lights.night - 0.25) / 0.75);
     this.beam.visible = night > 0;
     this.who?.glow(night);
+    for (const o of this.along) o?.glow(night);
     this.glass.opacity = 0.55 - 0.22 * night;
     (this.beam.material as ShaderMaterial).uniforms.uNight!.value = night;
   }

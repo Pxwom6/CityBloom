@@ -11,6 +11,7 @@ import { WEATHER } from '../data/climate';
 import { RAIDS } from '../data/battle';
 import { BEACH } from '../data/waterLife';
 import { FESTIVALS } from '../data/festivals';
+import { openLoans } from './cityPart';
 import { festivalsTold } from './festivalsTold';
 import { takeToPark } from './roomForPark';
 import { lifeReady } from '../data/cityLife';
@@ -1017,6 +1018,45 @@ export const TIPS: Tip[] = [
       const u = g.world.stats.utilities;
       return u.sewage.unserved > 3 && u.water.unserved === 0 && u.power.unserved === 0;
     },
+  },
+  {
+    // Before the lights go out, once: the advisors say it every time.
+    id: 'nearLimit',
+    text:
+      'The town is outgrowing its power, water or sewage: one of them is nearly used up. The advisors say which. ' +
+      'Build more of it before you zone more, or buildings go without.',
+    when: (g) => {
+      const { population, utilities: u } = g.world.stats;
+      return (
+        population >= 300 &&
+        [u.power, u.water, u.sewage].some(
+          (x) => x.supply > 0 && x.unserved === 0 && x.demand >= x.supply * 0.9,
+        )
+      );
+    },
+    go: { label: 'Show me', run: (g) => g.openPanel('advisors') },
+  },
+  {
+    // A town that makes good money and has little of it yet: nobody waiting for a landfill had heard of the bank.
+    id: 'loan',
+    canWait: true,
+    text:
+      'Waiting for money to build what the town needs? The Budget panel’s Loans tab lends you some now, and you pay ' +
+      'it back a little every month.',
+    when: (g) => {
+      const { population, treasury, netMonthly, loans, scenario } = g.world.stats;
+      return (
+        population >= 500 &&
+        treasury < 9_000 &&
+        netMonthly >= 1_500 &&
+        !loans &&
+        !scenario &&
+        !g.match?.active &&
+        !g.world.options?.sandbox &&
+        !['landfill', 'police', 'primary'].every((def) => hasCivic(g, (d) => d === def))
+      );
+    },
+    go: { label: 'Show me', run: openLoans },
   },
   {
     id: 'money',

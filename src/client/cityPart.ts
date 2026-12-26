@@ -22,3 +22,17 @@ export function tookCityPart(): CityPart | null {
   asked = null;
   return was;
 }
+
+let loans = false;
+/** The Budget panel, open on what the bank lends (a tip's button). */
+export function openLoans(g: Game): void {
+  loans = true;
+  g.openPanel('budget');
+}
+
+/** Was it asked for? Once. */
+export function tookLoans(): boolean {
+  const was = loans;
+  loans = false;
+  return was;
+}

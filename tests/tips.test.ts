@@ -366,6 +366,39 @@ describe('tips that can wait', () => {
   });
 });
 
+describe('a word before it is too late, once', () => {
+  const { utilities } = base;
+  const using = (demand: number, unserved = 0) =>
+    gameWith({
+      population: 1_000,
+      utilities: { ...utilities, power: { ...utilities.power, supply: 280, demand, unserved } },
+    });
+
+  it('says that the town is outgrowing its power, before the lights go out', () => {
+    const t = tip('nearLimit');
+    expect(t.when(using(240))).toBe(false);
+    expect(t.when(using(257))).toBe(true);
+    // (Then there is another one.)
+    expect(t.when(using(300, 12))).toBe(false);
+    expect(tip('noPower').when(using(300, 12))).toBe(true);
+    expect(t.canWait).toBeUndefined();
+  });
+
+  it('tells of the bank who waits for money and could pay it back', () => {
+    const t = tip('loan');
+    const g = (stats: Partial<CityStats>) =>
+      gameWith({ population: 1_141, treasury: 3_949, netMonthly: 3_275, loans: 0, ...stats });
+    expect(t.when(g({}))).toBe(true);
+    const not: Partial<CityStats>[] = [
+      { treasury: 20_000 },
+      { netMonthly: 400 },
+      { loans: 1 },
+      { population: 200 },
+    ];
+    for (const n of not) expect(t.when(g(n)), JSON.stringify(n)).toBe(false);
+  });
+});
+
 describe('the theme park, open at a thousand', () => {
   const looks = (peaks: number[], o: { taught?: boolean; may?: boolean; all?: boolean } = {}) => {
     const p = new ParkOpens();

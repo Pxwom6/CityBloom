@@ -329,6 +329,14 @@ A batch ends with a sheet of all its rooms (`--hours 15,21`), the weakest three 
 - **The zoo's animals come in to us.** Nobody goes in to theirs (see `join-inside.md`), so they are behind the gate getting
   ready, helping out the back of the snack stall, and at the keeper's, watching people on the telly. The other animals' toys
   (a turtle with jets, flamingos at the barre, a panda off its tyre, an echidna's balloons) are in the history: 747111b6.
+- **Every floor can be got up to.** Ten rooms had one that couldn't, or not by a tap: stairs laid the wrong way round
+  (`R022-2`, `R023-2`), a sofa, a globe or a rail across the way (`R002`, `R013-3`, `C113-2`), two centimetres of nothing between
+  two floors (`C101`), a way up that came out in a wall (`R003-2`), ladders too steep for feet that look 20 cm ahead (`R202-2`,
+  `R202-3`), and 0.6 + 0.3 being a whisker less than 0.9 (`R112-2`). The side of a flight is a wall now, a ladder is gone up from
+  its foot, and whoever goes up keeps 20 cm from the edge. `roomcheck` says which floor nobody gets up to, and a test climbs them all.
+- **Said once for both.** When two things come to something, what they say together takes the place of what the second would have
+  said by itself: two bubbles at once were one too many. It isn't sent: each page works it out from which toys are on, so whoever
+  comes in late sees it as well.
 - **A floor is walked once.** Opening a room took a phone a sine for every chair at every square of the floor, twice over; now
   the walk is kept (`RoomGround.spots`), turns are remembered, and corners are matched in a table of plain numbers. The same
   rooms to the last digit, in about two thirds of the time.

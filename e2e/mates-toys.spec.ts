@@ -59,8 +59,11 @@ const press = async (page: Page, i: number) => {
   const { toys, free } = await room(page);
   const t = toys[i]!;
   const steps = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
+  // (Whole ones, as a browser's taps are: at an edge a part of one is the difference between a toy and its neighbour.)
   const at = t.spots
-    .flatMap(([l, u, r, d]) => steps.flatMap((a) => steps.map((b) => [l + (r - l) * a, u + (d - u) * b])))
+    .flatMap(([l, u, r, d]) =>
+      steps.flatMap((a) => steps.map((b) => [l + (r - l) * a, u + (d - u) * b].map(Math.round))),
+    )
     .filter(([x, y]) => x! > free.x && x! < free.x + free.w && y! > free.y && y! < free.y + free.h);
   const found = await page.evaluate((at) => window.__game!.getInside(at)!.found, at as [number, number][]);
   const k = found.indexOf(i);

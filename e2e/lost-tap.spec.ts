@@ -61,13 +61,15 @@ const still = async (page: Page) => {
     .toBe(true);
 };
 const on = async (page: Page, i: number) => (await room(page)).toys[i]!.on;
-/** Spots of a toy that a finger is really on, and that nothing lies over. */
+/** Spots of a toy that a finger is really on, and that nothing lies over. (Whole ones: a browser's taps are, and at an edge a
+ *  part of one is the difference between a toy and its neighbour.) */
 const spotsOf = async (page: Page, i: number, step = 4): Promise<Spot[]> => {
   const { toys, free } = await room(page);
   const at: Spot[] = [];
   for (const [l, t, r, b] of toys[i]!.spots)
     for (let y = Math.max(t, free.y + 2); y < Math.min(b, free.y + free.h - 2); y += step)
-      for (let x = Math.max(l, free.x + 2); x < Math.min(r, free.x + free.w - 2); x += step) at.push([x, y]);
+      for (let x = Math.max(l, free.x + 2); x < Math.min(r, free.x + free.w - 2); x += step)
+        at.push([Math.round(x), Math.round(y)]);
   const { under } = await room(page, at);
   const clear = await page.evaluate(
     (at) => at.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.ins-canvas')),

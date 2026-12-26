@@ -28,12 +28,16 @@ export function underFire(g: Game): boolean {
   return !!war && (!!war.incoming || !!war.battle || !!war.atom?.inbound);
 }
 
-/** Nothing in hand, open or asked: the map is all that is on show, so its corner is free for the button. */
+/**
+ * Nothing in hand, open or asked: a finger moves the map, so its corner is free for the button. A row of choices left
+ * open is no tool in hand: by touch each thing built is put down and its row stays, so for as long as somebody built
+ * there was no such button, and the card that says "Tap Walk" came just then.
+ */
 export function walkButton(g: Game): boolean {
   return (
     mayWalk(g) &&
     g.canGoDown &&
-    g.tools.row === 'select' &&
+    g.tools.activeId === 'select' &&
     !g.panel &&
     !g.selected &&
     !g.popup &&

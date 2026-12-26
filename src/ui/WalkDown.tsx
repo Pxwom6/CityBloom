@@ -1,15 +1,21 @@
+import type { Game } from '../game';
 import { STREET } from '../client/streetPart';
 import { walkButton, walkDown } from '../client/wayDown';
-import { useGameUpdates } from './hooks';
+import { useGameUpdates, useOwnPress } from './hooks';
 
 /**
  * A phone's way down into the street (docs/plans/first-steps.md): one round button in the corner the right thumb rests
- * in, where the street's own big button is once they are down there. It is there whenever the map is all that is on
- * show; until they have been down once it gives a hop now and then.
+ * in, where the street's own big button is once they are down there. It is there whenever nothing is in hand or open;
+ * until they have been down once it gives a hop now and then.
  */
 export function WalkDown() {
   const game = useGameUpdates(200);
-  if (!walkButton(game)) return null;
+  return walkButton(game) ? <WalkButton game={game} /> : null;
+}
+
+function WalkButton({ game }: { game: Game }) {
+  // (It comes up as "Build it" goes, in the same corner: the second of two quick taps there isn't for this.)
+  const own = useOwnPress(true);
   return (
     <button
       class="walk-down"
@@ -19,6 +25,7 @@ export function WalkDown() {
       title="Walk about in your city"
       // (On its way from the moment the thumb is down.)
       onPointerDown={() => void STREET.load()}
+      onClickCapture={own}
       onClick={() => void walkDown(game)}
     >
       <Toy />

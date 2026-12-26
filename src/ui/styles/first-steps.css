@@ -37,7 +37,7 @@
   box-shadow: 0 1px 0 #c9931f;
 }
 #ui[data-phone][data-orient='landscape'] .walk-down {
-  bottom: calc(var(--foot) + var(--space-1));
+  bottom: max(calc(var(--toolbar-height) + var(--space-2)), calc(var(--foot) + var(--space-1)));
 }
 /* (The notices under the top bar end above it.) */
 #ui[data-phone][data-orient='landscape']:has(.walk-down) .under-bar > .toasts {

@@ -474,7 +474,15 @@ export const TUTORIAL_EVENTS: TutorialStep[] = [
     short: 'People live here now. Tap Walk, and meet them in the street.',
     target: 'tool-walk',
     aim: walkTarget,
-    when: (g) => pop(g) >= 40 && !g.settings.streetCard && mayWalk(g) && quiet(g),
+    // (With a data map or a menu open the Walk button it speaks of stands back.)
+    when: (g) =>
+      pop(g) >= 40 &&
+      !g.settings.streetCard &&
+      mayWalk(g) &&
+      quiet(g) &&
+      !g.overlay?.active &&
+      !g.popup &&
+      !g.question,
     done: (g) => g.settings.streetCard,
   },
 ];

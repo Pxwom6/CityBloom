@@ -121,15 +121,18 @@ describe('What’s new', () => {
 });
 
 describe('the way down', () => {
-  it('has its button while the map is all there is to see, and somebody lives there', () => {
+  it('has its button while nothing is in hand or open, and somebody lives there', () => {
     expect(walkButton(game())).toBe(true);
+    // By touch each thing built is put down and its row of choices stays, on through most of a first hour: the
+    // tutorial said "Tap Walk", and there was no such button on the phone.
+    expect(walkButton(game({ tools: { row: 'place', activeId: 'select' } }))).toBe(true);
     for (const over of [
       { panel: 'budget' },
       { selected: {} },
       { popup: 'more' },
       { question: {} },
       { overlay: { active: 'power' } },
-      { tools: { row: 'zone' } },
+      { tools: { row: 'zone', activeId: 'zone' } },
       { canGoDown: false },
       // (Founded without it: nobody goes down into this one.)
       { walks: false },
@@ -218,6 +221,10 @@ describe('its tips and the tutorial’s card', () => {
     expect(walk.when!(game({ stats: { population: 60 } }))).toBe(true);
     expect(walk.when!(game({ settings: { streetCard: true } }))).toBe(false);
     expect(walk.when!(game({ selected: {} }))).toBe(false);
+    // With the row of the last thing built still open, and never while the button it speaks of stands back.
+    expect(walk.when!(game({ tools: { row: 'place', activeId: 'select' } }))).toBe(true);
+    for (const over of [{ overlay: { active: 'power' } }, { popup: 'build' }, { question: {} }] as Over[])
+      expect(walk.when!(game(over)), JSON.stringify(over)).toBe(false);
     expect(TUTORIAL.some((s) => s.id === 'firstWalk')).toBe(false);
   });
 });

@@ -259,9 +259,10 @@ export class TutorialRunner {
     if (this.event?.done?.(g)) this.event = null;
     // First problems come once the city is running (from "Let time run": a fire in the first weeks burnt
     // a phone's small town down while that card waited for 40 residents, unexplained; phase 6 end), one
-    // at a time, each once.
+    // at a time, each once. (Not while a panel is open: no such card is on show then, so time stopped for one nobody
+    // saw, and the budget the player had been asked to open stood there without a word.)
     const timeStep = TUTORIAL.findIndex((t) => t.id === 'time');
-    if (running && !this.event && g.settings.tutorialStep >= timeStep) {
+    if (running && !this.event && !g.panel && g.settings.tutorialStep >= timeStep) {
       const ev = TUTORIAL_EVENTS.find((e) => !g.settings.tutorialSeen.includes(e.id) && e.when?.(g));
       if (ev) {
         this.event = ev;

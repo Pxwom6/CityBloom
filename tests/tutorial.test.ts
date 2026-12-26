@@ -288,6 +288,22 @@ describe('the first-city tutorial', () => {
     expect(runner.card()!.step.panel).toBe('advisors');
   });
 
+  it('a first problem waits for a panel to be closed: beside one its card isn’t on show, nor was the next step’s', () => {
+    const { f, runner, at } = setup();
+    runner.start();
+    f.settings.tutorialStep = TUTORIAL.findIndex((t) => t.id === 'budget');
+    f.speed = 2;
+    f.panel = 'budget';
+    f.world.disasters.active.push({ kind: 'fire' });
+    f.advice.push({ advisor: 'transport', severity: 3 });
+    runner.check();
+    expect(at()).toBe('taxes');
+    expect(runner.card()!.event).toBe(false);
+    f.panel = null;
+    runner.check();
+    expect(runner.card()!.event).toBe(true);
+  });
+
   it('holds the game still while a card is read, once, and gives time back when it is passed', () => {
     const { f, runner, at } = setup();
     runner.start();

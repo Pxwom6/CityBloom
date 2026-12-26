@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test';
 import {
+  PLAYS_H264,
   clickMain,
   closeContextsAfterEach,
   mainButton,
@@ -69,7 +70,7 @@ test.use({
           ],
         },
       }
-    : {}),
+    : PLAYS_H264),
 });
 closeContextsAfterEach();
 
@@ -648,7 +649,7 @@ test('phase 6 end, 1: a brand-new player’s first city on a laptop, its timelap
   await page.getByTestId('timelapse-make').click();
   await expect(page.getByTestId('timelapse-result')).toBeVisible({ timeout: 600_000 });
   log(`${who} a 30 s timelapse made in ${((Date.now() - t0) / 1000).toFixed(1)} s`);
-  // (On a Mac only real Chrome plays it, `PHASE6_GPU=1`; elsewhere this fails at once and says why.)
+  // (On a Mac only real Chrome plays it, `PLAYS_H264`; elsewhere this fails at once and says why.)
   await videoLoaded(page, 'timelapse-video');
   const v = await page.evaluate(() => {
     const el = document.querySelector<HTMLVideoElement>('[data-testid=timelapse-video]')!;
@@ -2079,14 +2080,14 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
   });
   const ada = await ctx.newPage();
   const errs = watchErrors(ada);
-  // Learn → Making your own buildings: the lesson's town opens on the Workshop.
+  // My buildings, from the menu, and its tab for 3D files. (The lesson is about the builder now: `builder-lesson`.)
   await ada.goto('./');
   await expect(ada.getByTestId('main-menu')).toBeVisible({ timeout: 120_000 });
-  await clickMain(ada, 'main-learn');
-  await ada.getByTestId('lesson-start-buildings').click();
+  await clickMain(ada, 'main-buildings');
   await ada.waitForFunction(() => window.__game?.ready && window.__game.getShell().mode === 'play', null, {
     timeout: 120_000,
   });
+  await ada.getByTestId('buildings-tab-workshop').click();
   await expect(ada.getByTestId('workshop')).toBeVisible();
   // 1 Pick: a 2×2 landmark.
   await ada.getByTestId('workshop-pick-landmark2').click();
@@ -2126,7 +2127,7 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
     .click()
     .catch(() => undefined);
   await ada.getByTestId('workshop-next').click();
-  // 5 Use: into My buildings, and placed in the lesson's town.
+  // 5 Use: into My buildings, and placed in the town.
   await ada.getByTestId('workshop-add').click();
   await expect(ada.getByTestId('workshop-added')).toContainText('Clock pavilion');
   const mine = (await ada.evaluate(() => window.__game!.getMyBuildings())).models;
@@ -2159,13 +2160,6 @@ test('phase 6 end, 6: a building made in the Workshop, shared with a friend on a
   await ada.getByTestId('tool-select').click();
   await frames(ada, 4);
   await snap(ada, 'f-placed');
-  // The lesson's last card stands beside My buildings when it's opened (not on its tabs); then Keep playing.
-  await expect(ada.getByTestId('tutorial')).toHaveAttribute('data-step', 'lessonDone');
-  await ada.getByTestId('tool-landmark').click();
-  await ada.getByTestId('place-mybuildings').click();
-  await ada.getByTestId('buildings-tab-mine').click({ timeout: 5_000 });
-  await expect(ada.getByTestId('tutorial')).toHaveClass(/beside-panel/);
-  await ada.getByTestId('lesson-keep').click();
 
   // Shared with a friend: the building as a file (a download on a laptop), sent through a chat.
   if (!(await ada.getByTestId('buildings-panel').isVisible())) {

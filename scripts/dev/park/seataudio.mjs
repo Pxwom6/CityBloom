@@ -51,6 +51,10 @@ try {
         'snore',
         'yell',
         'miaow',
+        'bop',
+        'suds',
+        'squelch',
+        'flump',
       ].includes(name)
         ? [0.2, 1]
         : [0]) {

@@ -54,7 +54,15 @@ const IconGhost = () => (
     <circle cx="12" cy="14.200" r="1.4" />
   </svg>
 );
-const ICONS = { carrot: IconCarrot, wheel: IconWheel, ghost: IconGhost };
+/** A mat with its front rolled up, and which way it goes. */
+const IconMat = () => (
+  <svg {...line}>
+    <path d="M3 18.500h13.500a3.200 3.200 0 1 0-3.200-3.200" />
+    <path d="M4.500 11.500 8 14.800M4.500 11.500l.3 4M4.500 11.500l4-.300" transform="rotate(180 7 12)" />
+    <path d="M6 4.500c4.500-.8 8.500.800 10.500 4.200" />
+  </svg>
+);
+const ICONS = { carrot: IconCarrot, wheel: IconWheel, ghost: IconGhost, mat: IconMat };
 /** An eye with a horizon that stays level. */
 const IconSteady = () => (
   <svg {...line}>

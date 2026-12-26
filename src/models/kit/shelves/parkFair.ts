@@ -1,6 +1,7 @@
 import { atan2, cos, hypot, sin } from '../../maths';
 import type { Role } from '../../roles';
 import { BED, BED_FLAP, BED_PACE, BED_RING, BOX, CORD, LEG } from '../../park/bedSizes';
+import { Chute, CUSHIONS, GATES, HEAP, SKELTER } from '../../park/chute';
 import { turned } from '../../turns';
 import { drawn, hoop, nearer, turnsFor, type Make } from '../drawing';
 import { box, cap, lathe, loft, prismZ, rect, softRect, type P2, type Tris, type V3 } from '../geometry';
@@ -48,8 +49,8 @@ export const slide = piece({
   },
   build(o, m) {
     const { h } = o;
-    const [foot, neck] = [2.7, 1.8];
-    const wide = (y: number) => foot + (neck - foot) * (y / h);
+    const { foot, neck } = SKELTER;
+    const chute = new Chute(h);
     const n = 12;
     m.part('ride_step', 'trim', (t) =>
       lathe(
@@ -73,27 +74,27 @@ export const slide = piece({
       ],
       n,
     );
-    // The way in, round the back of the slide's end.
+    // The way in, with a lit arch over it; and the way out to the slide, in the little house on top.
+    const arch = (y: number, high: number): P2[] => [
+      [-0.6, y],
+      [0.6, y],
+      [0.6, y + high - 0.45],
+      [0.32, y + high],
+      [-0.32, y + high],
+      [-0.6, y + high - 0.45],
+    ];
     nearer(m, 'ride_door', 'metal', (t) => {
-      const arch: P2[] = [
-        [-0.6, 0.25],
-        [0.6, 0.25],
-        [0.6, 1.7],
-        [0.32, 2.15],
-        [-0.32, 2.15],
-        [-0.6, 1.7],
-      ];
-      prismZ(t, arch, -foot - 0.12, -foot + 0.5, { open: 'end' });
+      put(t, [0, 0, 0], GATES.foot, (q) => prismZ(q, arch(0.25, 1.9), -foot - 0.1, -foot + 0.5, { open: 'end' })); // prettier-ignore
+      put(t, [0, 0, 0], GATES.top, (q) => prismZ(q, arch(h + 0.14, 1.75), -neck - 0.08, -neck + 0.3, { open: 'end' })); // prettier-ignore
     });
-    // The deck, a little house on it with lit windows, and a hat.
     m.part('ride_deck', 'sign', (t) =>
       lathe(
         t,
         [
-          [neck - 0.1, h - 0.45],
-          [neck + 1.0, h],
-          [neck + 1.0, h + 0.2],
-          [0, h + 0.2],
+          [neck - 0.06, h - 0.5],
+          [neck + 0.1, h - 0.3],
+          [neck + 0.1, h],
+          [neck - 0.06, h + 0.06],
         ],
         n,
       ),
@@ -102,25 +103,15 @@ export const slide = piece({
       lathe(
         t,
         [
-          [neck * 0.72, h + 0.1],
-          [neck * 0.72, h + 2.3],
+          [neck, h],
+          [neck, h + 2.3],
         ],
-        8,
+        n,
       ),
     );
     nearer(m, 'ride_lobby', 'shop_glass', (t) => {
-      for (let i = 0; i < 4; i++)
-        put(t, [0, 0, 0], (i * TURN) / 4 + TURN / 16, (q) =>
-          box(q, -0.36, 0.36, h + 0.3, h + 1.75, -neck * 0.72 - 0.08, -neck * 0.6, ['z+']),
-        );
-    });
-    nearer(m, 'ride_rail', o.second, (t) => {
-      for (let i = 0; i < n; i++) {
-        const [a, b] = [i, i + 1].map((k) => out((k * TURN) / n, neck + 0.88, h + 0.9)) as [V3, V3];
-        // (Open where the slide sets off.)
-        if (i !== 6) rod(t, a, b, 0.05, 3);
-        rod(t, [a[0], h + 0.2, a[2]], a, 0.05, 3);
-      }
+      for (const a of [GATES.top + 1.35, GATES.top + 2.6, GATES.top + 3.7, GATES.top + 4.9])
+        put(t, [0, 0, 0], a, (q) => box(q, -0.4, 0.4, h + 0.75, h + 1.7, -neck - 0.05, -neck + 0.2, ['z+']));
     });
     const eave = neck + 1.15;
     striped(
@@ -151,37 +142,45 @@ export const slide = piece({
       Array.from({ length: n }, (_, i) => out(((i + 0.5) * TURN) / n, eave + 0.12, h + 2.2)),
       0.15,
     );
+    bulbs(
+      m,
+      [-0.75, -0.4, 0, 0.4, 0.75].map((q) => out(GATES.foot + q * 0.42, foot + 0.12, 2.75 - q * q * 0.6)),
+      0.13,
+    );
 
-    // The slide: a gutter wound round the tower, two times and a bit, that ends on a mat at the front.
-    const rounds = 2.2;
-    const wound = TURN * rounds;
-    const end = 0.55;
-    const step = (u: number): [number, number] => [Math.PI - wound * (1 - u), h + 0.1 - (h - end) * u];
-    const gutter = (u: number, plain: boolean): V3[] => {
-      const [a, y] = step(u);
-      const [c, s] = [-sin(a), -cos(a)];
-      const r = wide(y) - 0.06;
-      const line: readonly P2[] = plain
+    // The slide: a broad gutter wound round the tower three times, that ends at a heap of cushions.
+    const { wide, level, rounds, out: past } = SKELTER;
+    const rim = 0.46;
+    const line = (plain: boolean): readonly P2[] =>
+      plain
         ? [
-            [0, -0.1],
-            [1.3, -0.1],
-            [1.3, 0.42],
-            [0, 0.12],
+            [-0.08, -0.14],
+            [wide, -0.14],
+            [wide, rim],
+            [wide - 0.2, 0],
+            [-0.08, 0],
           ]
         : [
-            [0, -0.12],
-            [1.3, -0.12],
-            [1.38, 0.46],
-            [1.24, 0.46],
-            [1.16, 0.06],
-            [0.1, 0.06],
-            [0, 0.3],
+            [-0.08, -0.16],
+            [wide - 0.1, -0.16],
+            [wide, -0.04],
+            [wide, rim],
+            [wide - 0.14, rim],
+            [wide - 0.24, 0.05],
+            [wide - 0.42, 0],
+            [0.12, 0],
+            [0.02, 0.16],
+            [-0.08, 0.16],
           ];
-      return line.map(([q, v]): V3 => [c * (r + q), y + v, s * (r + q)]);
-    };
     const wind = (plain: boolean, parts: number) => (t: Tris) =>
       outward(t, (q) => {
-        const rings = Array.from({ length: parts + 1 }, (_, i) => gutter(i / parts, plain));
+        const l = line(plain);
+        const all = level + rounds * TURN;
+        const rings = Array.from({ length: parts + 1 }, (_, i) => {
+          const phi = -level + (all * i) / parts;
+          return l.map(([r, y]) => chute.rim(phi, r, y, 0));
+        });
+        rings.push(l.map(([r, y]) => chute.rim(rounds * TURN, r, y, past)));
         loft(q, rings);
         const along = (a: V3[], b: V3[]): V3 => [
           b[0]![0] - a[0]![0],
@@ -189,54 +188,54 @@ export const slide = piece({
           b[0]![2] - a[0]![2],
         ];
         cap(q, rings[0]!, along(rings[0]!, rings[1]!));
-        cap(q, rings[parts]!, along(rings[parts]!, rings[parts - 1]!));
+        cap(q, rings.at(-1)!, along(rings.at(-1)!, rings.at(-2)!));
       });
-    drawn(m, 'slide', o.chute, wind(false, 34), wind(true, 22), null);
+    drawn(m, 'slide', o.chute, wind(false, 52), wind(true, 32), null);
+    // A back to lean on where they sit down for it, and a line to set off from.
+    nearer(m, 'slide_back', 'sign', (t) => {
+      const [a, b] = [-level, -level + 0.05].map((phi) => [chute.rim(phi, -0.08, 0, 0), chute.rim(phi, wide, 0, 0)]); // prettier-ignore
+      const up = ([x, y, z]: V3): V3 => [x, y + 0.7, z];
+      solid(t, [[a![0]!, a![1]!, up(a![1]!), up(a![0]!)], [b![0]!, b![1]!, up(b![1]!), up(b![0]!)]], [0, 0, 1], [0, 0, -1]); // prettier-ignore
+    });
     bulbs(
       m,
-      Array.from({ length: 13 }, (_, i): V3 => {
-        const [a, y] = step(0.04 + i * 0.074);
-        return out(a, wide(y) + 1.36, y + 0.48);
-      }),
+      Array.from({ length: 19 }, (_, i) => chute.rim(0.1 + i * 1.03, wide - 0.07, rim + 0.08, 0)),
       0.13,
     );
-    nearer(m, 'slide_mat', 'frame', (t) =>
-      put(t, out(Math.PI, foot + 0.6, 0.25), Math.PI / 2, (q) =>
-        box(q, -0.8, 0.8, 0, 0.28, -2.4, -0.1, ['y-']),
-      ),
-    );
+    // The cushions.
+    const heap = (t: Tris, k: number, l: number) => {
+      const [x, y, z, w, turn, tip] = CUSHIONS[k]!;
+      put(
+        t,
+        [HEAP.x + x, y, HEAP.z + z],
+        turn,
+        (q) =>
+        lathe(q, l > 6 ? [[0, 0], [w * 0.8, 0.02], [w, 0.17], [w * 0.8, 0.32], [0, 0.36 + tip]] : [[0, 0], [w, 0.1], [0, 0.36]], l), // prettier-ignore
+      );
+    };
+    const DYES = ['awning', 'accent', 'sign', 'door'] as const;
+    for (const [i, dye] of DYES.entries())
+      drawn(
+        m,
+        `cushions_${dye}`,
+        dye,
+        (t) => CUSHIONS.forEach((_, k) => k % 4 === i && heap(t, k, 8)),
+        (t) => CUSHIONS.forEach((_, k) => k % 4 === i && heap(t, k, 4)),
+        null,
+      );
     if (o.riders) {
-      const [a, y] = step(0.6);
-      const [b, z] = step(0.9);
-      folk(m, [
-        {
-          at: out(a, wide(y) + 0.6, y + 0.1),
-          yaw: a - Math.PI / 2,
-          shirt: 'sign',
-          hair: 'metal',
-          arms: 'up',
-        },
-        {
-          at: out(b, wide(z) + 0.6, z + 0.1),
-          yaw: b - Math.PI / 2,
-          shirt: 'accent',
-          hair: 'awning',
-          arms: 'up',
-        },
-        { at: out(2.4, 4.1, 0.25), yaw: 2.2, shirt: 'frame', hair: 'sign', stand: true, arms: 'down' },
-      ]);
-      // Two who have just come down, and want to go again.
-      m.bob(0.16, 26, 'power', () =>
+      // Two on their way down who are bumped about on their mats, and two who have just been and want to go again.
+      m.bob(0.12, 26, 'power', () =>
         folk(m, [
-          { at: out(-2.5, 4.0, 0.42), yaw: -2.9, shirt: 'door', hair: 'metal', stand: true, arms: 'up' },
-          {
-            at: out(0.55, neck + 0.55, h + 0.36),
-            yaw: 0.4,
-            shirt: 'accent',
-            hair: 'sign',
-            stand: true,
-            arms: 'up',
-          },
+          ...[
+            { s: 0.93, line: 0.95, shirt: 'sign', hair: 'metal' } as const,
+            { s: 0.7, line: 0.1, shirt: 'accent', hair: 'awning' } as const,
+          ].map(({ s, line, shirt, hair }) => {
+            const { at, way } = chute.at(s * chute.long, line);
+            return { at: [at[0], at[1] + 0.06, at[2]] as V3, yaw: -way - TURN / 4, shirt, hair, arms: 'up' as const }; // prettier-ignore
+          }),
+          { at: [2.4, 0.42, 4.0], yaw: -2.9, shirt: 'door', hair: 'metal', stand: true, arms: 'up' },
+          { at: [4.3, 0.42, 2.2], yaw: 2.4, shirt: 'frame', hair: 'sign', stand: true, arms: 'up' },
         ]),
       );
     }

@@ -81,7 +81,7 @@ export interface Ridden {
   /** The button for both hands: to do it, and to stop. */
   readonly does: readonly [string, string];
   /** What is on that button, where it isn't two hands; and there is no bar to put them back on. */
-  readonly icon?: 'carrot' | 'wheel' | 'ghost';
+  readonly icon?: 'carrot' | 'wheel' | 'ghost' | 'mat';
   readonly bare?: boolean;
   /** It matters to everybody when they press it: it counts from the next beat (`turns.ts`). */
   readonly beats?: boolean;

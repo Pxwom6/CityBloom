@@ -11,7 +11,16 @@ import {
   Vector3,
   WebGLRenderer,
 } from 'three';
+import { USUAL } from '../../../src/models/kit/colours';
+import { PARK_PIECES } from '../../../src/models/kit/parkPieces';
+import { Maker } from '../../../src/models/kit/piece';
+import { readSettings } from '../../../src/models/kit/recipe';
 import * as bed from '../../../src/models/park/bed';
+import { FAIR } from '../../../src/models/park/colours';
+import { Crayon } from '../../../src/models/park/crayon';
+import * as helter from '../../../src/models/park/helter';
+import * as climb from '../../../src/seat/rides/climb';
+import { courseOf } from '../../../src/seat/rides/race';
 import { guest } from '../../../src/seat/guests';
 import { seated } from '../../../src/seat/sit';
 import { Bed } from '../../../src/seat/rides/bed';
@@ -36,7 +45,24 @@ const shapes: Record<string, () => ReturnType<typeof bed.bedShape>> = {
   moustache: () => bed.ghostWears('moustache'),
   kiss: () => bed.ghostWears('kiss'),
   party: () => bed.ghostWears('party'),
+  tower: () => cityPiece('park_slide'),
+  mat: () => helter.matShape(0),
+  mat2: () => helter.matShape(2),
+  cat: helter.catShape,
+  crown: helter.crownShape,
+  cushion: () => helter.cushionShape('poppy'),
+  stairs: () => helter.stairsShape(climb.theChute, climb.high, climb.STAIRS),
+  course: () => helter.courseShape(courseOf(0).patches, climb.theChute),
 };
+/** Something of the city's own park, in the park's colours. */
+function cityPiece(id: string) {
+  const p = PARK_PIECES.get(id)!;
+  const m = new Maker(true);
+  p.build(readSettings(p, {}), m);
+  const c = new Crayon();
+  for (const { role, tris } of m.parts) c.part(FAIR[role] ?? USUAL[role]!, (t) => tris.forEach((v) => t.push(v)), role === 'light'); // prettier-ignore
+  return c.done();
+}
 
 export interface Shown {
   what: string[];
@@ -45,6 +71,10 @@ export interface Shown {
   round: number;
   up: number;
   look?: number;
+  fov?: number;
+  /** From here to there, whatever `far` and `round` say. */
+  from?: [number, number, number];
+  to?: [number, number, number];
 }
 /** From a seat of the haunted house's bed, so many seconds into the round; or from anywhere, looking at something. */
 export interface Within {
@@ -142,13 +172,15 @@ Object.assign(window, {
         g.add(toy.group);
       }
       scene.add(g);
-      const cam = new PerspectiveCamera(35, w / h, 0.05, 100);
+      const cam = new PerspectiveCamera(o.fov ?? 35, w / h, 0.05, 100);
       cam.position.set(
         Math.cos(o.round) * Math.cos(o.up) * o.far,
         (o.look ?? 0) + Math.sin(o.up) * o.far,
         Math.sin(o.round) * Math.cos(o.up) * o.far,
       );
       cam.lookAt(0, o.look ?? 0, 0);
+      if (o.from) cam.position.set(...o.from);
+      if (o.to) cam.lookAt(...o.to);
       const [x, y] = [(i % cols) * w, (Math.ceil(list.length / cols) - 1 - Math.floor(i / cols)) * h];
       renderer.setViewport(x, y, w, h);
       renderer.setScissor(x, y, w, h);

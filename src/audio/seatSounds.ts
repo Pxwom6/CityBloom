@@ -41,7 +41,13 @@ export type SeatSound =
   | 'slurp'
   | 'snore'
   | 'yell'
-  | 'miaow';
+  | 'miaow'
+  | 'pip'
+  | 'bop'
+  | 'suds'
+  | 'squelch'
+  | 'flump'
+  | 'fanfare';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -337,6 +343,52 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
       const f = k.about(900 - i * 60, 0.2);
       k.tone(0.75 + i * 0.09 + k.r() * 0.04, { f: line(0, f, 0.04, f * 1.7), gain: 0.17 * k.how, a: 0.003, d: 0.05 }); // prettier-ignore
     }
+  },
+  /** Ready… (1: go!) */
+  pip(k) {
+    const f = k.how ? 1320 : 660;
+    k.tone(0, { f, type: 'triangle', gain: 0.17, a: 0.004, hold: k.how ? 0.32 : 0.12, d: 0.1 });
+    k.tone(0, { f: f * 2, gain: 0.04, a: 0.004, hold: k.how ? 0.3 : 0.1, d: 0.1 });
+  },
+  /** A mat on somebody's hat: "Poff!" */
+  bop(k) {
+    k.puff(0, { colour: 'pink', filter: 'lowpass', f: line(0, 1500, 0.12, 380), q: 0.8, gain: 0.7 * k.how, a: 0.003, hold: 0.02, d: 0.16 }); // prettier-ignore
+    k.tone(0, { f: line(0, 260, 0.11, 95), type: 'triangle', gain: 0.32 * k.how, a: 0.002, d: 0.13 });
+    k.tone(0.07, { f: line(0, 700, 0.09, 1150), gain: 0.07 * k.how, a: 0.01, d: 0.08 });
+  },
+  /** Over the soap: quick, and squeaky. */
+  suds(k) {
+    const f = k.about(880, 0.08);
+    k.tone(0, { f: line(0, f, 0.09, f * 1.7, 0.16, f * 1.3, 0.3, f * 2.3), type: 'triangle', gain: 0.1 * k.how, a: 0.01, hold: 0.14, d: 0.14 }); // prettier-ignore
+    k.puff(0, { colour: 'white', filter: 'bandpass', f: line(0, 2400, 0.4, 5200), q: 0.9, gain: 0.13 * k.how, a: 0.03, hold: 0.1, d: 0.3 }); // prettier-ignore
+  },
+  /** Into the jam. */
+  squelch(k) {
+    k.puff(0, { colour: 'pink', filter: 'bandpass', f: line(0, 260, 0.1, 900, 0.28, 330), q: 3.4, gain: 0.85 * k.how, a: 0.02, hold: 0.09, d: 0.18 }); // prettier-ignore
+    k.tone(0.05, { f: line(0, 190, 0.12, 330, 0.24, 120), type: 'triangle', gain: 0.16 * k.how, a: 0.02, hold: 0.08, d: 0.14 }); // prettier-ignore
+    k.tone(0.26, { f: line(0, 420, 0.05, 860), gain: 0.09 * k.how, a: 0.004, d: 0.05 });
+  },
+  /** Into a heap of cushions, and what flies up comes down again. */
+  flump(k) {
+    k.puff(0, { colour: 'brown', filter: 'lowpass', f: line(0, 900, 0.35, 180), q: 0.7, gain: 0.95 * k.how, a: 0.008, hold: 0.06, d: 0.36 }); // prettier-ignore
+    k.tone(0, { f: line(0, 170, 0.16, 62), type: 'triangle', gain: 0.4 * k.how, a: 0.004, d: 0.2 });
+    for (const [i, t] of [0.42, 0.56, 0.68].entries())
+      k.puff(t, { colour: 'pink', filter: 'lowpass', f: 620 - i * 90, q: 0.7, gain: 0.26 * k.how, a: 0.006, d: 0.1 }); // prettier-ignore
+  },
+  /** For whoever has the crown. */
+  fanfare(k) {
+    for (const [t, f, d] of [
+      [0, 523, 0.1],
+      [0.14, 523, 0.06],
+      [0.24, 659, 0.1],
+      [0.38, 784, 0.5],
+    ] as const)
+      for (const [n, g] of [
+        [1, 0.1],
+        [1.5, 0.045],
+        [2, 0.04],
+      ] as const)
+        k.tone(t, { f: f * n, type: 'triangle', gain: g, a: 0.012, hold: d, d: 0.14 });
   },
   /** In, with a rattle; and out, with a whistle. */
   snore(k) {

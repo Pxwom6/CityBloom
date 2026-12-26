@@ -49,6 +49,13 @@ test.describe('on an iPhone held sideways', () => {
     await nothingCovered(page, 'on the slide');
     await button(page).tap();
     await expect(button(page)).toContainText('Lean in!');
+    // Whoever gets dizzy says so, and sees the slide instead of the town going round.
+    const steady = page.getByTestId('seat-steady');
+    await expect(steady).toContainText('Dizzy?');
+    await steady.tap();
+    await expect(steady).toContainText('Steady');
+    await steady.tap();
+    await expect(steady).toContainText('Dizzy?');
 
     await skip(page, 26);
     await expect(said(page)).toContainText(/^(1st|2nd|3rd|4th)! 1\d\.\d seconds!$/, { timeout: 60_000 });

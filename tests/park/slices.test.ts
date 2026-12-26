@@ -158,8 +158,10 @@ describe('made while they get on', () => {
     try {
       dressing.most = 0;
       expect(there(0)).toBe(0);
+      expect(dressing.waits).toBe(true);
       dressing.most = 1;
       expect([1, 2, 3, 4].map(() => there(1 / 60))).toEqual([1, 2, 3, 3]);
+      expect(dressing.waits).toBe(false);
     } finally {
       dressing.most = Infinity;
     }

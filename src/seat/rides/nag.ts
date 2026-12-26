@@ -145,23 +145,34 @@ export class Nag {
     private readonly paint: ToyPaint,
   ) {}
 
+  /** Is it there yet (`making`)? */
+  get here(): boolean {
+    return this.whole?.here ?? !!this.parts?.carrot.here;
+  }
+
   /** In pieces, or whole. */
   lives(yes: boolean): void {
     const { saddle, mane } = STANDS[this.seat]!;
     if (yes ? this.parts : this.whole) return;
     this.dispose();
-    const make = (c: ReturnType<typeof bodyShape>) => {
+    const make = (c: () => ReturnType<typeof bodyShape>) => {
       const toy = new Toy(c, this.paint, true);
       this.group.add(toy.group);
       return toy;
     };
     if (yes) {
-      const [body, neck, head] = [bodyShape, neckShape, headShape].map((f) => make(f(saddle, mane)));
+      const [body, neck, head] = [bodyShape, neckShape, headShape].map((f) => make(() => f(saddle, mane)));
       this.parts = {
-        ...{ body: body!, neck: neck!, head: head!, jaw: make(jawShape()), ears: make(earsShape()) },
-        ...{ stick: make(stickShape()), string: make(stringShape()), carrot: make(carrotShape()) },
+        ...{
+          body: body!,
+          neck: neck!,
+          head: head!,
+          jaw: make(() => jawShape()),
+          ears: make(() => earsShape()),
+        },
+        ...{ stick: make(stickShape), string: make(stringShape), carrot: make(carrotShape) },
       };
-    } else this.whole = make(wholeShape(saddle, mane, this.seat < FINE));
+    } else this.whole = make(() => wholeShape(saddle, mane, this.seat < FINE));
   }
 
   /** `reach`: where the middle of its head is, in its own metres; `m`: how it feels; `look`: how far round (to the left). */

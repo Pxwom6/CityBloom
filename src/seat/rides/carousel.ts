@@ -120,10 +120,9 @@ export class CarouselCarrier implements Carrier {
     this.machine = new Machine(model, picture.plain);
     this.floor = turns.findIndex((q) => !q.swing && !q.on);
     this.bobs = turns.flatMap((q, i) => (q.swing && q.on === this.floor + 1 && q.by === 'power' ? [i] : []));
-    for (const i of this.bobs) this.machine.shows(i, false);
     this.stood = [...picture.angles(t.id)];
-    this.crown = new Toy(crownShape(TENT, DECK), this.paint);
-    this.hearts = new Toy(heartsShape(), this.paint);
+    this.crown = new Toy(() => crownShape(TENT, DECK), this.paint);
+    this.hearts = new Toy(heartsShape, this.paint);
     this.hearts.group.visible = false;
     this.group.add(this.machine.group, this.people.group, this.crown.group, this.hearts.group);
     this.nags = STANDS.map((_, seat) => new Nag(seat, this.group, this.paint));
@@ -201,6 +200,9 @@ export class CarouselCarrier implements Carrier {
       nag.pose(A.clone(), m, time + seat, look, eyes && seat === mine % 12);
     }
     this.begun = true;
+    // (The city's own horses stay until all of these are made.)
+    const waits = nags.some((n) => !n.here);
+    for (const i of this.bobs) this.machine.shows(i, waits);
 
     const put = (o: Sitter, m: Known) => {
       const seat = o.seat % 12;

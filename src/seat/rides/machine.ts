@@ -131,14 +131,73 @@ function shapeOf(c: Coloured, round: boolean): Shape {
   return { parts, users: 0 };
 }
 
+/**
+ * What is made for whoever is just getting on: one thing after another, a few with every picture, while the camera is still on
+ * its way there (`ParkSeat`). All of it at the press was a fifth of a second on a phone. For everybody else it is there at once.
+ */
+export const making = {
+  later: false,
+  jobs: [] as (() => void)[],
+  /** Now, or when its turn comes. */
+  do(job: () => void): void {
+    if (this.later) this.jobs.push(job);
+    else job();
+  },
+  /** On with it, for so many ms: one thing at least. */
+  some(ms: number): void {
+    const till = performance.now() + ms;
+    do this.jobs.shift()?.();
+    while (this.jobs.length && performance.now() < till);
+  },
+};
+
+/** A toy's shape before it is made: no corners, but all that the graphics chip has to know of them beforehand. */
+export function unmade(): BufferGeometry {
+  const g = new BufferGeometry();
+  for (const what of ['position', 'normal', 'color'])
+    g.setAttribute(what, new BufferAttribute(new Float32Array(0), 3));
+  return g;
+}
+
+/** The same shape for all who ask, made for the first of them. */
+export function once(make: () => Coloured): () => Coloured {
+  let c: Coloured | null = null;
+  return () => (c ??= make());
+}
+
 /** A toy made for whoever sits in it, in the park's colours: its lamps are lit by themselves. */
 export class Toy {
   readonly group = new Group();
-  private readonly drop: () => void;
+  private drop: (() => void) | null = null;
   private gone = false;
 
-  /** `round`: its edges are smooth, but for the sharp ones. (Two of the very same shape cost one.) */
-  constructor(c: Coloured, paint: ToyPaint, round = false) {
+  /**
+   * `c`: its shape, or how to make it; `round`: its edges are smooth, but for the sharp ones; `made`: it is there now. (Two of
+   * the very same shape cost one.)
+   */
+  constructor(
+    c: Coloured | (() => Coloured),
+    paint: ToyPaint,
+    round = false,
+    made?: (g: BufferGeometry) => void,
+  ) {
+    this.group.matrixAutoUpdate = false;
+    // (Its shape first, and then what it is drawn with: a cup's two were too much for one picture.)
+    let shape: Coloured;
+    making.do(() => void (this.gone || (shape = typeof c === 'function' ? c() : c)));
+    making.do(() => {
+      if (this.gone) return;
+      this.make(shape, paint, round);
+      made?.((this.group.children[0] as Mesh).geometry as BufferGeometry);
+    });
+  }
+
+  /** Is it there yet (`making`)? Until then the city's own stays in its place. */
+  get here(): boolean {
+    return !!this.drop;
+  }
+
+  private make(c: Coloured, paint: ToyPaint, round: boolean): void {
     let had = SHAPES.get(c);
     if (!had) SHAPES.set(c, (had = {}));
     const which = round ? 'round' : 'sharp';
@@ -151,7 +210,6 @@ export class Toy {
       mesh.receiveShadow = false;
       this.group.add(mesh);
     }
-    this.group.matrixAutoUpdate = false;
     this.drop = () => {
       if (--shape.users > 0) return;
       for (const { geometry } of shape.parts) geometry.dispose();
@@ -168,7 +226,7 @@ export class Toy {
     if (this.gone) return;
     this.gone = true;
     this.group.removeFromParent();
-    this.drop();
+    this.drop?.();
   }
 }
 

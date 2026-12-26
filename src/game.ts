@@ -3801,8 +3801,14 @@ export class Game {
       const [part] = await Promise.all([SEAT.load(), this.mates.aboard()]);
       if (this.seat || !this.canGoDown) return false;
       if (!this.street) this.onlyTheView();
+      // (The card goes in one picture and they set out in the next: both at once held a phone up.)
+      this.drawNow();
+      await this.renderer.drawn(1);
+      if (this.seat || !this.canGoDown) return false;
       this.seat = part.sitDown(this, id);
       if (!this.seat) return false;
+      // (And what is over the view comes after the first picture.)
+      await this.renderer.drawn(1);
     } finally {
       this.sittingDown = false;
     }

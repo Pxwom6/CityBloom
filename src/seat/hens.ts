@@ -162,7 +162,7 @@ export class Hens {
   private toy(i: number): Toy {
     let toy = this.toys[i];
     if (!toy) {
-      this.toys[i] = toy = new Toy(HEN_SHAPE(), this.paint);
+      this.toys[i] = toy = new Toy(HEN_SHAPE, this.paint);
       this.group.add(toy.group);
     }
     return toy;

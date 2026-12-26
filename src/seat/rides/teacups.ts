@@ -150,7 +150,6 @@ export class TeacupsCarrier implements Carrier {
     const shapes = new Map<string, Coloured>();
     this.cups = TAKEN.map(([k, skin]) => {
       const i = this.turns[k]!;
-      this.machine.shows(i, false);
       const [x, , z] = turns[i]!.at;
       return new Cup(this.group, this.paint, skin, x, z, shapes);
     });
@@ -184,6 +183,8 @@ export class TeacupsCarrier implements Carrier {
     this.steadied = clamp(this.steadied + (this.steady ? 1 : -1) * (this.begun ? dt / 1.2 : 1));
     this.cups.forEach((c, i) => {
       const k = this.turns[TAKEN[i]![0]]!;
+      // (The city's own cup stays until this one is made.)
+      this.machine.shows(k, !c.here);
       // (All of the players' cups the same way round, whatever the city's do.)
       const went = WENT.cups[TAKEN[i]![0] % 2]! * late + stir.idle + stir.round(i);
       const turned = (this.stood[k] ?? 0) + went;

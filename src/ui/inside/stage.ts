@@ -3,7 +3,7 @@ import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
-import { aside, HOLD, inHand, underfoot, Used } from '../../inside/hand';
+import { aside, HOLD, inHand, soles, underfoot, Used } from '../../inside/hand';
 import type { Box } from '../../inside/maker';
 import { NOISES, tuneBeat } from '../../inside/noises';
 import { Company, type CompanyEar } from '../../inside/company';
@@ -704,7 +704,7 @@ export class RoomStage {
   ) {
     this.opened!.built.toys.forEach((t, i) => {
       if (!t.tread) return;
-      const here = t.boxes.some((b) => underfoot(b, at));
+      const here = soles(t).some((b) => underfoot(b, at));
       if (here && !on.has(i)) set(i);
       if (here) on.add(i);
       else on.delete(i);

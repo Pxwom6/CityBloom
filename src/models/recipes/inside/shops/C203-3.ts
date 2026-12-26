@@ -1184,7 +1184,10 @@ export const hide = piece({
         ],
       },
       () => {
-        m.part(PALE, (t) => box(t, -x + T, x - T, 0.004, 0.02, -x + 0.02, x - T, ['y-']), matt);
+        m.part(PALE, (t) => box(t, -x + T, x - T, 0.004, 0.02, -x + 0.02, x - T, ['y-']), {
+          ...matt,
+          pad: true,
+        });
         m.part(
           'tomato',
           (t) => {

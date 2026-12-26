@@ -610,7 +610,10 @@ export const race = piece({
           ],
         },
         () => {
-          m.part(cap, (t) => soft(t, L - 0.55, L, 0, 0.09, q * 0.32 - 0.26, q * 0.32 + 0.26, 0.03), shiny);
+          m.part(cap, (t) => soft(t, L - 0.55, L, 0, 0.09, q * 0.32 - 0.26, q * 0.32 + 0.26, 0.03), {
+            ...shiny,
+            pad: true,
+          });
           m.part(
             'snow',
             (t) => {

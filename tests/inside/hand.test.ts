@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { HOLD, inHand, underfoot, Used, type Feet } from '../../src/inside/hand';
+import { HOLD, inHand, soles, underfoot, Used, type Feet } from '../../src/inside/hand';
 import type { RoomGround } from '../../src/inside/ground';
-import type { Toy } from '../../src/inside/maker';
+import { RoomMaker, type Toy } from '../../src/inside/maker';
+import { box as block } from '../../src/inside/shapes';
 
 /** What somebody on foot has in hand: what they look at, and not one thing now and another the next moment. */
 
@@ -83,5 +84,28 @@ describe('what is underfoot', () => {
     expect(underfoot(box(0.6, 0, { y0: 0, y1: 0.02 }), at(0))).toBe(false);
     expect(underfoot(box(0, 0, { y0: 1.1, y1: 1.5 }), at(0))).toBe(false);
     expect(underfoot(box(0, 0, { y0: 0, y1: 0.02 }), at(0, { y: 1.7 }))).toBe(false);
+  });
+  it('is the pedal, and not the hill it sends up, where a toy says which part is the pedal', () => {
+    const m = new RoomMaker();
+    const made = (pad: boolean) => {
+      m.toy({ name: 'hill', kind: 'once', tread: true }, () => {
+        m.part('leaf', (t) => block(t, -0.5, 0.5, 0, 1.5, 0.5, 1.5));
+        m.part('coral', (t) => block(t, -0.3, 0.3, 0, 0.05, -0.3, 0.3), { pad });
+      });
+      return m.toys[m.toys.length - 1]!;
+    };
+    const [all, one] = [made(false), made(true)];
+    expect([all.pads, one.pads?.length]).toEqual([undefined, 1]);
+    expect(soles({ pads: one.pads!, boxes: [one.box] })).toEqual([
+      { min: [-0.3, 0, -0.3], max: [0.3, 0.05, 0.3] },
+    ]);
+    const beside = at(0, { z: 0.42 });
+    expect([all, one].map((t) => soles({ ...t, boxes: [t.box] }).some((b) => underfoot(b, beside)))).toEqual([
+      true,
+      false,
+    ]);
+    // (And it is taken by its body as well, for somebody who would rather press the button.)
+    const t = (q: Toy) => ({ ...q, boxes: [q.box] });
+    expect([hand([t(all)], at(90)), hand([t(one)], at(90))]).toEqual([null, 0]);
   });
 });

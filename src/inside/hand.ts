@@ -44,7 +44,7 @@ export function aside(at: Feet, x: number, z: number): number {
  * is. `had`: the one that was in hand a moment ago.
  */
 export function inHand(
-  toys: readonly Pick<Built['toys'][number], 'tread' | 'boxes'>[],
+  toys: readonly Pick<Built['toys'][number], 'tread' | 'pads' | 'boxes'>[],
   ground: Pick<RoomGround, 'toys'>,
   at: Feet,
   had = -1,
@@ -52,7 +52,8 @@ export function inHand(
   let toy = -1;
   let far = Infinity;
   toys.forEach((t, i) => {
-    if (t.tread || !ground.toys[i]?.from) return;
+    // (What is only a spot in the floor goes by itself; the rod behind its mat can be taken as well.)
+    if ((t.tread && !t.pads) || !ground.toys[i]?.from) return;
     for (const b of t.boxes) {
       const d = beside(b, at);
       // (Downstairs is out of reach from up there.)
@@ -67,6 +68,9 @@ export function inHand(
   });
   return toy < 0 ? null : { toy, far };
 }
+
+/** Where a thing that goes when it is stepped on has to be stepped on. */
+export const soles = (t: Pick<Built['toys'][number], 'pads' | 'boxes'>): readonly Box[] => t.pads ?? t.boxes;
 
 /** Whether somebody's feet are on (or in) a thing in the floor. */
 export const underfoot = (b: Box, at: Readonly<{ x: number; y: number; z: number }>): boolean =>

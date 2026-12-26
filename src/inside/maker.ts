@@ -113,6 +113,8 @@ export interface Toy {
   dusk?: boolean;
   /** Goes when somebody steps on it, as well as when it is tapped: a piano's key in the floor. */
   tread?: boolean;
+  /** Of one that goes when it is stepped on: where to step, if that isn't all of it (`pad`). */
+  pads?: Box[];
   /** Semitones its sound is up (or, below 0, down): a row of them plays a tune. */
   note?: number;
   /** What is heard after that, while it is still on: which sound, after how many seconds, how many semitones up. */
@@ -177,6 +179,8 @@ export interface PartOptions {
   casts?: boolean;
   /** It is of its toy, but no place to put a finger: a cork by the far wall. */
   far?: boolean;
+  /** It is what has to be stepped on of a toy that is more than that: the pedal, not the hill it sends up. */
+  pad?: boolean;
 }
 
 /** Rotation (three columns) and shift. */
@@ -333,6 +337,16 @@ export class RoomMaker {
         }
         [toy.box.min[a], toy.box.max[a]] = [lo, hi];
       }
+    if (toy && o.pad) {
+      const of = (a: number) => {
+        const q = [Infinity, -Infinity] as [number, number];
+        for (let i = a; i < out.length; i += 3)
+          [q[0], q[1]] = [Math.min(q[0], out[i]!), Math.max(q[1], out[i]!)];
+        return q;
+      };
+      const [x, y, z] = [of(0), of(1), of(2)];
+      (toy.pads ??= []).push({ min: [x[0], y[0], z[0]], max: [x[1], y[1], z[1]] });
+    }
     let mover = this.mover;
     // What glows while a toy is on needs a mover of its toy's, to be told by.
     const of = this.movers[mover]!;

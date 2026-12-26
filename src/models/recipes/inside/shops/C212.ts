@@ -73,6 +73,7 @@ export const bar = piece({
       () => {
         m.part(o.skin, (t) => soft(t, -x + 0.06, x - 0.06, 0, 0.05, -z - 1.12, -z - 0.42, 0.03), {
           gloss: 0.8,
+          pad: true,
         });
         m.part(
           'snow',

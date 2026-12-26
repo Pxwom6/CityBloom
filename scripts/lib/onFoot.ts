@@ -1,4 +1,4 @@
-import { beside, inHand, REACH, underfoot } from '../../src/inside/hand';
+import { beside, inHand, REACH, soles, underfoot } from '../../src/inside/hand';
 import type { RoomGround } from '../../src/inside/ground';
 import type { Built } from '../../src/inside/recipe';
 
@@ -17,11 +17,11 @@ export function neverInHand(
     if (!left.size) break;
     for (const t of toys) {
       if (!left.has(t.name)) continue;
+      if (t.tread) {
+        if (soles(t).some((b) => underfoot(b, { x, y, z }))) left.delete(t.name);
+        continue;
+      }
       for (const b of t.boxes) {
-        if (t.tread) {
-          if (underfoot(b, { x, y, z })) left.delete(t.name);
-          continue;
-        }
         if (beside(b, { x, z }) > REACH) continue;
         // (At its middle, and at the nearest of it.)
         const near = [Math.min(Math.max(x, b.min[0]), b.max[0]), Math.min(Math.max(z, b.min[2]), b.max[2])];

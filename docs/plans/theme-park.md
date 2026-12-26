@@ -607,6 +607,52 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
 - **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in is told above ("Made while they get on"), and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
+### The dodgems
+
+The one ride that is a game: eight cars for players (as many as a room holds), a park's guest in each that is free, and a ninth
+driven by the hen, who can't drive. **Everybody has a pile of hats on their head, and a bump takes the top one off somebody
+else's.** The score is the pile: no table, no number to look for, and the leader can be seen from across the floor.
+The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the drawing `rides/dodgems.ts`.
+
+- **A round is 90 seconds.** Three to count down with the lights coming on, 75 to drive, then the bell: the power goes, everybody
+  rolls to a stop, and the hen, who has been looking for a nest all along, flutters over and sits down on the tallest pile. Photo.
+- **One thumb.** Put it down anywhere and push the way you want to go, as you see it; the car turns that way and drives. Further
+  out is no faster, pulling back turns it round, and the thumb may stay where it is. Let go and it rolls on by itself at half its speed.
+  On a computer the arrow keys or W, A, S, D, or the mouse held down.
+- **Two rules, each to be said in one breath.** *Nose into somebody's side or back: their top hat is yours. Nose to nose: you swap
+  piles.* So whoever has nine hats is afraid of whoever has one, and nobody is ever out of it before the bell. That second rule is
+  the ride's own joke for two.
+- **Whose hat is it?** Everybody comes in with their own hat at the very bottom of the pile and two of the park's on top. It is
+  the last to go: "Sam has YOUR hat!", and the photo says so. Without a hat of one's own it is a traffic cone.
+- **One button, for whoever has a second thumb: "Hats on!"** One hand on the pile, and nobody gets a hat from there; whoever tries bounces
+  off twice as far. But one drives at half speed like that, and the arm gets tired after two seconds and needs four to rest.
+- **Nobody is shut in or picked on.** Whoever has just lost a hat can't lose another for a second and a half; a small pile is light and
+  quick, a tall one slow; and a car against the kerb turns away from it by itself.
+- **The guests** each drive in their own way: one after the tallest pile, one round and round, one who keeps out of it,
+  one straight ahead until something is in the way. They are a little slower than a player.
+- **They see themselves,** from behind and above, as down in the street. A pile on one's own head is only half as funny
+  when one can't see it; and in a game one wants to know who is coming from the side.
+- **"Dizzy?"** The camera follows where the car *goes*, never how it spins from a bump. With "Steady" it doesn't turn at all: it
+  looks at the floor from one side, and the thumb still pushes the way one sees.
+
+**A bump that is the same for everybody.** Nobody is asked who was right, and nobody's car is where their own page alone says.
+Every page reckons all nine cars by one rule, in steps of a fortieth of a second, from the only thing that is anybody's own: which way each
+thumb pushed in each tenth of a second. It is the way of the carousel ("The same on every page"), with more to say:
+
+- **What is said:** those tenths, one letter each, numbered from the start of the round (`d` in `relay/street.ts`): the last two and
+  a half seconds with every word, so a word that is lost costs nothing. A word goes when the thumb has moved, six times a second at the most and fewer
+  the more there are, and once a second otherwise.
+- **It feels good first.** One's own car answers in the next tenth, and a bump is a bump at once. A friend's thumb is thought to
+  stay as it was until their word comes; then the tenths it was wrong about are reckoned again, and the cars slide to where they
+  are within a fifth of a second.
+- **It agrees within a moment.** Bouncing is for at once, hats are for a quarter of a second later: they are in the air for that long
+  anyway, and by then a word on an ordinary line has come. A hat always flies to where the rule has it *now*, so nothing is ever taken back by a jump.
+- **The same score at the end.** After the bell every page says its whole round once more in one word (750 letters). Whatever a page
+  missed on the way, it has then, and reckons the round once more before the hen has sat down.
+- **A thumb nobody has heard of for two seconds** (a line that dropped, a phone put away) has no one at the wheel: a guest drives the
+  car on, on every page from the same tenth. When they are back their page says all it has, tenths nobody drove included.
+- **Whoever comes in the middle** takes over the car a guest had, with that guest's pile. The others tell them their whole round.
+
 ### All eight, one after another
 
 One look at all of them as somebody has who tries one after the other (26 December 2026). What a ride has to keep to so
@@ -724,4 +770,4 @@ getting off puts the player back beside it.
 
 ### Next
 
-- **Without a seat yet:** the dodgems, which are a game of their own: cars one steers, not a place one sits in.
+- Every ride has a seat now.

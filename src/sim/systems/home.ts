@@ -12,6 +12,7 @@ import { fail, ok, type Command, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
 import type { SimState } from '../state';
 import type { Civic } from '../world/civic';
+import { DISASTER_KINDS, type DisasterKind } from './disasters';
 import { challengeDef } from './scenario';
 
 /**
@@ -38,11 +39,15 @@ export const newHome = (): Home => ({
   straight: 0,
   things: [
     { n: 1, kind: 'oldchair', room: 0, x: 26, z: 24, turn: 1 },
-    { n: 2, kind: 'oldbed', room: 1, x: 36, z: 24, turn: 0 },
+    { n: 2, kind: 'oldbed', room: 1, x: 20, z: 24, turn: 0 },
   ],
   next: 3,
   ducks: [],
 });
+
+/** Which of its four models it wears: as it was given, with the slide, with the pond, and with both. */
+export const homeLook = (h: Home): number =>
+  (h.did.includes('slide') ? 1 : 0) + (h.did.includes('pond') ? 2 : 0);
 
 /** A copy that shares nothing with it. */
 export const copyHome = (h: Home): Home => ({
@@ -169,6 +174,31 @@ export function ringBell(sim: Sim, id: number, by: number, dryRun: boolean): Com
   }
   sim.events.push({ kind: 'homeBell', id, info: { by, first: first ? 1 : 0 } });
   return ok(0);
+}
+
+/** What is on the shelf in the front room, which nobody can buy anything for. */
+export interface HomeShelf {
+  /** The front page of the day there were a thousand of us. */
+  page: boolean;
+  /** The travelling fair's present stands: they left a wheel as well. */
+  wheel: boolean;
+  /** The first disaster the town came through. */
+  jar: 'none' | DisasterKind;
+  /** The dig's hall is open, and it was about gnomes. */
+  gnome: boolean;
+}
+
+/** Worked out from what the city remembers and what stands in it, so that everybody sees the same, and an old city has a full one. */
+export function homeShelf(s: SimState): HomeShelf {
+  const jar = s.chronicle.events.find((e) => e.kind === 'disaster')?.ref;
+  return {
+    page: s.progress.peak >= 1_000,
+    wheel: s.fair === 'gone',
+    jar: DISASTER_KINDS.find((k) => k === jar) ?? 'none',
+    gnome: [...s.civics.values()].some(
+      (c) => c.dig?.find === 'gnomes' && CIVIC.get(c.def)?.dig === 'hall' && !c.build,
+    ),
+  };
 }
 
 // ---------------------------------------------------------------- saved

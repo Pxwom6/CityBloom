@@ -22,6 +22,8 @@ const bundle = await build({
     target: 'es2022',
     jsx: 'automatic',
     jsxImportSource: 'preact',
+    // (The styles are put into the page below.)
+    loader: { '.css': 'empty' },
   },
 });
 const css = ['tokens', 'inside', 'furnish'].map((f) =>
@@ -40,6 +42,9 @@ await page.setContent(
    <div class="ins" id="app" style="opacity:1"><div class="ins-canvas" style="opacity:1"><canvas></canvas></div><div id="room"></div></div>`,
 );
 if (full) await page.evaluate(() => (window.FULL = true));
+// (The bedroom only has its picture taken: by day, by night, and what is on the shelf downstairs from near.)
+const up = process.argv.includes('--up');
+if (up) await page.evaluate(() => (window.UP = true));
 await page.addScriptTag({ content: bundle.outputFiles[0].text });
 await page.waitForFunction(() => window.trial?.view.stats.frames > 5);
 const cdp = await page.context().newCDPSession(page);
@@ -75,6 +80,14 @@ const tile = async (id) => {
 };
 await page.waitForTimeout(300);
 await shot('room');
+if (up) {
+  await page.evaluate(() => window.trial.when({ hour: 21, season: 'summer', weather: 'clear' }));
+  await page.waitForTimeout(300);
+  await shot('night');
+  console.log(JSON.stringify(await page.evaluate(() => window.trial.view.stats)));
+  await browser.close();
+  process.exit(0);
+}
 const sofa = await at(2);
 await drag(sofa, [sofa[0] - 190, sofa[1] + 40], 'sofa');
 await shot('sofa-down');

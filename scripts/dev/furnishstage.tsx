@@ -3,14 +3,16 @@
  */
 import { render } from 'preact';
 import type { HomeThing } from '../../src/data/homeThings';
-import type { ArrangeHost, Arranger } from '../../src/home/arrange';
-import { pictureOf, takePictures } from '../../src/home/pictures';
-import { furnished } from '../../src/home/rooms';
+import { NEW } from '../../src/home/arrange';
+import { nextPictures, pictureOf } from '../../src/home/pictures';
+import { furnished, homeRecipe } from '../../src/home/rooms';
 import { buildRoom } from '../../src/inside/recipe';
 import type { When } from '../../src/inside/sky';
 import { RoomView } from '../../src/inside/view';
-import base from '../../src/models/recipes/inside/town/mayorhouse';
-import { Furnish } from '../../src/ui/home/Furnish';
+import down from '../../src/models/recipes/inside/town/mayorhouse';
+import upstairs from '../../src/models/recipes/inside/town/mayorhouse-2';
+import { Furnish, type FurnishRoom } from '../../src/ui/home/Furnish';
+import '../../src/ui/styles/furnish.css';
 
 const el = document.querySelector<HTMLElement>('#room')!;
 const view = new RoomView(document.querySelector('canvas')!, {
@@ -24,11 +26,21 @@ let things: HomeThing[] = [
   { n: 3, kind: 'rug', room: 0, x: 10, z: 18, turn: 0 },
   { n: 4, kind: 'lamp', room: 0, x: 26, z: 38, turn: 0 },
 ];
+/** `UP`: the bedroom, with the way down out of its window. */
+const up = 'UP' in window;
+const base = homeRecipe(up ? upstairs : down, up ? 1 : 0, ['slide'], {
+  ...{ page: true, wheel: true, jar: 'tornado', gnome: true },
+});
 let piece = new Map<number, number>();
-let arranger: Arranger | null = null;
 const log: string[] = [];
 const spent = { remake: [] as number[] };
 let next = 50;
+if (up)
+  things = [
+    { n: 1, kind: 'oldbed', room: 1, x: 20, z: 24, turn: 0 },
+    { n: 2, kind: 'heartrug', room: 1, x: 18, z: 6, turn: 0 },
+    { n: 3, kind: 'bookcase', room: 1, x: 2, z: 37, turn: 0 },
+  ];
 /** `#full`: a room with hardly any room left in it. */
 const full = location.hash === '#full' || 'FULL' in window;
 if (full)
@@ -51,13 +63,18 @@ if (full)
     ] as const
   ).map(([kind, x, z, turn], i) => ({ n: i + 1, kind, room: 0, x, z, turn }));
 
-const host: ArrangeHost = {
+const host: FurnishRoom = {
   view,
-  room: 0,
+  arranger: null,
+  money: full ? 90_000 : 9_000,
+  picture: pictureOf,
+  fit: (w, h, free) => view.resize(w, h, free),
+  end: () => void log.push('done'),
+  room: up ? 1 : 0,
   things: () => things,
   remake(more) {
     const t0 = performance.now();
-    const made = furnished(base, 0, more ? [...things, more] : things);
+    const made = furnished(base, host.room, more ? [...things, more] : things);
     piece = made.piece;
     view.show(buildRoom(made.recipe, { loose: true }), !!view.room);
     spent.remake.push(performance.now() - t0);
@@ -70,8 +87,9 @@ const host: ArrangeHost = {
   buy(kind, at) {
     log.push(`buy ${kind} ${at.x},${at.z},${at.turn}`);
     const n = next++;
-    things = [...things, { n, kind, room: 0, ...at }];
-    arranger!.bought(n);
+    things = [...things, { n, kind, room: host.room, ...at }];
+    piece.set(n, piece.get(NEW)!);
+    host.arranger!.bought(n);
   },
   sell(n) {
     log.push(`sell ${n}`);
@@ -82,43 +100,23 @@ const host: ArrangeHost = {
   changed: () => undefined,
 };
 
-const frameOf = () => {
-  const tray = document.querySelector('.fur-tray')?.getBoundingClientRect();
-  const [w, h] = [innerWidth, innerHeight];
-  const upright = h > w;
-  const free = upright
-    ? { x: 8, y: 60, w: w - 16, h: (tray?.top ?? h) - 68 }
-    : { x: 60, y: 8, w: (tray?.left ?? w) - 68, h: h - 16 };
-  view.resize(w, h, free);
-};
-
 const when = (w: When) => view.setWhen(w);
 view.resize(innerWidth, innerHeight, { x: 0, y: 0, w: innerWidth, h: innerHeight });
 view.setWhen({ hour: 15, season: 'summer', weather: 'clear' });
 const t0 = performance.now();
-takePictures(view);
+while (nextPictures(view)) continue;
 const pictures = performance.now() - t0;
-view.show(buildRoom(furnished(base, 0, things).recipe, { loose: true }));
+view.show(buildRoom(furnished(base, host.room, things).recipe, { loose: true }));
 host.remake();
 view.setPose({ yaw: 0.2, tilt: 0.86, near: 1 });
-render(
-  <Furnish
-    host={host}
-    onArranger={(a) => (arranger = a)}
-    money={() => (full ? 90_000 : 9_000)}
-    picture={pictureOf}
-    done={() => log.push('done')}
-  />,
-  el,
-);
+render(<Furnish room={host} />, el);
 let last = 0;
 let slowest = 0;
 const frame = (t: number) => {
-  frameOf();
   const dt = last ? Math.min(0.05, (t - last) / 1000) : 1 / 60;
   if (last) slowest = Math.max(slowest, t - last);
   last = t;
-  arranger?.frame(dt);
+  host.arranger?.frame(dt);
   view.draw(t);
   requestAnimationFrame(frame);
 };

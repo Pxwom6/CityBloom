@@ -131,6 +131,10 @@ export class Arranger {
   get carrying(): HomeKind | null {
     return this.loose?.carried ? this.loose.kind : null;
   }
+  /** Is a finger on it, or something still in the air? */
+  get busy(): boolean {
+    return !!this.finger || !!this.loose;
+  }
   get isNew(): boolean {
     return this.loose?.n === NEW;
   }
@@ -313,14 +317,20 @@ export class Arranger {
     return true;
   }
 
-  /** What was new has been bought, as this number: or there was no money for it (null). */
-  bought(n: number | null): void {
-    if (this.picked === NEW) this.picked = n;
-    if (this.loose?.n === NEW) {
+  /**
+   * What was new has a number now (the one it is known by until the city has given it its own, and then that): or there
+   * was no money for it (null). (`moverOf` knows it by the new one already.)
+   */
+  bought(n: number | null, was = NEW): void {
+    if (this.picked === was) this.picked = n;
+    if (this.loose?.n === was) {
       if (n === null) this.loose = null;
       else this.loose.n = n;
     }
-    this.host.remake();
+    if (n === null) {
+      this.host.view.lifted.clear();
+      this.host.remake();
+    }
     this.host.changed();
   }
 

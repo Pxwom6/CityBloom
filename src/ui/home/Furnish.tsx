@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import { HOME_KINDS, type HomeKind } from '../../data/homeThings';
 import { Arranger, type ArrangeHost } from '../../home/arrange';
+import type { Rect } from '../../inside/view';
 
 /**
  * The screen a room is furnished on (docs/plans/mayors-house.md): the room's own picture, a tray of things beside it (at
@@ -10,29 +11,44 @@ import { Arranger, type ArrangeHost } from '../../home/arrange';
 /** How far a finger goes across the tray before it has a thing by the ear and isn't leafing through (px). */
 const OUT = 14;
 
-export interface FurnishProps {
-  host: ArrangeHost;
+export interface FurnishRoom extends ArrangeHost {
   /** Every frame, the arranger's own turn is before the picture's: whoever draws calls it. */
-  onArranger(a: Arranger | null): void;
-  money(): number | null;
+  arranger: Arranger | null;
+  /** What there is to spend, or null where nothing is counted. */
+  readonly money: number | null;
   picture(kind: string): string | undefined;
-  done(): void;
+  /** Where on the screen the room may be, beside the tray. */
+  fit(w: number, h: number, free: Rect): void;
+  end(): void;
 }
 
 const dollars = (n: number): string => `$${n.toLocaleString('en-US')}`;
 
-export function Furnish({ host, onArranger, money, picture, done }: FurnishProps) {
+export function Furnish({ room: host }: { room: FurnishRoom }) {
   const [, draw] = useReducer((n: number) => n + 1, 0);
   const pad = useRef<HTMLDivElement>(null);
   const tray = useRef<HTMLDivElement>(null);
+  const done = useRef<HTMLButtonElement>(null);
   const arranger = useMemo(() => {
     const changed = () => draw(0);
     return new Arranger({ ...bound(host), changed });
   }, [host]);
 
   useEffect(() => {
-    onArranger(arranger);
+    host.arranger = arranger;
     const el = pad.current!;
+    const fit = () => {
+      const [all, t] = [el.getBoundingClientRect(), tray.current!.getBoundingClientRect()];
+      const d = done.current!.getBoundingClientRect();
+      const upright = all.height > all.width;
+      // (Held sideways the picture runs on under Done, which is over a corner of the lawn.)
+      const [x, y] = upright ? [8, d.bottom - all.top + 6] : [d.left - all.left + 44, 8];
+      const w = upright ? all.width - 16 : t.left - all.left - x - 8;
+      host.fit(all.width, all.height, { x, y, w, h: (upright ? t.top - all.top : all.height) - y - 8 });
+    };
+    fit();
+    const watch = new ResizeObserver(fit);
+    watch.observe(el);
     const at = (e: PointerEvent): [number, number] => {
       const r = el.getBoundingClientRect();
       return [e.clientX - r.left, e.clientY - r.top];
@@ -59,13 +75,14 @@ export function Furnish({ host, onArranger, money, picture, done }: FurnishProps
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
-      onArranger(null);
+      watch.disconnect();
       arranger.stop();
+      host.arranger = null;
     };
   }, [arranger]);
 
   const { carrying, over, hand } = arranger;
-  const have = money();
+  const have = host.money;
   return (
     <div class="fur" data-testid="furnish">
       <div class="fur-pad" ref={pad} data-testid="furnish-pad" />
@@ -76,7 +93,7 @@ export function Furnish({ host, onArranger, money, picture, done }: FurnishProps
           </p>
         )}
       </div>
-      <button class="fur-done" data-testid="furnish-done" onClick={done}>
+      <button class="fur-done" data-testid="furnish-done" ref={done} onClick={() => host.end()}>
         Done
       </button>
       <div
@@ -102,7 +119,7 @@ export function Furnish({ host, onArranger, money, picture, done }: FurnishProps
               kind={k}
               arranger={arranger}
               pad={pad}
-              picture={picture(k.id)}
+              picture={host.picture(k.id)}
               dear={have !== null && have < k.cost}
             />
           ))}

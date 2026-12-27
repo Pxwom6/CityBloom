@@ -643,6 +643,8 @@ export type Query =
   | { type: 'supply' }
   /** Where something is down there (`DigSpot`), or null: asked now and then, and worked out as asked. */
   | { type: 'digSpot' }
+  /** What is on the mayor's shelf (docs/plans/mayors-house.md): worked out from what the city remembers. */
+  | { type: 'homeShelf' }
   /** City history (M16): the recorded figures, their spacing and the timeline events. */
   | { type: 'chronicle' }
   | { type: 'civic'; id: number }

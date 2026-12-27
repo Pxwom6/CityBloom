@@ -4,6 +4,7 @@ import { RoomMaker } from '../inside/maker';
 import type { RoomRecipe, RoomUse } from '../inside/recipe';
 import { readSettings, type Setting } from '../models/kit/settings';
 import type { Piece } from '../models/kit/piece';
+import type { HomeShelf } from '../sim/systems/home';
 import { middleOf } from './settle';
 
 /** The mayor's rooms with what has been put into them: a room's recipe, and a piece more for each thing. */
@@ -52,6 +53,27 @@ export function useOf(t: HomeThing): RoomUse | null {
     at: [mid.x + u * c + v * s, k.flat ? 0 : 0.002, mid.z - u * s + v * c],
     deg: (t.turn % 4) * 90,
     o: { ...k.o },
+  };
+}
+
+/** What is on the shelf (`homeShelf`), as its piece's settings say it. */
+export type Shelf = HomeShelf;
+
+/** One of the two rooms before anything is put into it: with what is on the shelf, or with the way down. */
+export function homeRecipe(base: RoomRecipe, room: number, did: readonly string[], shelf: Shelf): RoomRecipe {
+  if (!room)
+    return {
+      ...base,
+      pieces: base.pieces.map((u) => ('p' in u && u.p === 'in_home_shelf' ? { ...u, o: { ...shelf } } : u)),
+    };
+  if (!did.includes('slide')) return base;
+  return {
+    ...base,
+    // (The window on the garden, open down to the step.)
+    openings: base.openings.map((o) =>
+      o.wall === 'left' ? { ...o, w: 1.5, h: 1.7, up: 0.36, top: 'arch', bars: 'none' } : o,
+    ),
+    pieces: [...base.pieces, { p: 'in_home_slide', wall: ['left', 0, 0] }],
   };
 }
 

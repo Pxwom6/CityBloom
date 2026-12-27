@@ -1,6 +1,7 @@
 import type { Game } from '../../game';
 import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
+import { blocked } from '../../inside/ground';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
 import { aside, HOLD, inHand, soles, steppedOn, Used } from '../../inside/hand';
@@ -27,6 +28,9 @@ import type { Behind } from '../../street/roomHum';
 import { Around, slide, type Moved } from '../../street/body';
 import type { Walker } from '../../street/walker';
 import { openWardrobe } from '../look/open';
+import { FURNISH } from '../../home/parts';
+import type { HomeThing } from '../../data/homeThings';
+import type { HomeRoom } from '../../home/homeRoom';
 
 /**
  * Being in a room: the site behind the door, its view, whoever is walking about in it, and what a finger or a key
@@ -93,6 +97,8 @@ export interface RoomState {
     spots: [number, number, number, number][];
   }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
+  /** In the mayor's house: what stands about, and where on the canvas its middle is. */
+  things: (HomeThing & { at: [number, number] })[];
   hand: string | null;
   /** The toy (its number) a finger finds at each spot asked about, or -1. */
   found: number[];
@@ -175,6 +181,8 @@ export class RoomStage {
   site: Site | null = null;
   opened: Opened | null = null;
   own = false;
+  /** This is one of the mayor's own rooms (docs/plans/mayors-house.md): what stands in it can be put elsewhere. */
+  home: HomeRoom | null = null;
   view: RoomView | null = null;
   hand: Hand | null = null;
   private readonly used = new Used();
@@ -317,6 +325,7 @@ export class RoomStage {
     }
     const site = no ? null : await this.siteFor(n ?? 0).catch(() => null);
     const recipe = site && (await roomOf(site.design));
+    const furnish = site?.home && recipe ? await FURNISH.within(8_000) : null;
     if (ask !== this.asking) return;
     if (!site) {
       this.phase = 'shut';
@@ -326,7 +335,8 @@ export class RoomStage {
     }
     this.site = site;
     this.own = !!recipe;
-    this.opened = openSite(site, recipe);
+    this.home = furnish && new furnish.HomeRoom(this.game, this.homeStage, site, recipe!);
+    this.opened = this.home?.open() ?? openSite(site, recipe);
     this.walker = walkerIn(this.opened.ground);
     this.floor = new RoomPlace(this.opened.ground);
     // (A key held at the door goes on taking them in, whichever way the room lies on the screen.)
@@ -353,6 +363,44 @@ export class RoomStage {
     this.notify();
   }
 
+  /** What the mayor's own room does to this one. */
+  private readonly homeStage = ((s: RoomStage) => ({
+    get view() {
+      return s.view;
+    },
+    redo: (opened: Opened) => s.redo(opened),
+    play: (name: RoomSound, note = 0) => s.sound(name, note),
+    refit: () => s.refit(),
+    notify: () => s.notify(),
+  }))(this);
+
+  /** The same room with something else in it, or somewhere else: whoever is in it stays where they are. */
+  private redo(opened: Opened): void {
+    const { site, walker, view } = this;
+    if (!site || !walker) return;
+    this.opened = opened;
+    this.floor = new RoomPlace(opened.ground);
+    this.crowd = new Crowd(opened.ground, opened.cast, this.calm);
+    this.on.clear();
+    this.due = [];
+    this.seat = this.sitAt = this.hand = this.said = null;
+    this.stroll = null;
+    this.used.forget();
+    view?.show(opened.built, true);
+    if (this.home?.arranging) return;
+    // (Something stands where they stood: they are on the mat again.)
+    if (blocked(opened.ground, walker.x, walker.z, walker.y, BODY.r)) {
+      const { start } = opened.ground;
+      Object.assign(walker, { x: start.x, z: start.z, vx: 0, vz: 0 });
+    }
+    this.part();
+    this.gather(site.door);
+  }
+  private refit(): void {
+    this.near = 0;
+    this.fit();
+  }
+
   // ---- friends in here too
 
   /** The room as friends know it, in a city that others are in. */
@@ -363,6 +411,8 @@ export class RoomStage {
     const room = 'building' in door ? ([0, door.building, n] as const) : ([1, door.civic, n] as const);
     const ear: CompanyEar = {
       toy: (i, on, ago, nth) => {
+        // (Things are being put about in here, or a friend's room has something more in it than ours, for a moment.)
+        if (this.home?.arranging || !this.opened!.built.toys[i]) return;
         this.view!.set(i, on, ago);
         this.heard(i, on, ago, nth);
         // (The two of us have done it: that is said on both pages.)
@@ -571,7 +621,7 @@ export class RoomStage {
     this.asking++;
     cancelAnimationFrame(this.raf);
     if (this.view) RoomView.giveBack(this.view);
-    this.view = this.crowd = this.opened = null;
+    this.view = this.crowd = this.opened = this.home = null;
     this.told.clear();
     this.out();
   }
@@ -612,6 +662,8 @@ export class RoomStage {
     if (cap && now - this.drawn < 1000 / cap - 3) return;
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
     this.last = this.drawn = now;
+    if (this.home?.arranging) return this.arrange(now, dt);
+    this.home?.look();
     this.walk(dt);
     this.crowd!.step(dt);
     this.look();
@@ -641,6 +693,20 @@ export class RoomStage {
       this.said = null;
       this.notify();
     }
+    this.onFrame();
+    if ((this.clock += dt) > 0.5) {
+      this.clock = 0;
+      this.time();
+    }
+  }
+
+  /** Things are being put about: nobody walks, and the thumb is the tray's. */
+  private arrange(now: number, dt: number): void {
+    this.home!.frame(dt);
+    this.together(now, dt);
+    this.view!.setPeople(this.company?.shown ?? []);
+    this.view!.draw(now);
+    this.shownYou = null;
     this.onFrame();
     if ((this.clock += dt) > 0.5) {
       this.clock = 0;
@@ -871,6 +937,7 @@ export class RoomStage {
 
   private use(i: number, aloud = true): void {
     const toy = this.opened!.built.toys[i]!;
+    if (this.home?.tapped(toy.name)) return;
     const on = this.view!.press(i);
     this.heard(i, on);
     this.company?.touched(i, on);
@@ -1009,6 +1076,7 @@ export class RoomStage {
   get underName(): string {
     const { site } = this;
     if (!site) return '';
+    if (site.home) return site.home.room ? 'Upstairs' : (site.where ?? '');
     const n = site.guests.length;
     if (site.kind === 'R') {
       const family = site.house?.people[0]?.family;
@@ -1050,6 +1118,7 @@ export class RoomStage {
         : { x: 0, z: 0, y: 0, face: 0 },
       mat: { x: Math.round(mat[0]), y: Math.round(mat[1]) },
       party: view?.party ?? 0,
+      things: this.home?.seen() ?? [],
       tune: { beat: this.tune.beat, at: performance.timeOrigin + this.tune.at },
       toys: (opened?.built.toys ?? []).map((t, i) => {
         const m = opened!.ground.toys[i]!;

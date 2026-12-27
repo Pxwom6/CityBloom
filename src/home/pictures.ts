@@ -5,18 +5,24 @@ import { spanOf } from './rooms';
 
 /** Pictures of the things for the tray, taken once with the rooms' own view: a few rows of them on a bare floor. */
 
-const ROW = 6;
+const ROW = 3;
 const SIZE = [132, 112] as const;
 const taken = new Map<string, string>();
 
 export const pictureOf = (kind: string): string | undefined => taken.get(kind);
 
-/** (The view shows them for a moment that nobody sees: whoever asks shows their room again after.) */
-export function takePictures(view: RoomView, kinds: readonly HomeKind[] = HOME_KINDS): void {
-  const want = kinds.filter((k) => !taken.has(k.id));
-  if (!want.length) return;
-  const size = (k: HomeKind) => Math.max(k.w, k.d);
+const size = (k: HomeKind) => Math.max(k.w, k.d);
+
+/**
+ * Takes the next few that are wanted, or says that there are none left to take. (The view shows them for a moment that
+ * nobody sees: whoever asks shows their room again at once.)
+ */
+export function nextPictures(view: RoomView, kinds: readonly HomeKind[] = HOME_KINDS): boolean {
+  const want = kinds.filter((k) => !k.old && !taken.has(k.id)).slice(0, ROW * 4);
+  if (!want.length) return false;
+  // (Three of a size, out of the first dozen of the tray, are near enough each other to share a picture.)
   want.sort((a, b) => size(a) - size(b));
+  want.length = Math.min(want.length, ROW);
   const { yaw, tilt, near } = view;
   for (let i = 0; i < want.length; i += ROW) {
     const row = want.slice(i, i + ROW);
@@ -58,4 +64,5 @@ export function takePictures(view: RoomView, kinds: readonly HomeKind[] = HOME_K
     });
   }
   view.setPose({ yaw, tilt, near });
+  return true;
 }

@@ -53,7 +53,7 @@ const BACK = { back: true } as const;
 // prettier-ignore
 export const HOME_KINDS: readonly HomeKind[] = [
   // What was in it.
-  kind('oldbed', 'The old bed', 'in_bed', [9, 16], 0, 5, { ...BACK, old: true, o: { w: 1, quilt: 'oat', pattern: 'plain', head: 'bars' } }),
+  kind('oldbed', 'The old bed', 'in_bed', [9, 16], 0, 7, { ...BACK, old: true, o: { w: 1, quilt: 'oat', pattern: 'plain', head: 'bars' } }),
   kind('oldchair', 'The old chair', 'in_chair', [4, 5], 0, 3, { old: true, o: { seat: 'oat' } }),
   // For every day.
   kind('plant', 'Plant', 'in_plant', [9, 10], 120, 3),
@@ -64,7 +64,7 @@ export const HOME_KINDS: readonly HomeKind[] = [
   kind('rug', 'Rug', 'in_rug', [18, 12], 300, 1, { flat: true }),
   kind('rocker', 'Rocking chair', 'in_rocker', [5, 9], 300, 6),
   kind('armchair', 'Armchair', 'in_armchair', [8, 7], 350, 5, { o: { skin: 'one', pillow: 'three' } }),
-  kind('table', 'Table, laid', 'in_table', [12, 7], 400, 17, { o: { laid: 'cake' } }),
+  kind('table', 'Table, laid', 'in_table', [12, 7], 400, 18, { o: { laid: 'cake' } }),
   kind('bookcase', 'Bookcase', 'in_bookcase', [10, 3], 500, 14, BACK),
   kind('wardrobe', 'Wardrobe', 'in_wardrobe', [10, 5], 700, 8, BACK),
   kind('bunk', 'Bunk bed', 'in_bunk', [15, 9], 700, 11, BACK),
@@ -107,7 +107,8 @@ export interface HomeRoom {
 
 export const HOME_ROOMS: readonly HomeRoom[] = [
   { name: 'Front room', w: 56, d: 44, keep: [[34, 0, 46, 10]] },
-  { name: 'Bedroom', w: 48, d: 40, keep: [[4, 0, 16, 10]] },
+  // (Its door, and the window the slide goes out of.)
+  { name: 'Bedroom', w: 48, d: 40, keep: [[4, 0, 16, 10], [33, 13, 48, 27]] }, // prettier-ignore
 ];
 
 export const HOME_LIMITS = {

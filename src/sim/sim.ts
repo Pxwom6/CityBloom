@@ -373,7 +373,7 @@ import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
 import { digBrush, digCheat, digHour, digIn, digOn, digSpot } from './systems/dig';
-import { copyHome, homeDo, homePut, homeSell, ringBell } from './systems/home';
+import { copyHome, homeDo, homeLook, homePut, homeSell, homeShelf, ringBell } from './systems/home';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -3252,7 +3252,8 @@ export class Sim {
       access: !!c.access || (!!d.zoo && d.zoo.part !== 'gate'),
       fill: d.garbage?.storage ? c.stored / d.garbage.storage : 0,
       out: c.out,
-      variant: c.variant,
+      // (What has been done to the mayor's house is what it looks like.)
+      variant: c.home ? homeLook(c.home) : c.variant,
       damage: c.damage,
       flooded: c.flooded,
       modules: [...c.modules],
@@ -3565,6 +3566,8 @@ export class Sim {
         return this.budget();
       case 'digSpot':
         return digSpot(this);
+      case 'homeShelf':
+        return homeShelf(this.state);
       case 'supply':
         return supplyBalance(this);
       case 'civic':

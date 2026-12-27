@@ -33,7 +33,7 @@ function page(answers: (DigSpot | null)[]) {
     renderer: { dig: { flag: null as DigSpot | null } },
     names: { address: () => 'Mill Lane' },
     selected: null as { kind: string; id: number } | null,
-    select: vi.fn((s: null) => (game.selected = s)),
+    select: vi.fn((s: { kind: string; id: number } | null) => (game.selected = s)),
     notice: vi.fn(),
     notify: vi.fn(),
   };
@@ -135,5 +135,30 @@ describe('the flag', () => {
     await again.go(1);
     expect(again.dig.spot).toBe(A);
     expect(again.game.notice).not.toHaveBeenCalled();
+  });
+
+  it('opens its card for whoever is taken to it, and the pit’s for whoever comes up out of it', async () => {
+    const { dig, game, world, go } = page([A]);
+    await go(1);
+    dig.shown({ x: A.x + 1, z: A.z });
+    expect(game.selected).toBeNull();
+    dig.shown({ x: A.x, z: A.z });
+    expect(game.selected).toEqual({ kind: 'dig', id: 0 });
+    world.civics.set(3, { id: 3, x: 100, z: 200, def: 'dig', dig: {} } as never);
+    await go(1);
+    game.selected = null;
+    dig.shown({ x: 100, z: 200 });
+    expect(game.selected).toEqual({ kind: 'civic', id: 3 });
+    // Up from somewhere else in town: that has nothing to do with it.
+    game.selected = null;
+    dig.cameUp({ x: 100 + DIG.w, z: 200 });
+    expect(game.selected).toBeNull();
+    dig.cameUp({ x: 110, z: 190 });
+    expect(game.selected).toEqual({ kind: 'civic', id: 3 });
+    // (Nor does a hall ask to be dug on with.)
+    game.selected = null;
+    world.civics.set(3, { id: 3, x: 100, z: 200, def: 'dighall', dig: {} } as never);
+    dig.cameUp({ x: 110, z: 190 });
+    expect(game.selected).toBeNull();
   });
 });

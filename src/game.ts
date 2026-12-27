@@ -3817,8 +3817,10 @@ export class Game {
 
   /** The camera is back up where it was. */
   streetOver(): void {
+    const from = this.street && { x: this.street.self.x, z: this.street.self.z };
     this.street?.dispose();
     this.street = null;
+    if (from) this.dig.cameUp(from);
     this.drawNow();
   }
 
@@ -4504,6 +4506,7 @@ export class Game {
       false,
     );
     if (map) this.overlay.set(map as never);
+    this.dig.shown(at);
     this.notify();
   }
 

@@ -118,7 +118,7 @@ describe('the 8:14', () => {
       )!;
       for (let k = 0; k < mesh.count; k++) {
         const [x, z] = [mesh.instanceMatrix.array[k * 16 + 12]!, mesh.instanceMatrix.array[k * 16 + 14]!];
-        expect(floorAt(4, x, z), `${x}, ${z}`).not.toBeNull();
+        expect(floorAt(4, x, z, 'tram'), `${x}, ${z}`).not.toBeNull();
       }
       show.lookFrom(null);
       expect(show.fallen).toBe(0);

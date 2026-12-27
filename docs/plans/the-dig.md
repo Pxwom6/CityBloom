@@ -176,7 +176,10 @@ the thing in that room that answers a tap, and has a half for each of two.
   *Tried on paper: lowering the ground gives a bowl with 8 m corners, not a dig; cutting it in the shader costs every phone a little on every
   frame in every city.* `DrawnGround` knows the hole, so whoever walks, and whatever is laid on the ground, goes down in it.
 - **The pit** is made in code for each state: steps, ramp, planks, strings, a tent, the heap. It is the building's model, so the map, the
-  shadows, a walker's feet and walls have it for nothing.
+  shadows, a walker's feet and walls have it for nothing. The tram has a shorter one from the third hole on (`longPit` in `pit.ts`): as long as
+  the others, and only as far toward the road as anybody needs who walks round it. On the lawn before it stand, in turn, those who have read of a
+  greenhouse, with their tomato plants, and then the queue for the 8:14. *In the pit they all have it lay at the back wall of a brown square;
+  turned a little it lay there turned.*
 - **The find** is a list of pieces, each with its place, its state and its earth (`src/data/dig.ts` says how many, `src/render/dig/` how
   they look). The same pieces from the map and from down there; the earth on them is one mesh more, and falls off piece by piece.
 - **A late part** (`src/late/dig.ts`), fetched by a city with a flag or a pit. Nothing in the first download.

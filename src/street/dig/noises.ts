@@ -1,6 +1,9 @@
 import type { Bus } from '../sound';
 
-/** Small noises of the dig's own, made on the spot. `gain`: 1 is the player's own. */
+/**
+ * Small noises of the dig's own, made on the spot. `gain`: 1 is the player's own. None is louder than a bus's horn, and
+ * each has something above 400 Hz to it: below that a phone's speaker has nothing to say.
+ */
 
 function ping(
   bus: Bus,
@@ -28,15 +31,15 @@ function ping(
 /** A tooth of the winch goes by: higher the tighter the rope is (0 to 1). */
 export function tooth(bus: Bus | null, tight: number, gain = 1): void {
   if (!bus) return;
-  ping(bus, 900 + tight * 700, 0.05 * gain, 0.035, 'square');
-  ping(bus, 190 + tight * 90, 0.12 * gain, 0.05, 'triangle');
+  ping(bus, 1100 + tight * 800, 0.09 * gain, 0.035, 'square');
+  ping(bus, 460 + tight * 200, 0.26 * gain, 0.06, 'triangle');
 }
 
 /** Old springs and old wood. */
 export function creak(bus: Bus | null, gain = 1): void {
   if (!bus) return;
-  const f = 150 + Math.random() * 60;
-  for (let k = 0; k < 4; k++) ping(bus, f * (1 + k * 0.09), 0.05 * gain, 0.09, 'sawtooth', k * 0.055, f * (1.1 + k * 0.09)); // prettier-ignore
+  const f = 400 + Math.random() * 90;
+  for (let k = 0; k < 4; k++) ping(bus, f * (1 + k * 0.09), 0.12 * gain, 0.1, 'sawtooth', k * 0.055, f * (1.1 + k * 0.09)); // prettier-ignore
 }
 
 /** Ding ding. */
@@ -44,10 +47,10 @@ export function bell(bus: Bus | null, gain = 1): void {
   if (!bus) return;
   for (const after of [0, 0.24])
     for (const [f, g, l] of [
-      [1318, 0.2, 1.5],
-      [2637, 0.09, 0.9],
-      [3560, 0.05, 0.5],
-      [5280, 0.03, 0.25],
+      [1318, 0.09, 1.5],
+      [2637, 0.045, 0.9],
+      [3560, 0.025, 0.5],
+      [5280, 0.015, 0.25],
     ] as const)
       ping(bus, f, g * gain * (after ? 1 : 0.8), l, 'sine', after);
 }
@@ -55,7 +58,7 @@ export function bell(bus: Bus | null, gain = 1): void {
 /** An umbrella opens. */
 export function flap(bus: Bus | null, gain = 1): void {
   if (!bus) return;
-  ping(bus, 240, 0.22 * gain, 0.09, 'triangle', 0, 90);
+  ping(bus, 520, 0.22 * gain, 0.09, 'triangle', 0, 200);
   ping(bus, 620, 0.06 * gain, 0.05, 'square', 0.03, 300);
 }
 
@@ -64,7 +67,7 @@ export function munch(bus: Bus | null, gain = 1): void {
   if (!bus) return;
   for (const after of [0, 0.13, 0.27]) {
     ping(bus, 420, 0.08 * gain, 0.05, 'square', after, 160);
-    ping(bus, 150, 0.12 * gain, 0.07, 'triangle', after + 0.01, 90);
+    ping(bus, 420, 0.14 * gain, 0.07, 'triangle', after + 0.01, 210);
   }
 }
 
@@ -82,6 +85,6 @@ export function bone(bus: Bus | null, k: number, gain = 1, after = 0, flat = 0):
 /** The crust comes off. */
 export function crumble(bus: Bus | null, gain = 1): void {
   if (!bus) return;
-  ping(bus, 170, 0.18 * gain, 0.07, 'triangle', 0, 70);
+  ping(bus, 430, 0.2 * gain, 0.07, 'triangle', 0, 170);
   for (let i = 0; i < 3; i++) ping(bus, 500 + Math.random() * 700, 0.025 * gain, 0.03, 'square', 0.02 + i * 0.03, 220); // prettier-ignore
 }

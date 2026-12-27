@@ -4579,6 +4579,9 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   rubbing would have been one find with four pictures.
 - *What a find is lives in its own files* (docs/plans/the-dig.md has the list), so that two can be made at once and a sixth later.
 - *The digger works to music and the snail doesn't*: whoever plays on its ribs sees at once that something came of it.
+- *Held sideways the ribs go up through the left half of the picture and the band has the right one*: from the side, as it was first, all eight
+  lay across the picture and nobody saw who worked to them.
+- *The 8:14 has a shorter pit than the others, a crowd with tomatoes and then a queue*: from the map a tram is a thin thing in a big square.
 - *The driver's sandwich is never finished, and the tram's bell only says that it has stopped*: nothing down there can be used up, so whoever comes
   later finds what the first one found.
 - *What friends do down there goes over the street's own small numbers* (which rib, which end), checked and capped, so `STREET_PROTOCOL` stays 13; a

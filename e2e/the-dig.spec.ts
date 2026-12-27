@@ -229,7 +229,7 @@ test.describe('the others', () => {
     await expect
       .poll(
         async () => {
-          await finger.tap({ x: w / 2, y: h * 0.5 });
+          await finger.tap({ x: w * 0.29, y: h * 0.39 });
           return said.count();
         },
         { timeout: 30_000 },
@@ -237,6 +237,53 @@ test.describe('the others', () => {
       .toBe(0);
     await page.getByTestId('brush-leave').tap();
     await expect(page.getByTestId('brush')).toHaveCount(0);
+    errs.check();
+  });
+});
+
+test.describe('beside the flag', () => {
+  const held = ownersPhone('landscape');
+  test.use({ ...held.use, serviceWorkers: 'block', actionTimeout: 30_000 });
+  test.beforeEach(({ page }) => insets(page, held.insets));
+
+  test('a finger on a house is the house’s, and on the flag the flag’s, from near by and from high up', async ({
+    page,
+  }) => {
+    test.setTimeout(400_000);
+    const errs = watchErrors(page);
+    await openTown(page, digTown(), false);
+    await flag(page);
+    const finger = await fingers(page);
+    const { x, z } = (await seen(page)).spot!;
+    const card = page.getByTestId('dig-card');
+    for (const distance of [420, 900]) {
+      await page.evaluate((p) => window.__game!.setCamera({ ...p, yaw: 0.4, tilt: 0.7 }), { x, z, distance });
+      await page.waitForTimeout(1_500);
+      // Whatever is no more than a finger from its foot or its pole, and really is what the picture has there.
+      const foot = await page.evaluate(({ x, z }) => window.__game!.worldToScreen(x, z), { x, z });
+      const near = await page.evaluate((foot) => {
+        const g = window.__game!;
+        for (let r = 12; r < 90; r += 3)
+          for (let k = 0; k < 40; k++) {
+            const [x, y] = [foot.x + Math.cos(k * 0.157) * r, foot.y + Math.sin(k * 0.157) * r];
+            const on = document.elementFromPoint(x, y)?.tagName === 'CANVAS' ? g.pickAt(x, y) : null;
+            if (on?.kind === 'building' && y > foot.y) return { x, y, r, id: on.id };
+          }
+        return null;
+      }, foot);
+      expect(near, `a house beside the flag from ${distance} m`).not.toBeNull();
+      await finger.tap(near!);
+      await expect
+        .poll(() => page.evaluate(() => window.__game!.street.game().selected))
+        .toMatchObject({ kind: 'building', id: near!.id });
+      await expect(card).toHaveCount(0);
+      await page.evaluate(() => window.__game!.street.game().select(null));
+      await page.waitForTimeout(700);
+      await finger.tap({ x: foot.x, y: foot.y - 12 });
+      await expect(card).toContainText('Something is down there');
+      await page.evaluate(() => window.__game!.street.game().select(null));
+      await page.waitForTimeout(700);
+    }
     errs.check();
   });
 });

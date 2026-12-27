@@ -35,14 +35,14 @@ describe.each(DRAWN.map((f) => [f] as const))('%s', (find) => {
       for (let k = 0; k < FINDS[find].pieces[state - 1]!; k++) {
         const o = kind.dugAt(state, k);
         expect(o, `state ${state}, piece ${k}`).not.toBeNull();
-        expect(floorAt(state, o!.x, o!.z), `state ${state}, piece ${k}`).not.toBeNull();
+        expect(floorAt(state, o!.x, o!.z, find), `state ${state}, piece ${k}`).not.toBeNull();
         const [u, v] = kind.standBy(state, k);
-        expect(floorAt(state, u, v), `state ${state}, by piece ${k}`).not.toBeNull();
+        expect(floorAt(state, u, v, find), `state ${state}, by piece ${k}`).not.toBeNull();
         expect(Math.hypot(u - o!.x, v - o!.z), `state ${state}, by piece ${k}`).toBeLessThan(kind.near);
       }
     for (const state of STATES) {
       const [u, v] = kind.standBy(state, null);
-      expect(floorAt(state, u, v)).not.toBeNull();
+      expect(floorAt(state, u, v, find)).not.toBeNull();
     }
   });
 
@@ -76,7 +76,7 @@ describe.each(DRAWN.map((f) => [f] as const))('%s', (find) => {
   });
 
   it('has a hall in its scaffold: bones, and no more of them than a phone draws from afar', () => {
-    const [bare, hall] = [pitModel(5, () => undefined), pitModel(5, kind.bones)];
+    const [bare, hall] = [pitModel(5, () => undefined, find), pitModel(5, kind.bones, find)];
     expect(hall.pos.length).toBeGreaterThan(bare.pos.length);
     expect(hall.far!.pos.length / 9).toBeLessThan(2_600);
   });

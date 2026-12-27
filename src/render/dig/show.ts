@@ -1,4 +1,4 @@
-import { Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Vector3, type PerspectiveCamera } from 'three';
+import { Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Vector3, type Object3D, type PerspectiveCamera } from 'three'; // prettier-ignore
 import type { Quality } from '../../client/settings';
 import { prefersReducedMotion } from '../../client/settings';
 import type { ClientWorld } from '../../client/world';
@@ -19,7 +19,7 @@ import { KINDS } from './finds';
 import { cutLawn, Hole, toCity, toLot, type Seat } from './hole';
 import { Lamplight } from './lamplight';
 import { pathTo, type Path } from './path';
-import { cellsOf, floorAt, FLOORS, LAMPS, pitModel, RIM, SCAFFOLD } from './pit';
+import { cellsOf, floorAt, FLOORS, lampsOf, longPit, pitModel, queuer, RIM, SCAFFOLD, tentAt } from './pit';
 import { Soup } from './soup';
 import { lastPiece } from './where';
 
@@ -45,7 +45,7 @@ export class DigEffects {
   private hole: Hole | null = null;
   private path: Path | null = null;
   private readonly models = new Map<string, ModelData>();
-  private readonly crowd = new Crowd(11, 0);
+  private readonly crowd = new Crowd(14, 0);
   private readonly flag = flagStuff();
   /** The lamps after dark, and the light they throw down there. */
   private readonly bulbs = new Bulbs();
@@ -79,10 +79,11 @@ export class DigEffects {
   }
 
   private model({ find, state }: { find: FindId; state: number }): ModelData {
-    // (The hole is the same whatever is in it, until its hall goes up.)
-    const key = state > PIT_STATES ? find : `${state}`;
+    // (The hole is the same whatever is in it, until its hall goes up; but for the tram's.)
+    const own = state > PIT_STATES || longPit(state, find);
+    const key = own ? `${find}${state}` : `${state}`;
     let m = this.models.get(key);
-    if (!m) this.models.set(key, (m = pitModel(state, KINDS[find].bones)));
+    if (!m) this.models.set(key, (m = pitModel(state, KINDS[find].bones, find)));
     return m;
   }
 
@@ -114,7 +115,7 @@ export class DigEffects {
   private dug(pit: CivicData | null, at: Seat | null): void {
     const { world, parts } = this;
     const before = this.hole;
-    this.hole = pit && at ? new Hole(at, pit.dig!.state) : null;
+    this.hole = pit && at ? new Hole(at, pit.dig!.state, pit.dig!.find) : null;
     world.ground.holes = this.hole ? [this.hole] : [];
     for (const h of [before, this.hole]) if (h) parts.terrain.refresh(h.box);
     this.shone.mesh.removeFromParent();
@@ -128,14 +129,15 @@ export class DigEffects {
     group.rotation.y = at.yaw;
     group.updateMatrixWorld(true);
     this.group.add(group);
-    this.shone.shine(this.model(pit.dig!), LAMPS[Math.min(state, PIT_STATES) - 1]!);
+    this.shone.shine(this.model(pit.dig!), lampsOf(state, find));
     group.add(this.shone.mesh);
   }
 
   private light(pit: CivicData | null, at: Seat | null): void {
     const state = Math.min(pit?.dig!.state ?? 1, PIT_STATES);
-    const lamps = pit && at ? LAMPS[state - 1]! : [];
-    const [c0, c1] = [cellsOf(state)[state > 2 ? 2 : 1]!, FLOORS[state - 1]!];
+    const find = pit?.dig!.find;
+    const lamps = pit && at ? lampsOf(state, find) : [];
+    const [c0, c1] = [cellsOf(state, find)[state > 2 ? 2 : 1]!, FLOORS[state - 1]!];
     const [mx, mz] = [(c0.x0 + c0.x1) / 2, (c0.z0 + c0.z1) / 2];
     const glow = glowing('#fff0c8');
     const warm = glowing('#6b5330');
@@ -168,20 +170,26 @@ export class DigEffects {
     this.wave(f);
   }
 
-  /** Is the flag, from its foot to its point, within `reach` pixels of a place in a picture of w × h? */
-  flagAt(x: number, y: number, w: number, h: number, reach: number): boolean {
+  /**
+   * How far a place in a picture of w × h is from the flag: from its pole, from the foot to the point, or from its cloth,
+   * whichever is nearer (px; 0 is right on the cloth). And how far the flag is from the eye (m). Null: it isn't in it.
+   */
+  flagOff(x: number, y: number, w: number, h: number): { px: number; far: number } | null {
     const { flag, camera } = this;
-    if (!flag.group.visible || !camera) return false;
-    const on = (up: number) => {
-      const p = flag.group.localToWorld(new Vector3(0, up, 0)).project(camera);
-      return p.z < 1 ? { x: ((p.x + 1) / 2) * w, y: ((1 - p.y) / 2) * h } : null;
+    if (!flag.group.visible || !camera) return null;
+    flag.group.updateWorldMatrix(true, true);
+    const on = (of: Object3D, [u, v]: readonly [number, number]) => {
+      const p = of.localToWorld(new Vector3(u, v, 0)).project(camera);
+      return p.z < 1 ? ([((p.x + 1) / 2) * w - x, ((1 - p.y) / 2) * h - y] as const) : null;
     };
-    const [a, b] = [on(0), on(FLAG.high)];
-    if (!a || !b) return false;
-    const [dx, dy] = [b.x - a.x, b.y - a.y];
-    const t = Math.max(0, Math.min(1, ((x - a.x) * dx + (y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-    // (Its cloth hangs out on one side: a finger on that means it as well.)
-    return Math.hypot(a.x + dx * t - x, a.y + dy * t - y) < reach + Math.hypot(dx, dy) * 0.3;
+    const pole = [on(flag.group, [0, 0]), on(flag.up, [0, FLAG.high])];
+    const cloth = PENNANT.map((p) => on(flag.cloth, p));
+    if ([...pole, ...cloth].includes(null)) return null;
+    const px = Math.min(offLine(pole[0]!, pole[1]!), offShape(cloth as (readonly [number, number])[]));
+    return {
+      px,
+      far: Math.hypot(camera.position.x - flag.group.position.x, camera.position.z - flag.group.position.z),
+    };
   }
 
   /** The flag: from the map it is as tall in the picture wherever one looks from, and its cloth is turned to them. */
@@ -221,12 +229,12 @@ export class DigEffects {
       const t = this.clock;
       const put = (id: number, u: number, v: number, face: number, lean = 0, up = 0) => {
         if (!up && this.line) {
-          const to = aside(this.line, u, v, state);
+          const to = aside(this.line, u, v, state, find);
           if (!to) return;
           [u, v] = to;
         }
         const p = toCity(at, u, v);
-        const y = at.y + (up || (floorAt(state, u, v) ?? RIM));
+        const y = at.y + (up || (floorAt(state, u, v, find) ?? RIM));
         const shirt = id < 20 ? SHIRTS[id % SHIRTS.length]! : CLOTHES[id % CLOTHES.length]!;
         if (lean) crowd.add(p.x, y, p.z, at.yaw + face, shirt, 0, 1, lean);
         else crowd.stroll(id, p.x, y, p.z, at.yaw + face, shirt, 0, 1);
@@ -268,15 +276,15 @@ export class DigEffects {
           put(k, -20 + 40 * (w < 1 ? w : 2 - w), k ? 18.9 : -18.9, w < 1 ? 0 : Math.PI, 0, SCAFFOLD.decks[k]! + 0.1); // prettier-ignore
         }
       // And some have only come to look: one of them with a sandwich, right at the edge.
-      (LOOKERS[state - 1] ?? []).forEach(([u, v, face], k) => {
+      lookersAt(state, find, n).forEach(([u, v, face], k) => {
         const leans = k ? 0 : 0.3 + 0.05 * Math.sin(t * 0.7);
         put(20 + k, u, v, face, leans, RIM);
       });
       // Whoever has nothing to do has a sandwich.
-      const table = TABLE[Math.min(state, PIT_STATES) - 1]!;
+      const [tu, tv] = state > 2 ? tentAt(state, find) : TABLE[state - 1]!;
       for (let k = g ? 3 : roof ? 2 : 0; k < n; k++) {
         const a = (k / n) * Math.PI * 2 + 0.4;
-        put(k, table.u + Math.cos(a) * 1.5, table.v + Math.sin(a) * 1.1, Math.PI - a);
+        put(k, tu + Math.cos(a) * 1.5, tv + Math.sin(a) * 1.1, Math.PI - a);
       }
     }
     crowd.end(this.clock);
@@ -323,7 +331,13 @@ export function makeRoom(
 }
 
 /** Out of the way of somebody who looks along a line: to the nearer side of it, or the other; null: there is no room. */
-export function aside(l: Line, u: number, v: number, state: number): readonly [number, number] | null {
+export function aside(
+  l: Line,
+  u: number,
+  v: number,
+  state: number,
+  find?: FindId,
+): readonly [number, number] | null {
   const [dx, dz] = [l.at.x - l.eye.x, l.at.z - l.eye.z];
   const long = Math.hypot(dx, dz) || 1;
   const along = ((u - l.eye.x) * dx + (v - l.eye.z) * dz) / long;
@@ -334,7 +348,7 @@ export function aside(l: Line, u: number, v: number, state: number): readonly [n
   for (const s of off < 0 ? [-1, 1] : [1, -1]) {
     const by = (s * wide - off) / long;
     const to = [u - dz * by, v + dx * by] as const;
-    if (floorAt(state, ...to) === floorAt(state, u, v)) return to;
+    if (floorAt(state, ...to, find) === floorAt(state, u, v, find)) return to;
   }
   return null;
 }
@@ -347,12 +361,10 @@ const WAYS = [
   { u: -15.4, v0: -19.6, v1: 1 },
   { u: -19.2, v0: -19.6, v1: 3 },
 ] as const;
-/** Where they have their sandwiches: by the heap, or in the tent. */
+/** Where they have their sandwiches before there is a tent: by the heap. */
 const TABLE = [
-  { u: 9.5, v: 2.6 },
-  { u: 4, v: -7 },
-  { u: -4.6, v: -13.6 },
-  { u: 2.5, v: -16.8 },
+  [9.5, 2.6],
+  [4, -7],
 ] as const;
 
 /** Who has come to look into the first two holes: where they stand (m), and which way they are turned (0: they look along x). */
@@ -360,6 +372,35 @@ const LOOKERS = [
   [[8.05, 12.3, Math.PI], [-4.1, 13.2, 0.1], [-4.2, 14.7, 0.25]],
   [[-12.05, 8.4, 0], [-12.2, 10, 0.2], [4.6, 18.1, Math.PI / 2]],
 ] as const; // prettier-ignore
+/** With their tomatoes, at the edge of what the paper says is a greenhouse. */
+const GARDENERS = [[-6.1, -2.3, -1.4], [-4.7, -2.2, -1.75], [-9.3, -2.1, -1.2]] as const; // prettier-ignore
+
+/** Whoever has come to look in a state, and once it is a tram, to wait for it: there is a queue at once. */
+function lookersAt(state: number, find: FindId, n: number): readonly (readonly [number, number, number])[] {
+  if (!longPit(state, find)) return LOOKERS[state - 1] ?? [];
+  if (state < PIT_STATES) return GARDENERS;
+  // (All of them look at the neck of the next one; but for one, who looks at his watch, and one who looks at the tram.)
+  return Array.from({ length: n > 3 ? 8 : 6 }, (_, k) => [...queuer(state, k), k === 2 ? -1.6 : k === 5 ? 2.2 : Math.PI + 0.12 * Math.sin(k * 3)] as const); // prettier-ignore
+}
+
+/** The corners of its cloth (m from the pole, and up): what one means who taps on it. */
+const PENNANT = [[0, -0.85], [0, 0.85], [2.6, 0.13], [2.6, -0.13]] as const; // prettier-ignore
+
+/** From 0, 0 to a line from a to b. */
+function offLine(a: readonly [number, number], b: readonly [number, number]): number {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const t = Math.max(0, Math.min(1, -(a[0] * dx + a[1] * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(a[0] + dx * t, a[1] + dy * t);
+}
+/** And to a flat piece with these corners, all round it: 0 within it. */
+function offShape(p: readonly (readonly [number, number])[]): number {
+  const sides = p.map((a, k) => {
+    const b = p[(k + 1) % p.length]!;
+    return { off: offLine(a, b), left: a[0] * (b[1] - a[1]) - a[1] * (b[0] - a[0]) > 0 };
+  });
+  const within = sides.every((s) => s.left === sides[0]!.left);
+  return within ? 0 : Math.min(...sides.map((s) => s.off));
+}
 
 /** So many times its size the heap beside it grows, and no more. */
 const HEAP = 4;

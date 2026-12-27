@@ -1,5 +1,6 @@
 import { BufferAttribute, BufferGeometry } from 'three';
 import type { GroundHole } from '../../client/drawnGround';
+import type { FindId } from '../../data/dig';
 import { cellsOf, floorAt, type Cell } from './pit';
 
 /** A place of a lot: its middle, how high it stands, and how it is turned about the y axis. */
@@ -38,12 +39,13 @@ export class Hole implements GroundHole {
   constructor(
     readonly at: Seat,
     readonly state: number,
+    readonly find?: FindId,
   ) {
     const corner = (u: number, v: number): Corner => {
       const p = toCity(at, u, v);
       return [p.x, p.z];
     };
-    this.quads = cellsOf(state).map((c: Cell) => [
+    this.quads = cellsOf(state, find).map((c: Cell) => [
       corner(c.x0, c.z0),
       corner(c.x1, c.z0),
       corner(c.x1, c.z1),
@@ -56,7 +58,7 @@ export class Hole implements GroundHole {
     const { box } = this;
     if (x < box.minX || x > box.maxX || z < box.minZ || z > box.maxZ) return null;
     const p = toLot(this.at, x, z);
-    const y = floorAt(this.state, p.x, p.z);
+    const y = floorAt(this.state, p.x, p.z, this.find);
     return y === null ? null : this.at.y + y - 0.03;
   }
 }

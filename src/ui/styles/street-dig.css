@@ -87,6 +87,17 @@
   display: flex;
   gap: var(--space-3);
 }
+/* The next hole, from down there: what it costs stands beside it, as on the card. */
+.brush-on {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.brush-on svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
 @media (prefers-reduced-motion: reduce) {
   .brush-said {
     animation: none;

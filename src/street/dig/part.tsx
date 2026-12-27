@@ -7,7 +7,8 @@ import type { DigEffects } from '../../render/dig/show';
 import { toCity, toLot } from '../../render/dig/hole';
 import { DEEPEST, floorAt } from '../../render/dig/pit';
 import { nextPiece, piecesOf } from '../../render/dig/where';
-import { useGameUpdates } from '../../ui/hooks';
+import { formatMoney, useGameUpdates, useOneOrder } from '../../ui/hooks';
+import { IconSpade } from '../../ui/icons';
 import type { Offer, StreetHost, StreetPart } from '../parts';
 import { Standing } from '../place';
 import type { Post } from '../solid';
@@ -91,7 +92,7 @@ export function dig(street: StreetHost): StreetPart {
       });
       // (By the lamps' light, whoever is down there: friends as well.)
       const lamps = (z: { x: number; z: number }) =>
-        floorAt(show.state, z.x, z.z) === null ? 0 : e.lamps * 1.7;
+        floorAt(show.state, z.x, z.z, e.pit!.dig!.find) === null ? 0 : e.lamps * 1.7;
       shone = lamps(me);
       street.lamplight(shone);
       for (const m of friends) game.mates.here?.friends.get(m.id)?.lamplight(lamps(m));
@@ -101,14 +102,14 @@ export function dig(street: StreetHost): StreetPart {
       const e = here();
       if (!e) return false;
       const me = toLot(e.at!, street.self.x, street.self.z);
-      return floorAt(e.find!.state, me.x, me.z) !== null;
+      return floorAt(e.find!.state, me.x, me.z, e.pit!.dig!.find) !== null;
     },
     offer(): Offer | null {
       const e = here();
       const d = e?.pit?.dig;
       if (!e || !d || street.lens || street.car || e.pit!.flooded || e.pit!.damage > 0) return null;
       const me = toLot(e.at!, street.self.x, street.self.z);
-      if (floorAt(d.state, me.x, me.z) === null) return null;
+      if (floorAt(d.state, me.x, me.z, d.find) === null) return null;
       // By any piece will do to begin with; from there it goes from one to the next.
       const kind = KINDS[d.find];
       let away = Infinity;
@@ -135,6 +136,7 @@ export function dig(street: StreetHost): StreetPart {
 function BentView({ street }: { street: StreetHost }) {
   const game = useGameUpdates(100);
   const pad = useRef<HTMLDivElement>(null);
+  const order = useOneOrder();
   const brush = street.lens instanceof Bent ? street.lens : null;
   useLayoutEffect(() => {
     const el = pad.current;
@@ -194,6 +196,7 @@ function BentView({ street }: { street: StreetHost }) {
   if (!brush) return null;
   const { out, all } = brush.count;
   const words = brush.said ?? brush.hint;
+  const { further } = brush;
   return (
     <div class="brush-view" data-testid="brush">
       <div class="brush-pad" ref={pad} data-testid="brush-pad" />
@@ -232,6 +235,17 @@ function BentView({ street }: { street: StreetHost }) {
             }}
           >
             Next
+          </button>
+        )}
+        {further !== null && (
+          <button
+            class="street-big act offer brush-on"
+            data-testid="brush-on"
+            disabled={order.busy}
+            onClick={() => order.send(() => brush.digOn())}
+          >
+            <IconSpade />
+            Dig on <b>{game.world.options.sandbox ? 'free' : formatMoney(further)}</b>
           </button>
         )}
       </div>

@@ -19,8 +19,9 @@ export const HOME = {
   /** Having it put straight: the first time, twice as much every time after that, and never more than this. */
   straight: 500,
   straightMost: 64_000,
-  /** What of its price a thing fetches. */
+  /** What of its price a thing fetches; and so many of those that were sold last can still be had back. */
   sells: 0.5,
+  back: 8,
   /** So many friends' ducks there is room for. */
   ducks: 12,
 } as const;

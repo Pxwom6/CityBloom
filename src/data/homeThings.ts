@@ -1,3 +1,5 @@
+import { HOME } from './home';
+
 /**
  * What there is to put in the mayor's house (docs/plans/mayors-house.md), and where it may stand: whole numbers, in
  * eighths of a metre, so that every computer agrees. A thing stands square to the walls, on a footprint of its own; its
@@ -125,6 +127,10 @@ export function roomFor(things: readonly HomeThing[], room: number, k: HomeKind)
 }
 /** What is said when there isn't. */
 export const ROOM_FULL = 'The room is full. Something has to go first';
+/** What a thing fetches when it is sold, and what it costs to have it put back. */
+export const fetches = (k: HomeKind): number => Math.round(k.cost * HOME.sells);
+/** What is said of something that was sold too long ago to be put back. */
+export const SOLD_ON = 'The shop has sold it on';
 
 /** The ground a thing takes, standing there. */
 export function rectOf(k: HomeKind, x: number, z: number, turn: number): HomeRect {

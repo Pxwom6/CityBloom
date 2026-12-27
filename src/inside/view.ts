@@ -943,6 +943,11 @@ export class RoomView {
     return this.go.press(i);
   }
 
+  /** Is it on, or going? */
+  isOn(i: number): boolean {
+    return !!this.go.toys[i]?.on;
+  }
+
   /** Somebody else has set it on or off, or going: as `press`, but to how they have it. */
   set(i: number, on: boolean, ago = 0): void {
     this.go.set(i, on, ago);

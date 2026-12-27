@@ -153,7 +153,7 @@ export class Arranger {
     this.host.view.over.remove(this.mark);
   }
 
-  private say(words: string): void {
+  say(words: string): void {
     this.note = words;
     this.noted = NOTE;
     this.host.play('thump');
@@ -413,6 +413,8 @@ export class Arranger {
       this.say(no);
       return false;
     }
+    // (Another finger may have something in the air: that is where it was, then.)
+    this.lost();
     this.land();
     const at = finger && view.floorAt(finger.x, finger.y);
     const spot = at ? { x: at[0], z: at[1] } : { x: 0, z: 0 };
@@ -436,6 +438,24 @@ export class Arranger {
     } else this.letGo(false);
     this.host.changed();
     return true;
+  }
+
+  /** Something that was sold is back: it comes down where it stands now, and is in hand. */
+  comes(n: number): void {
+    this.lost();
+    this.land();
+    const t = this.thing(n);
+    const kind = t && HOME_KIND.get(t.kind);
+    if (!t || !kind) return;
+    const { room, view } = this.host;
+    this.note = null;
+    this.host.remake();
+    this.picked = n;
+    this.loose = this.off(n, kind, t, middleOf(room, kind, t));
+    this.loose.y = 1.1;
+    view.liftShade(this.host.moverOf(n));
+    this.host.play('pop');
+    this.host.changed();
   }
 
   /**

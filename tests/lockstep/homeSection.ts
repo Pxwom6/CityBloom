@@ -40,7 +40,10 @@ export function runHomeSection(note: (cmd: Command, r: CommandResult) => Command
     const { things } = house().home!;
     const t = things[next(Math.max(1, things.length))];
     const what = next(10);
+    const { sold } = house().home!;
     if (what > 8 && t) go({ type: 'homeSell', civic, n: t.n });
+    else if (what === 0 && sold.length)
+      go({ type: 'homePut', civic, n: sold[next(sold.length)]!.n, back: true, ...at });
     else if (what > 5 && t) go({ type: 'homePut', civic, n: t.n, ...at });
     else go({ type: 'homePut', civic, kind: HOME_KINDS[next(HOME_KINDS.length)]!.id, ...at });
     if (i % 40 === 39) {

@@ -80,14 +80,15 @@ export type Command =
   | { type: 'digOn'; civic: number }
   | { type: 'digBrush'; civic: number; piece: number }
   /**
-   * The mayor's house: something done to it; a thing bought and put into a room, or (`n`) moved; one sold; and somebody
-   * at the door.
+   * The mayor's house: something done to it; a thing bought and put into a room, or (`n`) moved, or (`back`) had back that
+   * was only just sold; one sold; and somebody at the door.
    */
   | { type: 'homeDo'; civic: number; work: HomeWork | 'straight' }
   | {
       type: 'homePut';
       civic: number;
       n?: number;
+      back?: boolean;
       kind?: string;
       room: number;
       x: number;

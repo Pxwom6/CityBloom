@@ -66,6 +66,30 @@
   font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
 }
+/* What was sold last can be had back: under the money, or, held upright, at the other end of its row. */
+.fur .fur-back {
+  position: absolute;
+  top: calc(var(--in-top, 8px) + 92px);
+  left: var(--in-left, 8px);
+  max-width: 116px;
+  min-height: 46px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  background: #ffdf8a;
+  color: #24303c;
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+.fur-back span {
+  font-size: 11.5px;
+}
 .fur-tray {
   position: absolute;
   top: var(--in-top, 8px);
@@ -171,6 +195,13 @@
   .fur-money {
     top: auto;
     bottom: calc(var(--in-bottom, 8px) + 126px);
+  }
+  .fur .fur-back {
+    top: auto;
+    left: auto;
+    right: var(--in-right, 8px);
+    bottom: calc(var(--in-bottom, 8px) + 126px);
+    max-width: 60%;
   }
 }
 

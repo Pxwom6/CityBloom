@@ -8,7 +8,7 @@ From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
   `homePut`, `homeSell`, `ringBell`, `slideDown`), figures in `src/data/home.ts` and `homeThings.ts`.
 - **Saves 37, protocol 18**; `STREET_PROTOCOL` stays 13. A city without the house hashes, saves and plays as before; none in challenges,
   matches and scenarios while they are played.
-- **Furnishing** by a drag or by taps. What is on stays on when things are moved (`src/inside/carried.ts`), the tray's pictures are one sheet
+- **Furnishing** by a drag or by taps; what was sold can be had back while one arranges (`homePut` with `back`, `Home.sold`). What is on stays on when things are moved (`src/inside/carried.ts`), the tray's pictures are one sheet
   (`src/home/tray.webp`, taken by `node scripts/dev/homepictures.mjs`; a test says when they are out of date), and a clumsy finger, or two friends'
   at once, is tried on a real city by `tests/homeThumb.test.ts` (`THUMB_ROUNDS=40` for more).
 - **The shelf** in the front room fills by itself (the front page, the fair's wheel, a jar with the first disaster, a gnome): worked out from
@@ -20,7 +20,8 @@ From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
   `e2e/mayors-furnish.spec.ts` (corners, taps, a call, no money; two friends at once) passes in both as well.
   **Still to run** (the iMac was wanted for a full round): the whole unit suite; the cross-browser test with its new section; `mayors-house.spec`
   held sideways in Chromium again (its new check measured from the wrong edge); `mates-toys.spec` again (at "two hoops", R202-3, the words lay over
-  the action button once); a trace of the tray's first opening.
+  the action button once; mended on `next-update-3`, which is yet to come in here); `mayors-furnish.spec` with its new step ("Put it back");
+  and a trace of the tray's first opening, of which none has been taken yet.
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
 
 ## Something under the hill (branch `the-dig`, 27 December 2026): the first find stands, seen from the flag to the room

@@ -1,4 +1,14 @@
-import { HOME_KIND, ROOM_FULL, roomFor, type HomeKind, type HomeThing } from '../data/homeThings';
+import { HOME } from '../data/home';
+import {
+  fetches,
+  fitsThere,
+  HOME_KIND,
+  ROOM_FULL,
+  roomFor,
+  SOLD_ON,
+  type HomeKind,
+  type HomeThing,
+} from '../data/homeThings';
 import type { Game } from '../game';
 import { carriedOver, type Carried } from '../inside/carried';
 import { openSite, type Opened, type Site } from '../inside/site';
@@ -10,7 +20,7 @@ import type { CivicData } from '../sim/protocol';
 import type { FurnishRoom } from '../ui/home/Furnish';
 import { NEW, ready, type Arranger } from './arrange';
 import { furnished, homeRecipe } from './rooms';
-import type { Stand } from './settle';
+import { middleOf, settle, type Stand } from './settle';
 
 /** What of the room's screen a room of the mayor's house works on (`RoomStage`). */
 export interface HomeStage {
@@ -20,6 +30,8 @@ export interface HomeStage {
   /** The player's hands and feet rest. */
   rest(): void;
   play(sound: RoomSound, note?: number): void;
+  /** A toy is touched: on or off, for everybody in the room. */
+  press(toy: number): void;
   /** The picture has its usual place on the screen again. */
   refit(): void;
   notify(): void;
@@ -49,6 +61,8 @@ export class HomeRoom implements FurnishRoom {
   private built: Built | null = null;
   private did = '';
   private slid = false;
+  /** What this player has sold since they began to put things about, where it stood, and which of its toys were on. */
+  private sold: { t: HomeThing; on: boolean[] }[] = [];
   private warm = false;
   /** For how long there has been no such house (s). */
   private gone = 0;
@@ -142,6 +156,7 @@ export class HomeRoom implements FurnishRoom {
   }
   end(): void {
     this.arranging = false;
+    this.sold = [];
     this.remake();
     this.stage.refit();
     this.stage.notify();
@@ -219,11 +234,15 @@ export class HomeRoom implements FurnishRoom {
       const n = r.ok ? (r.info!.n as number) : null;
       if (n === null) {
         this.mine = this.mine.filter((t) => t !== put);
+        this.forget(n0);
         return this.arranger?.bought(null, n0);
       }
       this.game.audio?.play('place');
       // (Sold again while the shop was wrapping it; or turned, or moved.)
-      if (!put) return this.sell(n);
+      if (!put) {
+        this.sold = this.sold.map((s) => (s.t.n === n0 ? { ...s, t: { ...s.t, n } } : s));
+        return this.sell(n);
+      }
       this.mine = this.mine.map((t) => (t === put ? { ...put, n } : t));
       this.known(n0, n);
       this.arranger?.bought(n, n0);
@@ -239,11 +258,63 @@ export class HomeRoom implements FurnishRoom {
   sell(n: number): void {
     const was = this.mine.find((t) => t.n === n);
     if (was) {
+      this.sold = [...this.sold, { t: was, on: this.toysOf(n).map((i) => this.view.isOn(i)) }].slice(
+        -HOME.back,
+      );
       this.mine = this.mine.filter((t) => t.n !== n);
       this.remake();
       this.play(HOME_KIND.get(was.kind)?.cost ? 'till' : 'swish');
     }
-    if (n >= 0) void this.send({ type: 'homeSell', civic: this.civic, n });
+    if (n < 0) return;
+    void this.send({ type: 'homeSell', civic: this.civic, n }).then((r) => {
+      // (A friend was quicker: it was theirs to sell, and is theirs to have back.)
+      if (!r.ok) this.forget(n);
+    });
+  }
+  private forget(n: number): void {
+    this.sold = this.sold.filter((s) => s.t.n !== n);
+    this.stage.notify();
+  }
+  /** Where a thing's toys are among the room's. */
+  private toysOf(n: number): number[] {
+    const [a, b] = this.view.room?.loose?.[this.piece.get(n) ?? -1]?.toys ?? [0, 0];
+    return Array.from({ length: b - a }, (_, k) => a + k);
+  }
+
+  /** What was sold last can be had back for what it fetched, as long as things are being put about. */
+  get back(): { name: string; price: number } | null {
+    const kind = HOME_KIND.get(this.sold.at(-1)?.t.kind ?? '');
+    return kind ? { name: kind.name, price: this.money === null ? 0 : fetches(kind) } : null;
+  }
+  putBack(): void {
+    const last = this.sold.at(-1);
+    if (!last) return;
+    const { t, on } = last;
+    const kind = HOME_KIND.get(t.kind)!;
+    if (!roomFor(this.mine, this.room, kind)) return this.arranger?.say(`${ROOM_FULL}.`);
+    // Where it stood, or, if a friend has put something there, as near as it fits.
+    const { room, mine } = this;
+    const at = fitsThere(room, kind, t, mine)
+      ? t
+      : settle(room, kind, middleOf(room, kind, t), t.turn, mine, { last: t });
+    if (!at) return this.arranger?.say('There’s no room for that in here.');
+    const { x, z, turn } = at;
+    this.sold = this.sold.slice(0, -1);
+    this.mine = [...mine, { ...t, x, z, turn }];
+    if (this.arranger) this.arranger.comes(t.n);
+    else this.remake();
+    // (A lamp that was on is on.)
+    this.toysOf(t.n).forEach((i, k) => {
+      if (this.view.room!.toys[i]!.kind === 'switch' && this.view.isOn(i) !== on[k]) this.stage.press(i);
+    });
+    // (Sold before the shop had given it a number: the shop has never heard of it.)
+    if (t.n < 0) return;
+    const { civic } = this;
+    void this.send({ type: 'homePut', civic, n: t.n, back: true, room, x, z, turn }).then((r) => {
+      if (r.ok || r.reason === SOLD_ON) return;
+      this.sold = [...this.sold, last];
+      this.stage.notify();
+    });
   }
 
   private async send(cmd: Command): Promise<CommandResult> {

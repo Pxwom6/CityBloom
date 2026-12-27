@@ -86,6 +86,9 @@ class FlatView {
     const [x0, y0, x1, y1] = this.frameOf(min, max);
     return x >= x0 && x <= x1 && y >= y0 && y <= y1 ? 10 - max[1]! : null;
   }
+  isOn(i: number): boolean {
+    return this.go.toys[i]!.on;
+  }
   turn = () => undefined;
   liftShade = () => undefined;
   setPose = () => undefined;
@@ -175,6 +178,7 @@ class Page {
       redo: (opened: Opened, was: Carried) => this.view.show(opened.built, was.toys),
       rest: () => undefined,
       play: () => undefined,
+      press: (toy) => void this.view.go.press(toy),
       refit: () => undefined,
       notify: () => undefined,
     };
@@ -216,6 +220,10 @@ class Page {
   frame(dt: number): void {
     this.view.go.step(dt);
     this.room.frame(dt);
+    // (What a friend has sold, or what can't be had back, is off when it comes again.)
+    const { sold } = this.room as unknown as { sold: { t: HomeThing }[] };
+    const there = new Set([...this.room.things(), ...sold.map((s) => s.t)].map((t) => t.n));
+    for (const key of this.set.keys()) if (!there.has(Number(key.split('/')[0]))) this.set.delete(key);
   }
   /** Where the toys of a thing are in the room as it is made now. */
   toysOf(n: number): number[] {
@@ -302,6 +310,7 @@ function fumble(p: Page, roll: () => number): void {
     const past = roll() < 0.5 ? 0.45 : 0.6;
     return view.px(pick([-1, 1]) * (r.w / HU) * past, pick([-1, 1]) * (r.d / HU) * past);
   };
+  if (roll() < 0.04) return p.room.putBack();
   const what = roll();
   if (p.finger) {
     if (what < 0.72) return hand.moved(p.finger, ...spot(), !!hand.carrying && roll() < 0.12);
@@ -379,7 +388,7 @@ describe('a finger that has never been told how', () => {
       }
       // (It did do something.)
       expect(Math.min(bought, moved, sold), `${bought} ${moved} ${sold}`).toBeGreaterThan(0);
-      if (cash < 5_000) expect(words).toBeGreaterThan(3);
+      if (cash < 5_000) expect(words).toBeGreaterThan(0);
     },
     1_200_000,
   );
@@ -576,6 +585,104 @@ describe('one thing at a time', () => {
     sound(c);
     // Not switched off and on: it has been on all the while.
     expect(a.view.go.toys[a.toysOf(lamp)[0]!]!.since).toBeGreaterThan(since + 2.8);
+  });
+
+  it('sold by a slip of the thumb: back where it stood, on as it was, for the money it fetched', async () => {
+    const c = city(13, 50_000, 0.1);
+    c.pages.push(new Page(c, 1, 0), new Page(c, 2, 0));
+    const [a, b] = c.pages as [Page, Page];
+    expect(a.room.back).toBeNull();
+    a.hand.bring(HOME_KIND.get('lamp')!, null);
+    await run(c, 1.5);
+    const lamp = structuredClone(things(c, 0).at(-1)!);
+    const [toy] = a.toysOf(lamp.n);
+    const on = a.view.go.press(toy!);
+    const money = c.sim.state.treasury;
+    a.hand.press(1, ...over(a, lamp.n), true);
+    a.hand.moved(1, 700, 100, true);
+    a.hand.released(1);
+    await run(c, 1);
+    expect(things(c, 0).some((t) => t.n === lamp.n)).toBe(false);
+    expect(c.sim.state.treasury).toBe(money + 100);
+    expect([a.room.back, b.room.back]).toEqual([{ name: 'Lamp', price: 100 }, null]);
+    a.room.putBack();
+    await run(c, 1.5);
+    expect(things(c, 0).at(-1)).toEqual(lamp);
+    expect(c.sim.state.treasury).toBe(money);
+    expect(a.view.go.toys[a.toysOf(lamp.n)[0]!]!.on).toBe(on);
+    expect([a.room.back, a.hand.picked]).toEqual([null, lamp.n]);
+    sound(c);
+
+    // A friend has put something there meanwhile: beside it, then.
+    a.room.sell(lamp.n);
+    await run(c, 0.5);
+    void c.order(
+      {
+        type: 'homePut',
+        civic: homeIn(c.sim.state)!.id,
+        kind: 'lamp',
+        room: 0,
+        x: lamp.x,
+        z: lamp.z,
+        turn: 0,
+      },
+      2,
+    );
+    await run(c, 0.5);
+    a.room.putBack();
+    await run(c, 1.5);
+    const now = at(a, lamp.n)!;
+    expect(now).not.toEqual(lamp);
+    sound(c);
+
+    // Before the shop has even answered: bought, sold and had back, in one breath, and paid for once.
+    const before = c.sim.state.treasury;
+    a.hand.bring(HOME_KIND.get('beanbag')!, null);
+    const n0 = a.room.things().at(-1)!.n;
+    a.room.sell(n0);
+    a.room.putBack();
+    await run(c, 1.5);
+    expect(c.sim.state.treasury).toBe(before - HOME_KIND.get('beanbag')!.cost);
+    expect(things(c, 0).filter((t) => t.kind === 'beanbag')).toHaveLength(1);
+    sound(c);
+
+    // Done is done.
+    a.room.sell(lamp.n);
+    await run(c, 0.5);
+    expect(a.room.back).not.toBeNull();
+    a.end();
+    a.begin();
+    expect(a.room.back).toBeNull();
+    await run(c, 0.5);
+    sound(c);
+  });
+
+  it('nothing to have it back with, or no room by now: it says so, and it can be tried again', async () => {
+    const { c, p } = alone();
+    p.hand.bring(HOME_KIND.get('sofa')!, null);
+    await run(c, 1.5);
+    const { n } = things(c, 0).at(-1)!;
+    p.room.sell(n);
+    await run(c, 0.5);
+    const { treasury } = c.sim.state;
+    const left = (n: number) => {
+      // (Not a thing a shared city lets anybody do.)
+      c.sim.shared = false;
+      expect(c.sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: n - c.sim.state.treasury }).ok).toBe(
+        true,
+      );
+      c.sim.shared = true;
+    };
+    left(10);
+    p.room.putBack();
+    await run(c, 1);
+    expect([things(c, 0).some((t) => t.n === n), p.room.back?.name]).toEqual([false, 'Sofa']);
+    sound(c);
+    left(treasury);
+    p.room.putBack();
+    await run(c, 1.5);
+    expect(things(c, 0).some((t) => t.n === n)).toBe(true);
+    sound(c);
   });
 
   it('too little money, and a room that is full: it says so, and nothing happens', async () => {

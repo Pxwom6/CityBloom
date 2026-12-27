@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
-import { HOME_KINDS, type HomeKind } from '../../data/homeThings';
+import { letterKey } from '../../client/keys';
+import { modDown } from '../../client/platform';
+import { fetches, HOME_KINDS, type HomeKind } from '../../data/homeThings';
 import { Arranger, type ArrangeHost } from '../../home/arrange';
 import sheet from '../../home/tray.webp?inline';
 import { pictureAt, sheetOf } from '../../home/trayPlaces';
@@ -20,6 +22,9 @@ export interface FurnishRoom extends ArrangeHost {
   readonly money: number | null;
   /** Where on the screen the room may be, beside the tray. */
   fit(w: number, h: number, free: Rect): void;
+  /** What was sold last, while it can still be had back for what it fetched. */
+  readonly back: { name: string; price: number } | null;
+  putBack(): void;
   end(): void;
 }
 
@@ -70,6 +75,14 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
       arranger.moved(e.pointerId, ...at(e), !!arranger.carrying && overTray(e));
     const up = (e: PointerEvent) => arranger.released(e.pointerId, e.type === 'pointercancel');
     const hidden = () => document.hidden && arranger.lost();
+    // (The keys that undo something on the map do it here as well.)
+    const undo = (e: KeyboardEvent) => {
+      if (e.shiftKey || e.altKey || e.repeat || !host.back) return;
+      if (modDown(e) ? letterKey(e) !== 'KeyZ' : e.code !== 'KeyU') return;
+      e.preventDefault();
+      host.putBack();
+    };
+    window.addEventListener('keydown', undo);
     el.addEventListener('pointerdown', down);
     document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pointermove', move);
@@ -78,6 +91,7 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
     return () => {
       el.removeEventListener('pointerdown', down);
       document.removeEventListener('visibilitychange', hidden);
+      window.removeEventListener('keydown', undo);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -88,7 +102,7 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
   }, [arranger]);
 
   const { carrying, over, hand, note } = arranger;
-  const have = host.money;
+  const { money: have, back } = host;
   return (
     <div class="fur" data-testid="furnish">
       <style>{`.fur-tile i{${sheetOf(sheet)}}`}</style>
@@ -115,6 +129,12 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
           {dollars(Math.floor(have))}
         </p>
       )}
+      {back && !carrying && (
+        <button class="fur-back" data-testid="furnish-back" onClick={() => host.putBack()}>
+          <b>Put it back</b>
+          <span>{back.price ? `${back.name}, ${dollars(back.price)}` : back.name}</span>
+        </button>
+      )}
       <div
         class="fur-tray"
         ref={tray}
@@ -127,7 +147,7 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
             {arranger.isNew
               ? 'Put it back'
               : carrying.cost
-                ? `Sell for ${dollars(carrying.cost / 2)}`
+                ? `Sell for ${dollars(fetches(carrying))}`
                 : 'Throw it out'}
           </p>
         ) : null}

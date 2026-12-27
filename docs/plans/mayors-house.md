@@ -60,6 +60,8 @@ The large part and the risk, so it was tried before anything else (below: "The t
 - **Whatever was last touched is still in hand:** a drag on the bare floor moves that. *Held in both hands a phone's far side is out of
   reach of a thumb; this way it never has to go there.*
 - **The tray** is a column at the right, sideways, and a strip at the foot, upright: drag a thing out of it into the room, or tap it. Dragged back on to the tray, it is sold.
+- **Sold by a slip of the thumb?** "Put it back" stands under the money, with what the thing fetched: one press, and it is where it stood, on if it was on, for exactly that
+  much. As long as one arranges, for up to eight sales, the latest first; Ctrl+Z and U do the same.
 - What there isn't the money or the room for is grey in the tray, and says which it is when it is touched.
 - Everything stands on a grid too fine to notice (12.5 cm) and at right angles.
 - Rugs lie under things. What hangs on a wall slides along the walls: later.
@@ -115,7 +117,7 @@ A friend who looks in through a region sees a copy of the city: the house is the
 | | |
 | --- | --- |
 | **State** | `Civic.home` on the house, and none anywhere else: what has been done to it, how often it was put straight, the things (which, where, which way: whole numbers), the ducks. A city without one hashes, saves and plays as before. |
-| **Commands** | `placeBuilding` (free, one a city, from 2,000 residents), `homeDo` (the slide, the pond, put it straight), `homePut` (buy a thing or move one), `homeSell`, `ringBell`, `slideDown` (changes nothing: it is how friends hear of it). The sim checks all of it: that the thing exists, fits, stands on nobody's toes and is paid for. |
+| **Commands** | `placeBuilding` (free, one a city, from 2,000 residents), `homeDo` (the slide, the pond, put it straight), `homePut` (buy a thing or move one, or with `back` have one back that was just sold, for what it fetched), `homeSell`, `ringBell`, `slideDown` (changes nothing: it is how friends hear of it). The sim checks all of it: that the thing exists, fits, stands on nobody's toes and is paid for. |
 | **Save** | 37. The migration adds nothing. `Civic.home` is checked on loading, thing by thing. |
 | **Protocol** | 18: five commands and a building an older page doesn't know. |
 | **Undo** | Takes back the house while nobody has bought anything for it. What is bought is sold, not undone. |
@@ -162,6 +164,8 @@ bell through a region.
   Something looks otherwise? A test says so, and `node scripts/dev/homepictures.mjs` takes them again.
 - *A call, a second finger, the page put away:* what was in the air is where it was, and nothing was bought.
 - *A friend's rider comes down the slide in their shirt's colour*, up to four one after the other. On foot they are to be seen already, so there is only the splash.
+- *The house remembers its last eight sales* (`Home.sold`), so that putting a thing back is an order like any other and every friend's city agrees. *Not the game's Undo*: that
+  copies the city at each step and refuses as soon as a friend has touched the same house. Who was moving a thing when it was sold doesn't buy it by that: it has to be said (`back`).
 - *Cleared away with somebody in it*, they are outside, with a word.
 - *A door for its own things*: nothing can be put where a door opens, or before the slide's mouth.
 - *Nobody can make it look like something else* (a player's own model): the slide begins at its window.
@@ -188,7 +192,7 @@ richest in it that it may have (a test does that).
 
 **Weak points**
 - Nobody has held the furnishing with a real thumb (see "The trial").
-- The tray's first opening still loses a moment (once 250 ms and once 83 on the iMac, 67 another time), though no picture is drawn, no shader is linked and none of our scripts takes
-  over 6 ms: it is the browser's own work on the tray, and what exactly a trace has yet to say. Buying and putting cost no frame.
-- What is sold is sold, for half: a thing dropped on the tray by mistake can't be had back.
+- The tray's first opening still loses a moment (250 and 83 ms on the iMac in one run, 67 ms in another), and **why isn't known**: no trace has been taken. No shader of ours is linked and
+  none of our scripts takes over 6 ms; the canvas keeps its size, and there is no blur behind the tray. That leaves the browser's own work: the sheet, laying out the tiles, or the graphics card
+  learning to draw them. Buying and putting cost no frame.
 - Two friends who pull at one thing at the same moment: it stands where the later one put it, and the other sees it go there.

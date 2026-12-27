@@ -1,5 +1,14 @@
 import { HOME, HOME_WORKS, straightCost, type HomeWork } from '../../data/home';
-import { fitsThere, HOME_KIND, HOME_ROOMS, ROOM_FULL, roomFor, type HomeThing } from '../../data/homeThings';
+import {
+  fetches,
+  fitsThere,
+  HOME_KIND,
+  HOME_ROOMS,
+  ROOM_FULL,
+  roomFor,
+  SOLD_ON,
+  type HomeThing,
+} from '../../data/homeThings';
 import { CIVIC } from '../../data/civic';
 import { fail, ok, type Command, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
@@ -20,6 +29,8 @@ export interface Home {
   /** How often it has been put straight. (It leans the other way each time.) */
   straight: number;
   things: HomeThing[];
+  /** What was sold last, the latest at the end: it can be had back for what it fetched. */
+  sold: Pick<HomeThing, 'n' | 'kind'>[];
   /** The number the next thing gets. */
   next: number;
   /** Friends who have rung the bell, by their numbers in the city: a duck each. */
@@ -34,6 +45,7 @@ export const newHome = (): Home => ({
     { n: 1, kind: 'oldchair', room: 0, x: 26, z: 24, turn: 1 },
     { n: 2, kind: 'oldbed', room: 1, x: 20, z: 24, turn: 0 },
   ],
+  sold: [],
   next: 3,
   ducks: [],
 });
@@ -47,6 +59,7 @@ export const copyHome = (h: Home): Home => ({
   ...h,
   did: [...h.did],
   things: h.things.map((t) => ({ ...t })),
+  sold: h.sold.map((t) => ({ ...t })),
   ducks: [...h.ducks],
 });
 
@@ -97,7 +110,10 @@ export function homeDo(sim: Sim, cmd: Extract<Command, { type: 'homeDo' }>, dryR
   return ok(cost);
 }
 
-/** Buy a thing and put it somewhere, or (`n`) put one that is there somewhere else (`homePut`). */
+/**
+ * Buy a thing and put it somewhere, or (`n`) put one that is there somewhere else, or (`back`) have one back that was only
+ * just sold: it costs what it fetched, so that in the end it was never gone (`homePut`).
+ */
 export function homePut(
   sim: Sim,
   cmd: Extract<Command, { type: 'homePut' }>,
@@ -106,21 +122,26 @@ export function homePut(
   const home = homeOf(sim, cmd.civic);
   if (typeof home === 'string') return fail(home);
   const { n, room, x, z, turn } = cmd;
-  const had = n === undefined ? undefined : home.things.find((t) => t.n === n);
-  if (n !== undefined && !had) return fail('Somebody has sold it');
-  const kind = HOME_KIND.get(had?.kind ?? cmd.kind ?? '');
-  if (!kind || (!had && kind.old)) return fail('There is no such thing');
+  const had = n === undefined || cmd.back ? undefined : home.things.find((t) => t.n === n);
+  const again = cmd.back ? home.sold.find((t) => t.n === n) : undefined;
+  if (cmd.back && !again) return fail(SOLD_ON);
+  if (n !== undefined && !had && !again) return fail('Somebody has sold it');
+  const kind = HOME_KIND.get((had ?? again)?.kind ?? cmd.kind ?? '');
+  if (!kind || (!had && !again && kind.old)) return fail('There is no such thing');
   if ((!had || had.room !== room) && !roomFor(home.things, room, kind)) return fail(ROOM_FULL);
   if (!fitsThere(room, kind, { x, z, turn }, home.things, n)) return fail('There is something there already');
-  const cost = had ? 0 : kind.cost;
+  const cost = had ? 0 : again ? fetches(kind) : kind.cost;
   if (poor(sim, cost)) return fail('Not enough money');
   if (dryRun) return ok(cost);
+  const put = (had ?? again)?.n ?? home.next++;
   if (had) Object.assign(had, { room, x, z, turn });
   else {
-    home.things.push({ n: home.next, kind: kind.id, room, x, z, turn });
-    pay(sim, cmd.civic, cost);
+    home.things.push({ n: put, kind: kind.id, room, x, z, turn });
+    home.sold = home.sold.filter((t) => t !== again);
+    // (The house is worth the whole of it again, whatever was paid just now.)
+    sim.state.civics.get(cmd.civic)!.cost += kind.cost;
+    if (cost) sim.spend(cost, 'construction');
   }
-  const put = had?.n ?? home.next++;
   sim.civicLooks(cmd.civic);
   return ok(cost, { info: { n: put } });
 }
@@ -135,13 +156,15 @@ export function homeSell(
   if (typeof home === 'string') return fail(home);
   const at = home.things.findIndex((t) => t.n === cmd.n);
   if (at < 0) return fail('Somebody has sold it');
-  const cost = HOME_KIND.get(home.things[at]!.kind)?.cost ?? 0;
-  const back = Math.round(cost * HOME.sells);
+  const { n, kind } = home.things[at]!;
+  const k = HOME_KIND.get(kind)!;
+  const back = fetches(k);
   if (dryRun) return ok(-back);
   home.things.splice(at, 1);
+  home.sold = [...home.sold, { n, kind }].slice(-HOME.back);
   // (What it cost is no part of the house any more: else it would be paid back twice.)
   const c = sim.state.civics.get(cmd.civic)!;
-  c.cost = Math.max(0, c.cost - cost);
+  c.cost = Math.max(0, c.cost - k.cost);
   if (back) sim.earn(back, 'refunds');
   sim.civicLooks(cmd.civic);
   return ok(-back);
@@ -224,6 +247,7 @@ export function repairHomes(s: SimState): void {
       did: HOME_WORKS.filter((w) => Array.isArray(o.did) && o.did.includes(w)),
       straight: whole(o.straight, 0, 1e6) ? o.straight : 0,
       things,
+      sold: [],
       next: 1,
       ducks: [],
     };
@@ -236,7 +260,14 @@ export function repairHomes(s: SimState): void {
       if (!roomFor(home.things, room, k) || !fitsThere(room, k, { x, z, turn }, things)) continue;
       things.push({ n, kind, room, x, z, turn });
     }
-    home.next = 1 + things.reduce((m, t) => Math.max(m, t.n), whole(o.next, 1, 2e9) ? o.next - 1 : 0);
+    for (const t of Array.isArray(o.sold) ? o.sold : []) {
+      const known = [...things, ...home.sold].some((q) => q.n === t?.n);
+      if (!HOME_KIND.has(t?.kind) || !whole(t.n, 1, 1e9) || known) continue;
+      home.sold = [...home.sold, { n: t.n, kind: t.kind }].slice(-HOME.back);
+    }
+    home.next =
+      1 +
+      [...things, ...home.sold].reduce((m, t) => Math.max(m, t.n), whole(o.next, 1, 2e9) ? o.next - 1 : 0);
     for (const by of Array.isArray(o.ducks) ? o.ducks : [])
       if (whole(by, 1, 1e9) && !home.ducks.includes(by) && home.ducks.length < HOME.ducks)
         home.ducks.push(by);

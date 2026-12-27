@@ -80,8 +80,9 @@ export function checksum(sim: Sim): string {
     m.int(c.id);
     if (c.dig) for (const v of [FIND_IDS.indexOf(c.dig.find), c.dig.state, c.dig.free]) m.int(v);
     if (c.home) {
-      const { did, straight, things, next, ducks } = c.home;
+      const { did, straight, things, sold, next, ducks } = c.home;
       for (const v of [did.length, straight, next, things.length, ...ducks]) m.int(v);
+      for (const t of sold) for (const v of [t.n, HOME_KINDS.findIndex((k) => k.id === t.kind)]) m.int(v);
       for (const t of things)
         for (const v of [t.n, HOME_KINDS.findIndex((k) => k.id === t.kind), t.room, t.x, t.z, t.turn])
           m.int(v);

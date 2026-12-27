@@ -263,10 +263,11 @@ const CHECKS: Record<CommandType, Check> = {
       ? { type: 'homeDo', civic: c.civic, work: c.work as HomeWork | 'straight' }
       : BAD,
   homePut: (c) => {
-    const { civic, room, x, z, turn, n, kind } = c;
+    const { civic, room, x, z, turn, n, kind, back } = c;
     if (![civic, room, x, z, turn].every((v) => isInt(v) && Math.abs(v) < 1e9)) return BAD;
     const at = { room, x, z, turn } as { room: number; x: number; z: number; turn: number };
-    if (isInt(n)) return { type: 'homePut', civic: civic as number, n, ...at };
+    if (back !== undefined && !isBool(back)) return BAD;
+    if (isInt(n)) return { type: 'homePut', civic: civic as number, n, ...at, ...(back ? { back } : {}) };
     return typeof kind === 'string' && HOME_KIND.has(kind)
       ? { type: 'homePut', civic: civic as number, kind, ...at }
       : BAD;

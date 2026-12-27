@@ -915,7 +915,7 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       const id = homeIn(s)?.id ?? civic();
       return r.int(3)
         ? { type, civic: id, kind: r.pick(HOME_KINDS).id, ...at }
-        : { type, civic: id, n: r.int(20), ...at };
+        : { type, civic: id, n: r.int(20), ...(r.int(2) ? { back: true } : {}), ...at };
     }
     case 'homeSell':
       return { type, civic: homeIn(s)?.id ?? civic(), n: r.int(20) };

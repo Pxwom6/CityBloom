@@ -136,6 +136,21 @@ test.describe('one thumb', () => {
     await expect.poll(async () => JSON.stringify(await bag())).not.toBe(JSON.stringify(stands));
     await settled();
 
+    // Dropped on the tray by mistake: one press, and it is where it was, for what it fetched.
+    const mine = await bag();
+    const shelf = (await page.getByTestId('furnish-tray').boundingBox())!;
+    await finger.drag([await at('beanbag'), { x: shelf.x + 60, y: shelf.y + 120 }], 12);
+    await expect.poll(async () => (await kept(page)).some((t) => t.kind === 'beanbag')).toBe(false);
+    const back = page.getByTestId('furnish-back');
+    await expect(back).toHaveText(/Put it back\s*Bean bag, \$125/);
+    await nothingCovered(page, 'something sold');
+    const size = (await back.boundingBox())!;
+    expect(Math.min(size.width, size.height)).toBeGreaterThanOrEqual(44);
+    await back.tap();
+    await expect(back).toHaveCount(0);
+    await expect.poll(async () => (await kept(page)).find((t) => t.kind === 'beanbag') ?? null).toEqual(mine);
+    await settled();
+
     // What costs more than there is: it is said, and nothing is bought.
     const n = (await kept(page)).length;
     const dear = page.getByTestId('furnish-bones');

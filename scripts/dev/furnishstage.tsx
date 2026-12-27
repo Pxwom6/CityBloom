@@ -69,6 +69,9 @@ const host: FurnishRoom = {
   whyNot: (k) => (k.cost > (full ? 90_000 : 9_000) ? 'Not enough money for that yet.' : null),
   fit: (w, h, free) => view.resize(w, h, free),
   end: () => void log.push('done'),
+  // (What is sold here is sold: having it back is the game's to try.)
+  back: null,
+  putBack: () => undefined,
   room: up ? 1 : 0,
   things: () => things,
   remake(more) {

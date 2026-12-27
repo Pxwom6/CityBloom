@@ -166,6 +166,61 @@ describe('what is in it', () => {
     expect(must(sim, put(id, 'cat', 4, 36)).info!.n).toBe(4);
   });
 
+  it('sold by a slip of the thumb, it is had back for what it fetched, as if nothing had happened', () => {
+    const { sim, id, home } = housed();
+    const n = must(sim, put(id, 'sofa', 4, 36)).info!.n as number;
+    const [cash, worth, things] = [
+      sim.state.treasury,
+      homeIn(sim.state)!.cost,
+      structuredClone(home().things),
+    ];
+    const back = { type: 'homePut', civic: id, n, back: true, room: 0, x: 4, z: 36, turn: 0 } as const;
+    expect(why(sim, back)).toBe('The shop has sold it on');
+    must(sim, { type: 'homeSell', civic: id, n });
+    // (Only for whoever says so: a friend who was moving it when it went doesn't buy it by that.)
+    expect(why(sim, { type: 'homePut', civic: id, n, room: 0, x: 8, z: 14, turn: 3 })).toBe(
+      'Somebody has sold it',
+    );
+    expect(must(sim, back).info!.n).toBe(n);
+    expect([sim.state.treasury, homeIn(sim.state)!.cost, home().things]).toEqual([cash, worth, things]);
+    // Once.
+    expect(why(sim, back)).toBe('The shop has sold it on');
+    expect(home().sold).toEqual([]);
+    // The old bed as well, which was worth nothing; and what the money for is gone stays in the shop.
+    must(sim, { type: 'homeSell', civic: id, n: 1 });
+    must(sim, { type: 'homePut', civic: id, n: 1, back: true, room: 0, x: 26, z: 24, turn: 1 });
+    must(sim, { type: 'homeSell', civic: id, n });
+    const left = (n: number) =>
+      sim.dispatch({ type: 'cheat', cheat: 'addMoney', amount: n - sim.state.treasury });
+    left(HOME_KIND.get('sofa')!.cost / 2 - 1);
+    expect(why(sim, back)).toBe('Not enough money');
+    left(HOME_KIND.get('sofa')!.cost / 2);
+    must(sim, back);
+    expect(sim.state.treasury).toBe(0);
+  });
+
+  it('the shop keeps the last few for them, and no more', () => {
+    const { sim, id, home } = housed();
+    const ns = Array.from({ length: HOME.back + 2 }, () => {
+      const n = must(sim, put(id, 'chair', 0, 0)).info!.n as number;
+      must(sim, { type: 'homeSell', civic: id, n });
+      return n;
+    });
+    expect(home().sold.map((t) => t.n)).toEqual(ns.slice(2));
+    const back = (n: number): Command => ({
+      type: 'homePut',
+      civic: id,
+      n,
+      back: true,
+      room: 0,
+      x: 0,
+      z: 0,
+      turn: 0,
+    });
+    expect(why(sim, back(ns[1]!))).toBe('The shop has sold it on');
+    must(sim, back(ns[2]!));
+  });
+
   it('stands on nobody’s toes, in no wall, and not before the door; a rug lies under things', () => {
     const { sim, id } = housed();
     must(sim, put(id, 'table', 10, 10));
@@ -263,6 +318,7 @@ describe('what becomes of it', () => {
     const { sim, id } = housed();
     must(sim, { type: 'homeDo', civic: id, work: 'slide' });
     must(sim, put(id, 'piano', 0, 0, 3));
+    must(sim, { type: 'homeSell', civic: id, n: 1 });
     const back = Sim.fromSave(packed(sim));
     expect(homeIn(back.state)!.home).toEqual(homeIn(sim.state)!.home);
     expect(back.hash()).toBe(sim.hash());
@@ -292,10 +348,20 @@ describe('what becomes of it', () => {
         { n: 12, kind: 'cat', room: 0, x: 0, z: 0, turn: 0 },
         null,
       ],
+      // (One that stands there again, one nobody makes, one twice, and no number at all.)
+      sold: [
+        { n: 3, kind: 'sofa' },
+        { n: 20, kind: 'throne' },
+        { n: 21, kind: 'cat' },
+        { n: 21, kind: 'cat' },
+        { kind: 'cat' },
+        null,
+      ],
     };
     const mended = homeIn(Sim.fromSave(packed(sim)).state)!.home!;
     expect(mended.did).toEqual(['pond']);
-    expect([mended.straight, mended.ducks, mended.next]).toEqual([0, [3], 13]);
+    expect([mended.straight, mended.ducks, mended.next]).toEqual([0, [3], 22]);
+    expect(mended.sold).toEqual([{ n: 21, kind: 'cat' }]);
     expect(mended.things.map((t) => t.n)).toEqual([1, 2, 3, 12]);
     for (const v of [null, 7, 'house']) {
       c.home = v;

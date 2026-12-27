@@ -4595,4 +4595,5 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *A tap puts things too*: some thumbs would sooner point than pull. With something in hand, only what is really under the finger is picked up instead.
 - *The tray's pictures come along on one sheet* (52 KB, with the tray): drawn on the spot they cost ten frames.
 - *A call or a second finger undoes what is in the air*, never does it: nobody pays for something they were still carrying.
+- *A sale can be had back while one arranges, for what it fetched*: nothing is lost for good by a slip of the thumb. The house remembers its last eight sales, so every friend's city agrees.
 - *`slideDown` is a command that changes nothing*: it is how friends who look from the map get to see who comes down.

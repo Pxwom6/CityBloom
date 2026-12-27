@@ -373,6 +373,7 @@ export class RoomStage {
     },
     redo: (opened: Opened, was: Carried) => s.redo(opened, was),
     play: (name: RoomSound, note = 0) => s.sound(name, note),
+    press: (toy: number) => s.press(toy),
     refit: () => s.refit(),
     rest: () => s.rest(),
     notify: () => s.notify(),
@@ -954,12 +955,17 @@ export class RoomStage {
     return pair && this.view!.toys[pair.with]?.on ? pair : undefined;
   }
 
-  private use(i: number, aloud = true): void {
-    const toy = this.opened!.built.toys[i]!;
-    if (this.home?.tapped(toy.name)) return;
+  /** On or off, for everybody in here. */
+  private press(i: number): boolean {
     const on = this.view!.press(i);
     this.heard(i, on);
     this.company?.touched(i, on);
+    return on;
+  }
+  private use(i: number, aloud = true): void {
+    const toy = this.opened!.built.toys[i]!;
+    if (this.home?.tapped(toy.name)) return;
+    const on = this.press(i);
     const both = on ? this.paired(i) : undefined;
     // (By foot nothing is said, but for what two have done together.)
     if (both) this.say({ toy: i }, '', this.next(`pair:${i}`, both.says));

@@ -177,8 +177,11 @@ describe('the High Street as it is drawn', () => {
     };
     return { fx, frame, world, camera, mid };
   };
-  const matrix = (fx: HighEffects, name: string) =>
-    (fx.group.getObjectByName(name) as InstancedMesh).instanceMatrix.array;
+  /** How many of them are drawn by themselves. */
+  const count = (fx: HighEffects, name: string) => {
+    const mesh = fx.group.getObjectByName(name) as InstancedMesh;
+    return mesh.visible ? mesh.count : 0;
+  };
 
   it('shows as much as is paid for', () => {
     for (let step = 1; step <= HIGH_STEPS; step++) {
@@ -206,8 +209,10 @@ describe('the High Street as it is drawn', () => {
     const { fountain } = plan;
     const seg = plan.pieces[0]!.seg;
     const long = world.net.curve(seg).length;
-    const home = [...matrix(fx, 'high-tables')];
-    const up = [...matrix(fx, 'high-bollards')];
+    // (Whatever is where it belongs is drawn with all that stands still.)
+    const moving = () => ['high-tables', 'high-bollards'].map((n) => count(fx, n));
+    expect(moving()).toEqual([0, 0]);
+    const still = fx.stats.triangles;
     flow.movers.push({
       ...{ gone: false, kind: 'fire', leg: 0, t: fountain!.s, x: fountain!.x, z: fountain!.z },
       legs: [{ seg, s0: 0, s1: long }],
@@ -217,14 +222,18 @@ describe('the High Street as it is drawn', () => {
     expect(fx.fountainUp).toBe(false);
     const near = plan.tables.findIndex((t) => t.piece === 0 && Math.abs(t.s - fountain!.s) < 6);
     expect(fx.hop(near)).toBe(1);
+    expect(count(fx, 'high-tables')).toBe(plan.tables.filter((_, i) => fx.hop(i) > 0).length);
+    expect(fx.stats.triangles).toBeLessThan(still);
     // (Not the ones at the far end, nor a street's bollards nobody drives at.)
     const far = plan.tables.findIndex((t) => t.piece !== 0 || Math.abs(t.s - fountain!.s) > 14);
     if (far >= 0) expect(fx.hop(far)).toBe(0);
     flow.movers.length = 0;
     frame(2);
     expect(fx.sunk).toBe(0);
-    expect([...matrix(fx, 'high-tables')]).toEqual(home);
-    expect([...matrix(fx, 'high-bollards')]).toEqual(up);
+    expect(moving()).toEqual([0, 0]);
+    expect(plan.tables.some((_, i) => fx.hop(i) > 0)).toBe(false);
+    expect(plan.bollards.every((_, i) => fx.bollardUp(i))).toBe(true);
+    expect(fx.stats.triangles).toBe(still);
   });
 
   it('is a few thousand triangles from a rooftop, on a phone, and more only where one stands', () => {

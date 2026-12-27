@@ -67,6 +67,7 @@ export const NOON = { from: 12, lasts: 1.6 };
 
 const WARM = new Color('#ffce7d').convertLinearToSRGB();
 const STRING = new Color('#f1e8d6');
+const WHITE = new Color('#ffffff');
 
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
@@ -297,7 +298,6 @@ export class HighEffects {
       const shades = models.SHADES.map((_, i) => [models.table(i), thin.table(i)] as const);
       which.tables = plan.tables.map((t) => things.put(...shades[t.shade]!, t, t.yaw));
       this.tables = new Many(models.tableGeometry(), this.tints, plan.tables.length, 'high-tables');
-      for (const [i, t] of plan.tables.entries()) this.tables.colour(i, models.SHADES[t.shade]!);
       this.group.add(this.tables.mesh);
       this.aside = new Float32Array(plan.tables.length).fill(-1);
       if (plan.fountain) {
@@ -326,7 +326,6 @@ export class HighEffects {
       const [post, postThin] = [models.bollard(), thin.bollard()];
       which.posts = plan.bollards.map((b) => things.put(post, postThin, b, 0));
       this.posts = new Many(models.plain(post), this.tints, plan.bollards.length, 'high-bollards');
-      plan.bollards.forEach((_, i) => this.posts!.colour(i, STRING));
       this.group.add(this.posts.mesh);
       this.down = new Float32Array(plan.bollards.length).fill(-1);
     }
@@ -451,30 +450,29 @@ export class HighEffects {
       was < 0 ? want : was + Math.max(-dt * rate, Math.min(dt * rate, want - was));
     if (this.tables) {
       for (const [i, t] of plan.tables.entries()) {
-        const was = this.aside[i]!;
-        const now = ease(was, near(t, WAY.table) ? 1 : 0, 3.2);
-        if (now === was) continue;
+        const now = ease(this.aside[i]!, near(t, WAY.table) ? 1 : 0, 3.2);
         this.aside[i] = now;
+        // (Where it belongs it is one of all those that stand still.)
         this.standing?.gone(this.which.tables[i]!, now > 0);
+        if (now <= 0) continue;
         const k = now * 0.75;
         // (A hop: up, and down a little further out.)
         const up = still ? 0 : Math.sin(Math.min(1, now) * Math.PI) * 0.34;
         const lean = still ? 0 : Math.sin(now * Math.PI * 2) * 0.12;
-        // (Where it belongs it is one of all those that stand still: of no size here.)
-        this.tables.at.place(i, t.x + t.out.x * k, t.y + up, t.z + t.out.z * k, t.yaw, lean, 0, +(now > 0));
+        const n = this.tables.add(models.SHADES[t.shade]!);
+        this.tables.at.place(n, t.x + t.out.x * k, t.y + up, t.z + t.out.z * k, t.yaw, lean);
       }
-      this.tables.send(this.aside.some((k) => k > 0));
+      this.tables.send();
     }
     if (this.posts) {
       for (const [i, b] of plan.bollards.entries()) {
-        const was = this.down[i]!;
-        const now = ease(was, !this.shut || near(b, WAY.bollard) ? 1 : 0, 2.6);
-        if (now === was) continue;
+        const now = ease(this.down[i]!, !this.shut || near(b, WAY.bollard) ? 1 : 0, 2.6);
         this.down[i] = now;
         this.standing?.gone(this.which.posts[i]!, now > 0);
-        this.posts.at.place(i, b.x, b.y - 1.02 * now, b.z, 0, 0, 0, +(now > 0 && now < 1));
+        // (Right down, it is under the street.)
+        if (now > 0 && now < 1) this.posts.at.place(this.posts.add(STRING), b.x, b.y - 1.02 * now, b.z, 0);
       }
-      this.posts.send(this.down.some((k) => k > 0 && k < 1));
+      this.posts.send();
     }
     if (plan.busker) this.parted = ease(this.parted, near(plan.busker, WAY.people + 5) ? 1 : 0, 1.8);
     if (this.basin && plan.fountain) {
@@ -515,12 +513,12 @@ export class HighEffects {
   ): void {
     const wet = f.look.kind === 'storm' || f.look.kind === 'rain' ? 1 - 0.65 * f.look.strength : 1;
     const here = bustle(hour) * wet;
+    this.rank(plan);
     const { crowd, order } = this;
     // (A long market would have them all behind its stalls: each kind has its share, and passes on what it doesn't need.)
     const most = LOOKS[this.quality].people;
     let left = 0;
     const share = (k: number) => (left += Math.round(most * k));
-    this.rank(plan);
     share(SHARE.ring);
     const shirt = (n: number) => SHIRTS[Math.floor(hash2(n, 5, 61) * SHIRTS.length)]!;
     const size = (n: number) => (hash2(n, 6, 61) < 0.18 ? 0.7 : 0.94 + hash2(n, 7, 61) * 0.12);
@@ -693,23 +691,28 @@ class Many {
   readonly mesh: InstancedMesh;
   readonly at: Sent;
   private readonly tint: Sent;
+  private n = 0;
 
   constructor(geometry: BufferGeometry, material: Material, n: number, name: string) {
     this.mesh = new InstancedMesh(geometry, material, Math.max(1, n));
     this.mesh.setColorAt(0, new Color(1, 1, 1));
-    this.mesh.count = n;
+    this.mesh.count = 0;
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = this.mesh.receiveShadow = true;
     this.mesh.name = name;
     this.at = new Sent(this.mesh.instanceMatrix);
     this.tint = new Sent(this.mesh.instanceColor!);
   }
-  colour(i: number, c: Color): void {
-    this.tint.colour(i * 3, c);
+  /** One more of them this frame, in this colour: which one it is. */
+  add(c: Color): number {
+    this.tint.colour(this.n * 3, c);
+    return this.n++;
   }
-  /** Is any of them to be seen? */
-  send(any: boolean): void {
-    this.mesh.visible = any;
+  /** That was all of them. */
+  send(): void {
+    this.mesh.count = this.n;
+    this.mesh.visible = this.n > 0;
+    this.n = 0;
     this.at.send();
     this.tint.send();
   }
@@ -800,11 +803,12 @@ class ClockWork {
 
   /** `noon`: how far it is through its round, or null. */
   update(hour: number, noon: number | null, near: boolean, still: boolean): void {
-    for (const [i, part] of [hour % 1, (hour % 12) / 12].entries()) {
-      const { out, long, wide } = models.HANDS[i]!;
-      this.hands.at.place(i, 0, 0, 0, 0, 0, -part * Math.PI * 2, out, long, wide);
-    }
-    this.hands.send(near);
+    if (near)
+      for (const [i, part] of [hour % 1, (hour % 12) / 12].entries()) {
+        const { out, long, wide } = models.HANDS[i]!;
+        this.hands.at.place(this.hands.add(WHITE), 0, 0, 0, 0, 0, -part * Math.PI * 2, out, long, wide);
+      }
+    this.hands.send();
     // (Shut, its doors are painted on: `clockShut`.)
     for (const m of [...this.doors, this.hole]) m.visible = near && noon !== null;
     this.out.visible = near && noon !== null;

@@ -675,6 +675,11 @@ thumb pushed in each tenth of a second. It is the way of the carousel ("The same
   (`e2e-xb/dodgems.spec.ts`, and the `park` section of the cross-browser run; Firefox runs both on GitHub).
 - **Seen from outside.** Everybody else in the city hears the same words, so in the street and on the map the cars go as they really go,
   hats and all, for the price of the same reckoning: no word more is sent for them.
+- **What it costs:** nothing in the save or the sim. Cars, hats and hen are 21,000 triangles in two draws; reckoning a whole round takes
+  12 ms, and whoever looks on 0.02 ms a picture. Getting on, the longest wait with the processor five times slower was 218, 285 and 299 ms,
+  turn about with the teacups' 315 and the carousel's 480 (on the iMac, others at work beside it: the order counts, not the numbers).
+  After eight rounds in a row the page holds what it held after the fourth. The first download is the same to the kilobyte.
+  Pictures: `docs/screenshots/park-rides/dodgems.jpg`.
 
 ### All eight, one after another
 

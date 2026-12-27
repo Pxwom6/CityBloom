@@ -7,6 +7,7 @@ import { RIM } from '../../render/dig/teapotBody';
 import { DEEPEST } from '../../render/dig/pit';
 import type { Offer, StreetHost } from '../parts';
 import type { Down, FindPlay, Mate } from './find';
+import { Peek } from './teapotPeek';
 import { potSound } from './teapotSounds';
 
 /**
@@ -27,6 +28,8 @@ export const OPEN = 6.5;
 const POUR = { long: 3.1, each: 0.075, full: 1.4, empty: 0.72, slurps: 1.5 };
 /** One sees it, and then one is told (s). */
 const PAUSE = 0.7;
+/** The lid is off, and so soon after one has a look in (s). */
+const LOOKS = 0.35;
 
 type Side = 'l' | 'r';
 const toward = (from: number, to: number, by: number): number =>
@@ -39,6 +42,9 @@ export class TeapotPlay implements FindPlay {
   private readonly down: Record<Side, number> = { l: -1, r: -1 };
   private open = -1;
   private splashed = false;
+  /** Until when a rope the player pulled is down: whoever helped has a look in. And when that is, and what is said. */
+  private mine = -1;
+  private peek: { at: number; words: string } | null = null;
   /** Since when it has been pouring (s), and how high the tea is to be. */
   private poured = Infinity;
   private level = COLD;
@@ -51,16 +57,20 @@ export class TeapotPlay implements FindPlay {
 
   constructor(
     private readonly street: StreetHost,
-    effects: DigEffects,
+    private readonly effects: DigEffects,
   ) {
     this.was = effects.find instanceof TeapotShow ? effects.find.rising : Infinity;
   }
 
-  /** The next of a list of words: each in its turn, once one has seen what they are about. */
-  private say(name: string, list: readonly string[]): void {
+  /** The next of a list of words: each in its turn. */
+  private next(name: string, list: readonly string[]): string {
     const n = this.said.get(name) ?? 0;
     this.said.set(name, n + 1);
-    this.soon = { words: list[n % list.length]!, at: this.clock + PAUSE };
+    return list[n % list.length]!;
+  }
+  /** (Once one has seen what they are about.) */
+  private say(name: string, list: readonly string[]): void {
+    this.soon = { words: this.next(name, list), at: this.clock + PAUSE };
   }
 
   frame(dt: number, o: Down): void {
@@ -78,6 +88,12 @@ export class TeapotPlay implements FindPlay {
       this.say('swim', POT_WORDS.swim);
     }
     this.inCup = inCup;
+    if (this.peek && this.clock >= this.peek.at) {
+      // (The pot is three floors high: from beside it one would hear of them, and never see them.)
+      if (!this.street.lens && !this.street.car) this.street.lens = new Peek(this.street, this.effects, this.peek.words); // prettier-ignore
+      this.peek = null;
+      this.street.game.drawNow();
+    }
     if (this.soon && this.clock >= this.soon.at) {
       this.street.say(this.soon.words);
       this.soon = null;
@@ -108,6 +124,7 @@ export class TeapotPlay implements FindPlay {
     if (mine) this.street.game.mates.here?.did(PART[side]);
     if (this.open > clock) return;
     down[side] = clock + HOLDS;
+    if (mine) this.mine = clock + HOLDS;
     const bus = this.street.sound();
     potSound(bus, 'lid', { gain: mine ? 1 : 0.8 });
     if (down.l <= clock || down.r <= clock) {
@@ -125,7 +142,9 @@ export class TeapotPlay implements FindPlay {
     this.splashed = false;
     potSound(bus, 'lid', { how: 1, after: 0.12 });
     potSound(bus, 'moles', { after: 0.5 });
-    this.say('open', POT_WORDS.open);
+    if (this.mine <= clock) return this.say('open', POT_WORDS.open);
+    this.peek = { at: clock + LOOKS, words: this.next('open', POT_WORDS.open) };
+    this.soon = null;
   }
 
   private lids(show: TeapotShow, dt: number, { me }: Down): void {
@@ -143,7 +162,8 @@ export class TeapotPlay implements FindPlay {
     if (this.splashed || !up || clock < this.open - OPEN + 2.4) return;
     this.splashed = true;
     const from = new Vector3(0, RIM.y + 0.5, 0).applyMatrix4(potAt(poseAt(Infinity)));
-    const to = new Vector3(me.x, me.y + 1.7, me.z);
+    const { lens } = this.street;
+    const to = lens instanceof Peek ? lens.from : new Vector3(me.x, me.y + 1.7, me.z);
     const far = Math.hypot(to.x - from.x, to.z - from.z);
     if (far > 14) return;
     potSound(this.street.sound(), 'plunge', { gain: 0.8 });

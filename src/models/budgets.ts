@@ -21,6 +21,7 @@ export const CIVIC_BUDGETS: Record<string, number> = {
   digbones: 7000,
   dighall: 7000,
   digship: 7000,
+  digteapot: 7000,
   digtram: 7000,
   domeshield: 3500,
   enrichment: 3000,

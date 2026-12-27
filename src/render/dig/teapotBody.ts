@@ -201,6 +201,12 @@ function painted(
   }
 }
 
+/** How wide a block and a tower are (half of it), and how high (m): four of each. */
+const SIZES = {
+  block: [[0.4, 1.02], [0.34, 0.72], [0.42, 0.88], [0.3, 1.16]],
+  tower: [[0.27, 1.9], [0.34, 1.34], [0.24, 1.6], [0.3, 2.02]],
+} as const; // prettier-ignore
+
 /** One place of the picture. */
 function sight(k: number, what: Sight): Soup {
   const s = new Soup();
@@ -230,9 +236,17 @@ function sight(k: number, what: Sight): Soup {
     for (const x of [-0.24, 0.02]) p(x, x + 0.14, G + 0.18, G + 0.34, pane, 0.045);
   }
   if (what === 'block' || what === 'tower') {
-    const [w, h] = what === 'block' ? [0.4, 1.02] : [0.3, 1.86];
+    // (No two that stand side by side as wide or as high as each other: it is a town, not a fence.)
+    const n = (k * 7) % 4;
+    const [w, h] = SIZES[what][n]!;
     p(-w, w, G, G + h, blue);
-    if (what === 'tower') p(-0.04, 0.04, G + h, G + h + 0.3, blue);
+    // A mast; a smaller floor on top; a roof to one side; a point.
+    if (what === 'tower') {
+      if (n === 0) p(-0.04, 0.04, G + h, G + h + 0.32, blue);
+      if (n === 1) p(-w * 0.55, w * 0.55, G + h, G + h + 0.26, blue);
+      if (n === 2) p(-w, w, G + h, G + h + 0.01, blue, 0.03, G + h + 0.3);
+      if (n === 3) for (const e of [-1, 1]) p(Math.min(0, e * w), Math.max(0, e * w), G + h, G + h + (e < 0 ? 0.01 : 0.26), blue, 0.03, G + h + (e < 0 ? 0.26 : 0.01)); // prettier-ignore
+    }
     for (let y = G + 0.16; y < G + h - 0.2; y += 0.3)
       for (const x of [-w + 0.09, w - 0.25]) p(x, x + 0.16, y, y + 0.16, pane, 0.045);
   }

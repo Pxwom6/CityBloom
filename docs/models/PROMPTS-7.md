@@ -43,3 +43,14 @@ A pirate ship on a lawn, leaning towards the road: a red-brown hull with a yello
 with striped sails, a smiling flag, and a blow-up flamingo at her bow. The doors are in a porch in her side. Before her
 lie two rows of waves cut out of plywood, a small beach with parasols, an anchor and a washing line.
 ```
+
+### Hall of the teapot (`digteapot.glb`)
+
+```text
+Citybloom model, following the model spec and style reference: Hall of the teapot. Save as digteapot.glb.
+Site 48 x 40 m (48 m along the road, 40 m deep); the front is on the road, facing -Z. Budget 7,000 triangles.
+A hall that is a giant's teapot under a knitted cosy as big as a house: red, yellow and blue stripes with zigzag edges and
+a white pom-pom. Its white spout comes out at one side and pours into a cup, its handle at the other. The doors are in a
+porch with a teapot lid for a roof; cups queue along the path. A teaspoon stands in a lump of sugar, and there is a
+biscuit, a milk jug that is a cow, and a piece of knitting still on its needles.
+```

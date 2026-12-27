@@ -4594,3 +4594,15 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *What slides takes its time* (`Turn.slow`): everything else in a room opens in a blink, which is right for a drawer and wrong for a barrel.
 - *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
   somebody in an open pit was told that something new stands there, and set down outside.
+- *The first hole of the ship has her pole in it, sprung up out of the ground with its flag*: a short pole in a hole said nothing from the map.
+- *A room is set out so that a phone held upright has nearly all of it in sight of the door* (`tests/inside/upright.ts` asks a room): two or three toys
+  by the side walls may want a step, none may be out of reach altogether.
+- *The teapot is held shut and let go*: a rub, a knock, a winch and a rope were taken, and a kettle that is about to whistle is something everybody has
+  waited for. There is no wrong moment: too soon costs a second, too late goes off by itself.
+- *The town on the pot is the player's own* (`FindShow.look`): asked for once, as the pot is made, from the page's own copy of the city, so nothing is
+  sent or saved, and a friend sees the same as they have the same city.
+- *Two ropes six steps apart hold for four seconds*: enough for two who shout, and for one who runs. A thing for two that one can't do at all is
+  a thing most players never see.
+- *Whoever sits in the cup is tea, and the cup is the way to be in it*: no rule, no seat and no message; the biscuit is a ramp, and the tea has a floor.
+- *A noise is measured before it is kept* (`peak` and loudness beside the street's own): the pot's moo, toot and slurp were louder than a bus's horn, and
+  its hiss couldn't be heard on a phone.

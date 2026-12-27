@@ -76,8 +76,8 @@ export class Steaming extends Bent {
     const tall = cam.aspect < 1;
     if (this.rises && (this.over || this.outFor > 0.8))
       return {
-        // (Upright it wants all the room there is: from over the lawn.)
-        eye: tall ? new Vector3(3, 6.4, -21) : new Vector3(6.5, -0.7, -10.2),
+        // (Upright it wants all the room there is: from over the lawn, past the diggers’ tent.)
+        eye: tall ? new Vector3(-5.5, 6.4, -21) : new Vector3(6.5, -0.7, -10.2),
         at: tall ? new Vector3(0.4, 0.4, 9) : new Vector3(-0.2, 0.5, 9),
       };
     if (this.piece < 0 || (this.over && !this.said)) return null;

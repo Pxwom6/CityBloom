@@ -57,7 +57,7 @@ export const FINDS: Readonly<Record<FindId, FindDef>> = {
     hall: 'digteapot',
     name: 'Hall of the teapot',
     blurb: 'A teapot, three floors high, and somebody has kept it warm. Bring a cup.',
-    drawn: false,
+    drawn: true,
   },
 };
 /** Those a city may stand on. */

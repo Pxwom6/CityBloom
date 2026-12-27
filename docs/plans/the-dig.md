@@ -94,12 +94,24 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   *Inside:* the big one brushes the small one, who brushes the smaller one, who brushes whoever stands on the spot. *For two:* one turns the
   handle and one is on the spot: a whole one has been found, with shoes on, and gets a rope, an arch and a label.
 
-**3. The teapot.** A giant's, blue and white, and still warm.
-- A spout; a handle; a lid with a knob; all of it, and steam comes out.
+**3. The teapot** (made). A giant's, blue and white, three floors high, and still warm. So whose is it, and when are they back?
+- *What comes out:* a warm trunk with a gold ring round it, a lump of sugar, and in it a spoon as tall as a lamp post; one large ear, a biscuit
+  with a bite out of it, a teabag, a rubber duck; something round that has landed and won't lie down, a cup with room for five, its saucer, a
+  brush for a very itchy back; and then a jug that is a cow, a shower cap (size: mole), and nothing but pot. When the last of the steam is let
+  go **it comes up on its own steam**, one hop after another, and its lid flies once round it like what it was taken for, and sits down on top.
+- *The picture on it* is of the player's own town: twenty of its buildings and what it is proud of, painted on in blue, each on the side it
+  stands on. A dig in another town has another pot.
 - *The paper:* "Elephant's trunk found" · "Elephant has one large ear" · "Elephant is a flying saucer" · "Milk?"
-- *Down there:* rub it and the picture on it comes out, a little at a time, and it is a picture of your own town. The lid takes two
-  to lift, or one and the diggers' winch: in there a family of moles is having a bath.
-- *The hall:* a cosy, knitted. A tap at the spout, a queue with cups, and once an hour somebody very big says "Ah" outside.
+- *With a thumb:* **hold it in, and let go.** The heaps steam. A thumb on a hole and the lump swells, hums and begins to whistle; let go, and it
+  flies. Too soon and it says pff. At the very last moment two go at once. Whoever can't let go at all has it go off under the thumb. A friend
+  by the same heap holds another hole shut, and it fills nearly twice as fast.
+- *Afterwards, and for two:* the lid has two ropes, six steps apart. One opens a chink ("Occupied!"); two, or one with quick legs, lift it right
+  off: four moles are having a bath, and splash whoever let the draught in. Pull at the spout and it bows and pours, a bit more into the cup each
+  time; one gets into that cup by way of the biscuit, and is tea. When it is full somebody very big drinks it. "Bit weak."
+- *The hall:* the pot in a cosy, knitted by all the grandmothers in town, its spout pouring into a cup, with a queue of cups to the door.
+  *Inside* the cosy the walls are knitted. There is a loose thread, and a whole stripe of the wall comes off with it; under it is the pot. A machine
+  that dunks a biscuit and has half of it left; a small teapot that is taken; a portrait of the owner as far as the knees, which goes on
+  upstairs. *For two:* one has the tap, and one holds the cup straight. "Say when." "When!" And a straw comes down that isn't theirs.
 
 **4. The 8:14** (made). A tram from 1911, polished, with the driver's lunch in it.
 - *What comes out:* two lamps, one of them on; a roof with a row of windows; seats and a bell with a note on it; all of it, with a bite out of
@@ -138,11 +150,11 @@ a city that has begun.
 One walks in by the ramp, or is set down at the edge of it from the card. The pit is really there: the lawn is cut out where it is, and
 its steps, planks and pieces are walked on and round like any building.
 
-**With a thumb, alone.** By a piece with earth on it the button says what one does to this find: "Brush", "Knock", "Wind", "Haul". The view leans in over
+**With a thumb, alone.** By a piece with earth on it the button says what one does to this find: "Brush", "Knock", "Wind", "Haul", "Hold". The view leans in over
 it, the stick is gone, and the whole picture is the finger's. Three to eight seconds a piece, five pieces or so in a state. A gleam, a *pling*,
 a word about what it is; "Next" goes to the next one, "Get up" stands up again. By mouse the same, by keys Space held.
-*Each find has a movement of its own (rub, tap, round and round, pull down), so that a friend's city is worth going down in. A button to hold down was the
-other idea, and no fun after two.*
+*Each find has a movement of its own (rub, tap, round and round, pull down, hold and let go), so that a friend's city is worth going down in. A button to
+hold down was the other idea, and no fun after two: what makes the teapot's worth holding is the moment one lets go.*
 
 **With friends.** Whatever one brushes free is free for all of them at that moment; each takes another piece, and a state goes twice as fast.
 The largest piece of each find has two sides, a brush for each; alone one does one side after the other. And then each find has its own thing for
@@ -240,4 +252,4 @@ two calls and 3,770. Her hall is 6,960 triangles near, 3,780 from further off an
 1. The rules, with their tests: place, commands, states, save 36, protocol 17.
 2. The gnomes from end to end: flag, four states, brush, hall, room. **Then pictures, before anything else is made.**
 3. The paper, the notices, by phone both ways up and by mouse; two friends.
-4. The other four: the tram, the digger and the ship are made; the teapot on `the-dig-2`.
+4. The other four: the tram, the digger, the ship and the teapot. All five are made.

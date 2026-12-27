@@ -1,8 +1,11 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { BuildingData } from '../src/sim/protocol';
 import { FINDS, type FindId } from '../src/data/dig';
 import { POT_WORDS } from '../src/data/digs/teapot';
+import { Goings, moves } from '../src/inside/motion';
+import { buildRoom } from '../src/inside/recipe';
+import room from '../src/models/recipes/inside/town/digteapot';
 import { toCity, type Seat } from '../src/render/dig/hole';
 import { DEEPEST } from '../src/render/dig/pit';
 import { angleOf, PLACES } from '../src/render/dig/teapotBody';
@@ -13,9 +16,11 @@ import type { DigEffects } from '../src/render/dig/show';
 import { standBy } from '../src/render/dig/where';
 import type { CivicData } from '../src/sim/protocol';
 import type { Down, Mate } from '../src/street/dig/find';
+import { Peek, PEEKS } from '../src/street/dig/teapotPeek';
 import { HOLDS, OPEN, PART, TeapotPlay } from '../src/street/dig/teapotPlay';
 import { STEAM, Steaming } from '../src/street/dig/teapotSteam';
 import type { StreetHost } from '../src/street/parts';
+import { outOfReach } from './inside/upright';
 
 /** The giant's teapot under the hill (docs/plans/the-dig.md): its steam, how it comes up, its lid, its cup and its hall. */
 
@@ -42,6 +47,7 @@ function street(friends: Mate[] = []) {
     sound: () => null,
     say: (t: string) => said.push(t),
     self: { heading: 0 },
+    lens: null as unknown,
     game: {
       lessMotion: false,
       drawNow: vi.fn(),
@@ -174,6 +180,7 @@ describe('how it comes up', () => {
     };
     const list = [put(3, 200, { def: 'R301', density: 3 }), put(3, 60, { def: 'R101', density: 1 }), put(14, 90, { def: 'I101', density: 1 }), put(7, 5_000, { def: 'R301', density: 3 })]; // prettier-ignore
     s.look({ buildings: new Map(list.map((b, i) => [i, b])) }, AT);
+    const kinds = s.picture;
     expect(s.picture).toHaveLength(PLACES);
     expect(s.picture[3]).toBe('tower');
     expect(s.picture[14]).toBe('works');
@@ -181,6 +188,10 @@ describe('how it comes up', () => {
     s.update(0.05, new PerspectiveCamera());
     expect(s.where('tower3')).not.toBeNull();
     expect(s.where('house3')).toBeNull();
+    // With towers and cottages all round it is a town and not a fence: high and low by turns.
+    const all = kinds.flatMap((_, k) => [put(k, 90, { def: 'R301', density: 3 }), put(k, 400, { def: 'R101', density: 1 })]); // prettier-ignore
+    s.look({ buildings: new Map(all.map((b, i) => [i, b])) }, AT);
+    s.picture.forEach((w, k) => expect(w, `${k}`).toBe(k % 2 ? 'tower' : 'house'));
     s.dispose();
   });
 });
@@ -194,15 +205,25 @@ describe('round it, once it stands there', () => {
   const play = (friends: Mate[] = []) => {
     const { host, did, said } = street(friends);
     const it = new TeapotPlay(host, { find: s, at: AT } as unknown as DigEffects);
+    const camera = new PerspectiveCamera(55, 844 / 390, 0.1, 500);
     const run = (secs: number, me = here) => {
-      for (let k = 0; k < secs * 30; k++) it.frame(1 / 30, down(friends, me));
+      for (let k = 0; k < secs * 30; k++) {
+        if (host.lens instanceof Peek) {
+          host.lens.frame(1 / 30);
+          // (The street puts it where one stands, and whoever has a look in has it from there.)
+          const p = toCity(AT, me.x, me.z);
+          camera.position.set(p.x, AT.y + me.y + 1.7, p.z);
+          host.lens?.aim(camera, 1 / 30);
+        }
+        it.frame(1 / 30, down(friends, me));
+      }
     };
     run(0.1);
     const go = (p: { x: number; z: number }) => {
       run(0.04, at(p));
       it.offer(p)!.go();
     };
-    return { it, did, said, run, go };
+    return { it, host, camera, did, said, run, go };
   };
   const [l, r] = [pullAt('l', 5.6), pullAt('r', 5.6)];
   const mate: Mate = { id: 4, ...l, way: 0 };
@@ -224,14 +245,14 @@ describe('round it, once it stands there', () => {
 
   it('lifts it for two, or for one with quick legs, and then the moles are at home', () => {
     for (const both of [true, false]) {
-      const { it: p, said, run, go } = play(both ? [mate] : []);
+      const { it: p, host, run, go } = play(both ? [mate] : []);
       if (both) p.heard(mate, PART.l);
       else go(l);
       run(1.8);
       go(r);
       run(1.5);
       expect(s.played.lift.open).toBe(1);
-      expect(said.at(-1)).toBe(POT_WORDS.open[0]);
+      expect((host.lens as Peek).said).toBe(POT_WORDS.open[0]);
       s.update(0.03, new PerspectiveCamera());
       expect(s.where('moles')).not.toBeNull();
       // While it is up there is nothing to pull at; and then it comes down by itself.
@@ -241,6 +262,54 @@ describe('round it, once it stands there', () => {
       s.update(0.03, new PerspectiveCamera());
       expect(s.where('moles')).toBeNull();
     }
+  });
+
+  it('has whoever helped look in over its rim, for as long as it takes, and nobody else', () => {
+    for (const orient of [844 / 390, 390 / 844]) {
+      const { host, camera, run, go } = play([mate]);
+      camera.aspect = orient;
+      camera.updateProjectionMatrix();
+      go(l);
+      run(1);
+      go(r);
+      run(2);
+      expect(host.lens).toBeInstanceOf(Peek);
+      // All four of them are in the picture, and the lid is over them, not before them.
+      s.update(0.03, camera);
+      const home = s.where('moles')!;
+      for (const [x, z] of [
+        [-0.72, -0.35],
+        [0.72, -0.3],
+        [-0.2, 0.55],
+        [0.42, 0.66],
+      ] as const) {
+        // prettier-ignore
+        const p = s.group.localToWorld(new Vector3(x, 0.9, z).applyMatrix4(home)).project(camera);
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y)), `${x}`).toBeLessThan(0.75);
+      }
+      run(PEEKS);
+      expect(host.lens).toBeNull();
+      run(OPEN);
+    }
+    // Two friends at it, and the player looks on from where they are.
+    const { it: p, host, said, run } = play([mate]);
+    p.heard(mate, PART.l);
+    p.heard({ ...mate, id: 5 }, PART.r);
+    run(2);
+    expect(host.lens).toBeNull();
+    expect(said.at(-1)).toBe(POT_WORDS.open[0]);
+    run(OPEN);
+  });
+
+  it('is enough of a look for whoever puts a finger on it', () => {
+    const { host, run, go } = play();
+    go(l);
+    go(r);
+    run(1.2);
+    (host.lens as Peek).press();
+    run(0.6);
+    expect(host.lens).toBeNull();
+    run(OPEN);
   });
 
   it('fills the cup a bit at a time, until somebody very big drinks it', () => {
@@ -298,5 +367,75 @@ describe('round it, once it stands there', () => {
     s.lookFrom({ x: 2, z: 0 });
     for (let k = 0; k < 90; k++) s.update(1 / 30, camera);
     expect(s.triangles).toBeLessThan(11_000);
+  });
+});
+
+describe('the hall of the teapot', () => {
+  const built = buildRoom(room);
+  const toy = (name: string) => built.toys.findIndex((t) => t.name === name);
+
+  it('has nothing out of a finger’s reach on a phone held upright, and most of it in sight of the door', () => {
+    const { toys, first, never } = outOfReach('digteapot');
+    expect(never).toEqual([]);
+    expect(first.length, first.join(', ')).toBeLessThanOrEqual(3);
+    expect(toys).toBeGreaterThanOrEqual(14);
+  });
+
+  it('has a cup that fills when one holds it and somebody else has the tap, and not otherwise', () => {
+    const [a, b] = [toy('the tap'), toy('the big cup')];
+    expect(built.toys[a]!.pair?.with).toBe(b);
+    expect(built.toys[b]!.pair?.with).toBe(a);
+    // Too far apart for one pair of feet.
+    const at = (i: number) => {
+      const { min, max } = built.toys[i]!.box;
+      return [(min[0] + max[0]) / 2, (min[2] + max[2]) / 2] as const;
+    };
+    expect(Math.hypot(at(a)[0] - at(b)[0], at(a)[1] - at(b)[1])).toBeGreaterThan(1.4);
+    /** How much of the straw there is, so long after both or one of them. */
+    const straw = built.parts.findIndex((p) => {
+      let [lo, hi] = [Infinity, -Infinity];
+      for (let i = 1; i < p.t.length; i += 3) [lo, hi] = [Math.min(lo, p.t[i]!), Math.max(hi, p.t[i]!)];
+      return hi > 5.5 && (p.toy === a || p.toy === b);
+    });
+    expect(straw).toBeGreaterThanOrEqual(0);
+    const seen = (which: readonly number[]) => {
+      const go = new Goings(built.toys, built.cues);
+      for (const i of which) go.press(i);
+      for (let k = 0; k < 90; k++) go.step(1 / 30);
+      let size = 0;
+      moves(
+        built.movers,
+        go,
+        { hour: 12, folds: built.walls.map(() => 0), h: built.h, calm: false },
+        (i, m) => {
+          if (i === built.parts[straw]!.mover) size = Math.hypot(m[0]!, m[1]!, m[2]!);
+        },
+      );
+      return size;
+    };
+    expect(seen([a])).toBeLessThan(0.01);
+    expect(seen([b])).toBeLessThan(0.01);
+    expect(seen([a, b])).toBeGreaterThan(0.99);
+  });
+
+  it('has a thread that comes off the wall stripe by stripe, and is back by the time it is over', () => {
+    const go = new Goings(built.toys, built.cues);
+    const i = toy('the loose thread');
+    const mine = built.parts.map((p, k) => (p.toy === i ? k : -1)).filter((k) => k >= 0);
+    const gone = () => {
+      const size: number[] = [];
+      moves(built.movers, go, { hour: 12, folds: built.walls.map(() => 0), h: built.h, calm: false }, (k, m) => (size[k] = Math.hypot(m[0]!, m[1]!, m[2]!))); // prettier-ignore
+      return mine.filter((k) => size[built.parts[k]!.mover]! < 0.01).length;
+    };
+    const still = gone();
+    go.press(i);
+    const counts: number[] = [];
+    for (let k = 0; k < 270; k++) {
+      go.step(1 / 30);
+      if (k % 15 === 14) counts.push(gone());
+    }
+    expect(Math.max(...counts)).toBeGreaterThanOrEqual(still + 6);
+    expect(counts[0]).toBeLessThan(still + 4);
+    expect(counts.at(-1)).toBe(still);
   });
 });

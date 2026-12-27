@@ -211,7 +211,10 @@ export class TeapotShow implements FindShow {
 
   /** The town it stands by is the one that is painted on it: each side of it has what one would see that way. */
   look(world: Pick<ClientWorld, 'buildings'>, at: Seat): void {
+    // (High and low by turns, as long as there are both: towers all round would be a fence.)
     const best = Array.from({ length: PLACES }, (): [Sight, number] => ['tree', 0]);
+    const wants = (k: number, what: Sight) =>
+      (what === 'tower' || what === 'block') === (k % 2 === 1) ? 12 : 1;
     for (const b of world.buildings.values()) {
       const p = toLot(at, b.x, b.z);
       const [x, z] = [p.x - POT.x, p.z - POT.z];
@@ -225,7 +228,8 @@ export class TeapotShow implements FindShow {
         const d = Math.abs(Math.atan2(Math.sin(a - angleOf(i)), Math.cos(a - angleOf(i))));
         if (d < off) [k, off] = [i, d];
       }
-      if (off < 0.3 && score > best[k]![1]) best[k] = [what, score];
+      const its = score * wants(k, what);
+      if (off < 0.3 && its > best[k]![1]) best[k] = [what, its];
     }
     this.town = best.map(([what]) => what);
     this.stale = true;

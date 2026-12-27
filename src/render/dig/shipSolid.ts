@@ -1,7 +1,7 @@
 import { Matrix4, Vector3 } from 'three';
 import { Solid } from '../../street/solid';
 import { DEEPEST } from './pit';
-import { BOW, GAP, half, MAST, MIZZEN, POOP, POOP_UP, poopRail, railAt, STERN } from './shipBody';
+import { BOW, GAP, half, MAST, MIZZEN, POOP, POOP_STAIR, POOP_STEPS, POOP_UP, poopRail, railAt, STERN } from './shipBody'; // prettier-ignore
 import { berth, homeOf, type Lie } from './shipPieces';
 import { PLANK } from './shipThings';
 import type { P } from './soup';
@@ -46,11 +46,17 @@ export function shipSolid(l: Lie): Solid {
   }
   const b = half(STERN);
   put(m, [STERN, -4, -b], [STERN, -4, b], [STERN, poopRail(STERN), b], [STERN, poopRail(STERN), -b]);
-  // The front of her poop, and a step up to it.
+  // The front of her poop, and the steps up to it.
   const w = half(POOP);
-  put(m, [POOP, 0, -w], [POOP, 0, w], [POOP, POOP_UP, w], [POOP, POOP_UP, -w]);
-  const step = POOP + 0.56;
-  put(m, [POOP, 0.42, 1.1], [step, 0.42, 1.1], [step, 0.42, -1.1], [POOP, 0.42, -1.1]);
+  // (In strips over the steps: a wall is as high all along as at its highest, and she leans.)
+  const s = POOP_STAIR;
+  const across = [-w, -s, -s / 2, 0, s / 2, s, w];
+  for (let k = 0; k + 1 < across.length; k++) {
+    const [a, b] = [across[k]!, across[k + 1]!];
+    put(m, [POOP, 0, a], [POOP, 0, b], [POOP, POOP_UP, b], [POOP, POOP_UP, a]);
+  }
+  for (const [far, up] of POOP_STEPS)
+    put(m, [POOP, up, s], [POOP + far, up, s], [POOP + far, up, -s], [POOP, up, -s]);
   if (l.deck < 1) return new Solid(out, { top: Infinity });
   for (const [x, z, half0, half1, y0, y1] of ABOUT) {
     const c = [[x - half0, z - half1], [x + half0, z - half1], [x + half0, z + half1], [x - half0, z + half1]] as const; // prettier-ignore

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeSave, encodeSave } from '../src/client/saves';
 import { CIVIC, CIVIC_DEFS } from '../src/data/civic';
@@ -11,6 +12,7 @@ import { Sim } from '../src/sim/sim';
 import { checksum } from '../src/sim/sync';
 import { digIn, digPrice, digSpot, dugOut, findOf, piecesIn, type Dig } from '../src/sim/systems/dig';
 import { TICKS_PER_HOUR, TICKS_PER_MONTH } from '../src/sim/time';
+import { BState } from '../src/sim/world/buildings';
 import type { Civic } from '../src/sim/world/civic';
 import { buildTown, connectPoint, newSim, road } from './helpers';
 
@@ -483,6 +485,30 @@ describe('saved', () => {
     const old = Sim.fromSave({ ...packed(sim), version: 35 });
     expect(old.hash()).toBe(sim.hash());
   });
+
+  it('an old city with a house that burned for ever comes up too, and is put right on the way', () => {
+    // (As an undo left it: alight, and on no list. `Sim.fromSave` sees to it, whatever version it comes from.)
+    const save = decodeSave(new Uint8Array(readFileSync('Saves/legacy/v34-coast.citybloom')));
+    expect(save.version).toBe(34);
+    const old = Sim.fromSave(save);
+    const home = [...old.state.buildings.values()].find((b) => b.state === BState.Active && b.pop > 0)!;
+    home.fire = 1;
+    old.state.burning = [];
+    for (const version of [34, 35, SAVE_VERSION]) {
+      const sim = Sim.fromSave({ ...packed(old), version });
+      expect(sim.state.version).toBe(SAVE_VERSION);
+      expect(sim.state.burning, `from ${version}`).toEqual([home.id]);
+      sim.advance(2 * TICKS_PER_MONTH);
+      const after = sim.state.buildings.get(home.id);
+      expect(!!after && after.fire > 0 && after.state === BState.Active).toBe(false);
+      checkInvariants(sim);
+      // And once it is one of today's, a dig is begun in it like in any other.
+      sim.testMode = true;
+      const at = digSpot(sim);
+      if (at) begin(sim);
+      expect(Sim.fromSave(packed(sim)).hash()).toBe(sim.hash());
+    }
+  }, 60_000);
 
   it('tampered with, it is a pit in a state there is, and the only one', () => {
     const base = open();

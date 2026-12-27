@@ -151,9 +151,12 @@ export function checkLinks(sim: Sim): void {
     if (g!.left !== b.id && g!.right !== b.id) bad(`lots ${b.id} are not its road's`);
     for (const id of b.bld) if (id && !s.buildings.has(id)) bad(`lots ${b.id} hold a building gone: ${id}`);
   }
+  // (A challenge from before City Life keeps two old faults of undo's, as its runs were recorded with them.)
+  const mended = !sim.asRecorded;
   const alight = new Set(s.burning);
   for (const b of s.buildings.values()) {
-    if (b.fire > 0 && !alight.has(b.id)) bad(`building ${b.id} burns and is on no list: it would for ever`);
+    if (mended && b.fire > 0 && !alight.has(b.id))
+      bad(`building ${b.id} burns and is on no list: it would for ever`);
     const l = blocks.get(b.block);
     if (!l?.bld.includes(b.id)) bad(`building ${b.id} is not on its lots ${b.block}`);
   }
@@ -172,7 +175,7 @@ export function checkLinks(sim: Sim): void {
   }
   // (More out than there are: a truck, an engine or an ambulance the building never has again.)
   for (const c of s.civics.values())
-    if (c.out !== (outs.get(c.id) ?? 0))
+    if (mended && c.out !== (outs.get(c.id) ?? 0))
       bad(`civic ${c.id} (${c.def}) counts ${c.out} out, and ${outs.get(c.id) ?? 0} are`);
   for (const t of s.transit.stops.values()) if (!segments.has(t.seg)) bad(`stop ${t.id} on a road gone`);
   // Ids are given out from `nextId` on: one still to come that is there already would be given twice.

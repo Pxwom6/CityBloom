@@ -3,7 +3,7 @@ import { POT_WORDS } from '../src/data/digs/teapot';
 import { pullAt } from '../src/render/dig/teapotPieces';
 import { digTown } from './digTown';
 import { closeContextsAfterEach, watchErrors } from './helpers';
-import { insets, ownersPhone } from './phone';
+import { insets, ownersPhone, touches } from './phone';
 import { openTown } from './smallTown';
 
 /**
@@ -54,13 +54,10 @@ test('the teapot is let go of, comes up, and has moles in it', async ({ page }) 
   await expect(act).toHaveText(/Hold/, { timeout: 60_000 });
   await act.tap();
   await expect(page.getByTestId('brush-count')).toHaveAttribute('data-out', '4');
-  const cdp = await page.context().newCDPSession(page);
+  const send = await touches(page);
   const { width: w, height: h } = page.viewportSize()!;
   const thumb = (type: 'touchStart' | 'touchEnd') =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: type === 'touchStart' ? [{ x: w / 2, y: h / 2, id: 1 }] : [],
-    });
+    send(type, type === 'touchStart' ? [{ x: w / 2, y: h / 2, id: 1 }] : []);
   /** How much steam there is behind the thumb. */
   const behind = () =>
     page.evaluate(() => {

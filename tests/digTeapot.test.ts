@@ -1,4 +1,4 @@
-import { PerspectiveCamera, Vector3 } from 'three';
+import { Color, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import type { BuildingData } from '../src/sim/protocol';
 import { FINDS, type FindId } from '../src/data/dig';
@@ -11,7 +11,7 @@ import { DEEPEST } from '../src/render/dig/pit';
 import { PLACES } from '../src/render/dig/teapotBody';
 import { CUP_AT, heapAt, LID, lidAt, POPS, poseAt, POT, potAt, POURS, pullAt, RAMP, SHUT, SUNK, tipOf } from '../src/render/dig/teapotPieces'; // prettier-ignore
 import { COLD, POT_COST, TeapotShow } from '../src/render/dig/teapotShow';
-import { CUP } from '../src/render/dig/teapotThings';
+import { crockery, CUP } from '../src/render/dig/teapotThings';
 import type { DigEffects } from '../src/render/dig/show';
 import { standBy } from '../src/render/dig/where';
 import type { CivicData } from '../src/sim/protocol';
@@ -338,6 +338,26 @@ describe('round it, once it stands there', () => {
     expect(most).toBeLessThan(CUP.h);
     run(3);
     expect(s.played.level).toBeLessThan(COLD);
+  });
+
+  it('has a lump of sugar in the cup that shows nowhere through its side', () => {
+    for (const slim of [false, true]) {
+      const { pos, col } = crockery(slim).cup.soup;
+      // (All that is as white as sugar is near the middle, or within the side as it is up there.)
+      const white = new Color('#e4ebf2');
+      const n = slim ? 14 : 22;
+      const side = (y: number) => (y < 0.42 ? 0.86 : y < 0.95 ? 1.3 + ((y - 0.42) / 0.53) * 0.38 : 1.68);
+      let seen = 0;
+      for (let i = 0; i < pos.length; i += 3) {
+        if (Math.hypot(col[i]! - white.r, col[i + 1]! - white.g, col[i + 2]! - white.b) > 0.004) continue;
+        const [x, y, z] = [pos[i]!, pos[i + 1]!, pos[i + 2]!];
+        seen++;
+        expect(Math.hypot(x, z), `${slim ? 'phone' : 'high'}: at ${y.toFixed(2)}`).toBeLessThan(
+          side(y) * Math.cos(Math.PI / n) - 0.01,
+        );
+      }
+      expect(seen).toBeGreaterThan(40);
+    }
   });
 
   it('has a cup one can walk up to and get into, and out of, whatever is in it', () => {

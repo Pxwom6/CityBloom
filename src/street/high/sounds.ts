@@ -94,8 +94,10 @@ export const HIGH_SOUNDS = {
     k.bell(0, 2637, 0.16, 0.9);
   },
   drum(k: Kit) {
-    k.tone(0, { f: line(0, 190, 0.07, 92), gain: 0.55, d: 0.16 });
-    k.puff(0, { colour: 'pink', f: 1700, q: 0.7, gain: 0.25, d: 0.05 });
+    // (The skin of it, and the stick: a phone plays next to nothing of the drum below them.)
+    k.tone(0, { f: line(0, 190, 0.07, 92), gain: 0.4, d: 0.16 });
+    k.tone(0, { f: line(0, 620, 0.05, 400), type: 'triangle', gain: 0.3, d: 0.09 });
+    k.puff(0, { colour: 'pink', f: 1500, q: 0.7, gain: 0.8, d: 0.06 });
   },
   /** Off the beat: one hits one's own thumb. */
   clonk(k: Kit) {
@@ -113,6 +115,12 @@ export const HIGH_SOUNDS = {
 } satisfies Record<string, (k: Kit) => void>;
 export type HighSoundName = keyof typeof HIGH_SOUNDS;
 
+/** Brought to where the street's own noises lie (−25 to −36 dB as an ear weighs them, `streetCheck.ts`), as measured. */
+export const HIGH_TRIM: Partial<Record<HighSoundName, number>> = {
+  ...{ clap: 7, munch: 3, creak: 2.6, hello: 2, kick: 1.7, goose: 1.5 },
+  ...{ lamp: 0.7, bath: 0.75, snowman: 0.75, bong: 0.6, till: 0.6, ting: 0.5 },
+};
+
 let nth = 0;
 /** `after` so many seconds; `how`: 0 to 1; `gain`: 1 is right beside the player; `pitch`: 2 is an octave up. */
 export function highSound(
@@ -120,7 +128,7 @@ export function highSound(
   name: HighSoundName,
   o: { how?: number; after?: number; gain?: number; pitch?: number } = {},
 ): void {
-  play(bus, (k) => HIGH_SOUNDS[name](k), o);
+  play(bus, (k) => HIGH_SOUNDS[name](k), o, HIGH_TRIM[name]);
 }
 
 /** Anything a kit can play, as those are. */
@@ -128,11 +136,12 @@ export function play(
   bus: Bus | null,
   what: (k: Kit) => void,
   o: { how?: number; after?: number; gain?: number; pitch?: number } = {},
+  trim = 1,
 ): void {
   const { gain = 1 } = o;
   if (!bus || gain < 0.02) return;
   const out = bus.ctx.createGain();
-  out.gain.value = 0.6 * gain;
+  out.gain.value = 0.6 * gain * trim;
   out.connect(bus.out);
   const at = bus.ctx.currentTime + 0.01 + (o.after ?? 0);
   const k = new Kit(bus.ctx, out, at, Math.random, o.pitch ?? 1, o.how ?? 0, nth++);

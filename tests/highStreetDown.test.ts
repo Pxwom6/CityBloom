@@ -15,7 +15,7 @@ import { Around } from '../src/street/body';
 import { Band } from '../src/street/high/band';
 import { Benches } from '../src/street/high/bench';
 import { fromHand, hears, orderOf, pairSeed, toHand, whichOne } from '../src/street/high/orders';
-import { away, by, HAND, type Here, type Mate, type Play } from '../src/street/high/play';
+import { away, by, HAND, MakesWay, type Here, type Mate, type Play } from '../src/street/high/play';
 import { Solids } from '../src/street/high/solid';
 import { HIGH_SOUNDS, type HighSoundName } from '../src/street/high/sounds';
 import { Serving, Stalls } from '../src/street/high/stall';
@@ -371,6 +371,72 @@ describe('at a table', () => {
     }
     expect(a.said.at(-1)).toContain('You win');
     expect(b.said.at(-1)).toContain('Mate 3 10, you 4');
+  });
+});
+
+/**
+ * Both have pressed before word of the other came. Whoever came into the room first stays where they are.
+ */
+describe('two who press in the same moment', () => {
+  const things = {
+    'behind a stall': {
+      make: (p: Page) => new Stalls(p.host, () => null),
+      at: () => plan.stalls[0]!,
+      apart: 1.1,
+    },
+    'at a table': { make: (p: Page) => new Tables(p.host), at: () => plan.tables[0]!.seats[0]!, apart: 1.6 },
+    'on a bench': {
+      make: (p: Page) => new Benches(p.host),
+      at: () => by(plan.benches[0]!, -0.4, 0),
+      apart: 0.9,
+    },
+    'in the band': { make: (p: Page) => new Band(p.host), at: () => plan.busker!, apart: 0 },
+  };
+  it.each(Object.entries(things))('%s: one of them makes way', (_, { make, at, apart }) => {
+    const pages = [page(3), page(7)] as const;
+    const [a, b] = pages;
+    const plays = pages.map((p) => make(p)) as unknown as [Play, Play];
+    const ways = pages.map((p) => new MakesWay(p.host)) as [MakesWay, MakesWay];
+    for (const [i, p] of pages.entries()) {
+      Object.assign(p.at, { x: at().x, y: 0, z: at().z });
+      ways[i]!.took(plays[i]!);
+      plays[i]!.offer!(p.here())!.go();
+    }
+    const first = a.street.stay!;
+    expect(away(first, b.street.stay!)).toBeLessThan(0.01);
+    for (let k = 0; k < 60; k++) {
+      const seen = [a.here([seenAs(7, b)]), b.here([seenAs(3, a)])];
+      for (const i of [0, 1]) {
+        ways[i]!.frame(0.05, seen[i]!);
+        plays[i]!.frame(0.05, seen[i]!);
+      }
+    }
+    expect(a.street.stay).toMatchObject({ x: first.x, z: first.z });
+    const off = away(first, b.street.stay!);
+    if (apart) expect(off).toBeCloseTo(apart, 1);
+    else expect(off).toBeGreaterThan(0.7);
+    // (And they have each other for company now.)
+    if (plays[0] instanceof Stalls)
+      expect([a, b].map((p) => (p.street.lens as Serving).role).sort()).toEqual(['ears', 'hands']);
+    if (plays[0] instanceof Tables) expect([a.fx, b.fx].map((f) => (f as { meal?: { name: string } }).meal?.name)).toEqual(['sundae', 'sundae']); // prettier-ignore
+    closeBy.list.length = 0;
+  });
+
+  it('nobody makes way for somebody who only walks past, and one with nowhere to go gets up', () => {
+    const [a, b, c] = [page(3), page(7), page(9)];
+    const it = new Benches(c.host);
+    const way = new MakesWay(c.host);
+    const o = plan.benches[0]!;
+    for (const [p, u] of [[a, -0.45], [b, 0.45], [c, -0.45]] as const) Object.assign(p.at, { ...by(o, u, 0), y: 0 }); // prettier-ignore
+    way.took(it);
+    it.offer(c.here())!.go();
+    const { x, y, z } = c.street.stay!;
+    const past: Mate = { id: 3, x, y, z, heading: 0, sits: false };
+    for (let k = 0; k < 40; k++) way.frame(0.05, c.here([past]));
+    expect(c.street.stay).not.toBeNull();
+    for (const p of [a, b]) new Benches(p.host).offer(p.here())!.go();
+    for (let k = 0; k < 40; k++) way.frame(0.05, c.here([seenAs(3, a), seenAs(7, b)]));
+    expect(c.street.stay).toBeNull();
   });
 });
 

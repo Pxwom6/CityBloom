@@ -70,3 +70,35 @@ export class Turns {
     return list[n % list.length]!;
   }
 }
+
+/** Two are on one place when they are so near each other (m); after so long (s) it isn't one who only walks past. */
+const ONE = { place: 0.35, for: 0.5 };
+/**
+ * Two friends who press in the same moment both take a place to be free, for word of it comes late. Whoever came into the
+ * room after the other makes way: over to the next place there, or up again if there is none.
+ */
+export class MakesWay {
+  private at: Play | null = null;
+  private t = 0;
+
+  constructor(private readonly street: StreetHost) {}
+
+  /** What it is that they sit at, or stand at, now. */
+  took(play: Play): void {
+    this.at = play;
+    this.t = 0;
+  }
+
+  frame(dt: number, h: Here): void {
+    const { street, at } = this;
+    const { stay } = street;
+    const you = street.game.mates.line?.you ?? 0;
+    const both = (m: Mate) => m.id < you && m.sits === stay!.sits && away(m, stay!) < ONE.place;
+    this.t = stay && at && h.friends.some(both) ? this.t + dt : 0;
+    if (!stay || !at || this.t < ONE.for) return;
+    this.t = 0;
+    const me = { x: stay.x, y: stay.y, z: stay.z };
+    street.settle(null);
+    at.offer?.({ ...h, me })?.go();
+  }
+}

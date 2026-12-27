@@ -3,7 +3,7 @@ import type { HighEffects } from '../../render/high/show';
 import type { Lens, Offer, StreetHost, StreetPart } from '../parts';
 import { Band } from './band';
 import { Benches } from './bench';
-import { away, Turns, type Here, type Mate, type Play } from './play';
+import { away, MakesWay, Turns, type Here, type Mate, type Play } from './play';
 import { Solids } from './solid';
 import { highSound, loud } from './sounds';
 import { Stalls } from './stall';
@@ -39,6 +39,7 @@ export function highDown(street: StreetHost, stallView: Lens['View']): HighDown 
   ];
   const solids = new Solids();
   const turns = new Turns();
+  const way = new MakesWay(street);
   let fx: HighEffects | null = null;
   let plan: HighEffects['plan'] = null;
   let here: Here | null = null;
@@ -115,6 +116,7 @@ export function highDown(street: StreetHost, stallView: Lens['View']): HighDown 
       const now = (game.mates.line?.box.clock.now() ?? performance.now()) / 1000;
       here = { fx: e, plan: e.plan!, me: self, friends, now };
       for (const [mate, part] of heard) for (const p of plays) p.heard?.(mate, part, here);
+      way.frame(dt, here);
       for (const p of plays) p.frame(dt, here);
       noon(e, self);
     },
@@ -122,7 +124,15 @@ export function highDown(street: StreetHost, stallView: Lens['View']): HighDown 
       if (!here || street.car || street.lens) return null;
       const [of, all] = [here, here.fx.shut];
       const can = plays.filter((p) => all || p.always);
-      return can.flatMap((p) => p.offer?.(of) ?? []).sort((a, b) => a.away - b.away)[0] ?? null;
+      const offers = can.flatMap((p) => {
+        const o = p.offer?.(of);
+        const go = () => {
+          way.took(p);
+          o!.go();
+        };
+        return o ? [{ ...o, go }] : [];
+      });
+      return offers.sort((a, b) => a.away - b.away)[0] ?? null;
     },
     /** (Nobody can be called a car to where none may go.) */
     noCar: () => !!fx?.shut && on(fx, street.self),

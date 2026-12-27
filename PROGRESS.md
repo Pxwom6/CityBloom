@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## Two in one car, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): being joined
-For the update after the one below, from it as it was at 806b3744 (its tip is taken in once it is merged). In it so far:
+For the update after the one below, with its tip (feaecea3) in it. In it so far:
 - **`two-in-a-car`** (1249df3d): hop in beside a friend who drives, with a horn of your own and the pizzas to throw; a hose each at
   a fire (docs/plans/two-in-a-car.md).
 - **`read-next-3`** (261af99d), the room, matches and saving on a phone, read: a quick match's city is kept while it is played, so a
@@ -13,15 +13,18 @@ For the update after the one below, from it as it was at 806b3744 (its tip is ta
   `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`), so a town of a thousand has its first ride in one to two months instead of five
   to sixteen. Every card of the park's row says its price. Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are
   at the end of the plan.
+- **`lost-tap`** (00206e6c; docs/plans/lost-tap.md): no tap in a room is lost without a word: a finger on a toy is the toy's and not a
+  chair's or a friend's behind it, a tap beside a resting thumb counts, and what can't be says why.
 - **Where they meet**: whoever goes down second comes out beside a friend on foot (`Mates.near`), but not beside one who races, hides,
   drives or sits in somebody's car.
 - **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in, and the first
   park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
 - **Still to come**: `dodgems`, a game of its own, on protocol 16 as well.
-- **Still to run, once the iMac is free**: the whole unit suite; alone, `tests/park/haunted`, `tests/park/teacups` and
-  `tests/war/atomWorld`, which ran out of time beside other work; in the browser `street-mates`, `mates-inside`, `mates-toys`,
-  `m30-rooms`, `first-ride`, `park-small`, `two-in-a-car`, and four players and two phones peer to peer (in WebKit or the installed
-  Chrome); `npm run xbrowser`.
+- **Checked on 0eed49de**: types, lint and format; the unit suite (13,990; three stand-ins of tests lacked what the page has by now, and
+  have it); in Chromium `two-in-a-car`, `first-ride`, `park-small`, `mates-toys`, `mates-inside`, `street-mates`, `inside`,
+  `inside-words` and `m30-rooms`; in WebKit `two-in-a-car`, `first-ride` and `street-mates`, and peer to peer `m30-rooms`, `m43-match`
+  with two and four players and the phone pair of `m43-phone`; the same city in Node, Chromium and WebKit (`npm run xbrowser` without
+  Firefox). `e2e/lost-tap.spec.ts` finds no spot by the chair to tap here: its helper mends that search.
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:

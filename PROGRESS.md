@@ -23,11 +23,14 @@ For the update after the one below, with its tip (feaecea3) in it. In it so far:
   drives or sits in somebody's car.
 - **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
   how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
-- **Checked** (27 December 2026, on the iMac): on 48d8ac73, with all of it in, types, lint and format, the whole unit suite (14,041), the
-  same city in Node, Chromium and WebKit (`npm run xbrowser` without Firefox), and in Chromium and in WebKit `lost-tap`, `inside`,
-  `inside-words`, `mates-inside`, `step-inside`, `street-mates`, `two-in-a-car` and `park-dodgems`; `mates-toys` in Chromium. On c4afbec6,
-  before the last of `lost-tap`: every file of the park and `first-ride` in both (40 tests each). On 0eed49de, before the dodgems: peer to
-  peer in WebKit `m30-rooms`, `m43-match` with two and four players and the phone pair of `m43-phone`.
+- **Mended in joining**: what is thrown in a room no longer flies under the words said of it for a frame (`src/inside/stir.ts`); the test
+  of toys for two taps on both pages at once, and the half second between them is gone (docs/plans/lost-tap.md).
+- **Checked** (27 December 2026, on the iMac): on 48d8ac73, with all the parts in, the whole unit suite (14,041), the same city in Node,
+  Chromium and WebKit (`npm run xbrowser` without Firefox), and in Chromium and in WebKit `lost-tap`, `inside`, `inside-words`,
+  `mates-inside`, `step-inside`, `street-mates`, `two-in-a-car` and `park-dodgems`. On the mends after it: types, lint and format, all
+  tests of the rooms (4,201), `mates-toys` and `inside-words` in both. On c4afbec6, before the last of `lost-tap`: every file of the park
+  and `first-ride` in both (40 tests each). On 0eed49de, before the dodgems: peer to peer in WebKit `m30-rooms`, `m43-match` with two and
+  four players and the phone pair of `m43-phone`.
 - **Still to come**: the full round: the browser suite, the playthroughs, WebKit, and the balance runs (the first ride changed the city's
   rules).
 

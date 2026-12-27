@@ -134,14 +134,30 @@ export interface Coming {
 const NEAR = 85;
 const MOST = 220;
 /**
- * So many of them, the nearest, and none further off than this (m), are drawn as they are from close to: 1,750 triangles
- * each. Whoever else there is has the same body, plainer (`PlainFolk`): 330, and one call for all of them.
+ * So many of them, the nearest to the camera, and none further off from it than this (m), are drawn as they are from close
+ * to: 1,750 triangles each. Whoever else there is has the same body, plainer (`PlainFolk`): 330, and one call for all of them.
  */
-export const CLOSE_TO = { phone: { most: 6, within: 9 }, else: { most: 60, within: 40 } };
+export const CLOSE_TO = { phone: { most: 6, within: 12 }, else: { most: 60, within: 40 } };
 /** (Whoever is one of those stays one for so much longer, or they would change on every step; and one comes in later.) */
 const STAYS = 1.15;
 const HAIR = ['#2c2320', '#5b3a24', '#8a5a2b', '#c99a4b', '#a9a39c', '#7a2f1d'].map((c) => new Color(c));
 const HOP = 0.42;
+
+/**
+ * How far somebody is from the camera that looks at the player (m). Whoever is behind it, or beside it out of the picture (60
+ * degrees off; a phone on its side shows 50), isn't seen, and is as good as far off.
+ */
+function lookedAt(
+  w: { x: number; z: number },
+  cam: { x: number; z: number } | null,
+  eye: { x: number; z: number },
+) {
+  if (!cam) return Math.hypot(w.x - eye.x, w.z - eye.z);
+  const [dx, dz] = [w.x - cam.x, w.z - cam.z];
+  const [ex, ez] = [eye.x - cam.x, eye.z - cam.z];
+  const off = Math.hypot(dx, dz);
+  return off + (dx * ex + dz * ez < 0.5 * off * Math.hypot(ex, ez) ? NEAR : 0);
+}
 
 /** Everybody else out on foot, drawn close up while the player is down among them (render/pedestrians.ts moves them). */
 export class Townsfolk {
@@ -247,7 +263,7 @@ export class Townsfolk {
         };
         this.known.set(w.id, k);
       }
-      const off = Math.hypot(w.x - eye.x, w.z - eye.z);
+      const off = lookedAt(w, cam, eye);
       far.push(off);
       k.close = off < (k.close ? stays : comes);
       const d = Math.hypot(w.x - k.x, w.z - k.z);

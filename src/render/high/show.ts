@@ -14,6 +14,7 @@ import { HIGH } from '../../data/highStreet';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
 import { hash2 } from '../../sim/rng';
 import { hourOfDay, SPEED_TICKS_PER_SECOND } from '../../sim/time';
+import { seeUnder } from '../../street/seeThrough';
 import type { Calm } from '../calm';
 import { closeBy, Crowd, SHIRTS } from '../crowd';
 import { Bulbs, fairMaterial, Pools, type Glow, type Pool } from '../festivalLights';
@@ -195,6 +196,7 @@ export class HighEffects {
     quality: Quality,
   ) {
     this.quality = quality;
+    seeUnder(this.paint.mat);
     this.group.name = 'high-street';
     this.group.add(this.crowd.group, this.pools.mesh, this.bulbs.mesh, this.lanterns.mesh);
   }

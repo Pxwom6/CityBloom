@@ -615,7 +615,7 @@ export class Street implements StreetHost {
     const clear = car ? car.body.size.half + 0.3 : 0.5;
     const lamps = this.game.renderer.vehicleLights;
     if (this.phase === 'on') {
-      lookPast(who.x, who.y, who.z, clear);
+      lookPast(who.x, who.y, who.z, clear, !car && !this.lens);
       lamps.past = { eye: { x: cam.position.x, z: cam.position.z }, x: who.x, y: who.y, z: who.z, clear };
     } else {
       lookPastNobody();

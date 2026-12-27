@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { encodeSave } from '../src/client/saves';
-import { GOODS } from '../src/data/highStall';
+import { GOODS, STALL_WORDS } from '../src/data/highStall';
 import { SUNDAE } from '../src/data/highWords';
 import { avenue, highTown } from '../tests/highTown';
 import { closeContextsAfterEach, watchErrors } from './helpers';
@@ -156,7 +156,8 @@ test.describe('by a finger', () => {
 
     await stand(page, 'stalls', 1, 0, 1.4);
     await expect.poll(async () => (await high(page)).meal).toBeNull();
-    await expect(offer(page)).toBeVisible();
+    // (The button for the table they got up from stands there a moment longer.)
+    await expect(offer(page)).toContainText(STALL_WORDS.serve.label);
     await offer(page).tap();
     await expect(page.getByTestId('stall')).toHaveAttribute('data-role', 'both');
     // The wrong thing first: they say so, and go on waiting for the right one.
@@ -233,7 +234,7 @@ test('two friends: one sundae with two spoons, and a stall where one hears and t
   await stand(ada, 'stalls', 1, -0.5, 1.4);
   await stand(sam, 'stalls', 1, 0.5, 1.4);
   for (const p of [ada, sam]) {
-    await expect(offer(p)).toBeVisible();
+    await expect(offer(p)).toContainText(STALL_WORDS.serve.label);
     await offer(p).tap();
     await expect(p.getByTestId('stall')).toBeVisible();
   }

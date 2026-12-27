@@ -1,4 +1,4 @@
-import { Color } from 'three';
+import { Color, ShaderLib } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GOODS } from '../src/data/highStall';
 import { fairMaterial } from '../src/render/festivalLights';
@@ -7,6 +7,7 @@ import { good, goods, SHELF } from '../src/render/high/goods';
 import { Standing } from '../src/render/high/standing';
 import { HEAP } from '../src/render/high/thin';
 import { by } from '../src/street/high/play';
+import { lookPast, lookPastNobody, seeUnder } from '../src/street/seeThrough';
 
 /** What lies on the counters of the High Street: the four things each stall sells, in the order of their buttons. */
 
@@ -132,5 +133,28 @@ describe('what the stalls of the High Street sell', () => {
     // The fairs' own is as it was, and is another program.
     expect(fairMaterial().mat.customProgramCacheKey()).toBe('festival-fair');
     expect(mat.customProgramCacheKey()).not.toBe('festival-fair');
+  });
+
+  it('an awning over the camera fades as far as the player, in a program of its own that three.js has the places for', () => {
+    const { mat } = fairMaterial(0.35);
+    const was = mat.customProgramCacheKey();
+    seeUnder(mat);
+    expect(mat.customProgramCacheKey()).toBe(`${was}-under`);
+    const { vertexShader, fragmentShader } = ShaderLib.lambert;
+    const s = { uniforms: {} as Record<string, { value: unknown }>, vertexShader, fragmentShader };
+    mat.onBeforeCompile(s as never, undefined as never);
+    expect(s.vertexShader).toContain('vHangs = (modelMatrix * hangs).xyz');
+    expect(s.fragmentShader).toContain('discard;');
+    // (What it was before is still in there.)
+    expect(s.fragmentShader).toContain('vLit * 0.350');
+    const over = () => s.uniforms.uOver!.value;
+    lookPast(1, 2, 3, 0.5, true);
+    expect(over()).toBe(1);
+    // Not behind a counter, nor at the wheel, nor from the map.
+    lookPast(1, 2, 3, 0.5);
+    expect(over()).toBe(0);
+    lookPast(1, 2, 3, 0.5, true);
+    lookPastNobody();
+    expect(over()).toBe(0);
   });
 });

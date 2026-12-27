@@ -8,18 +8,31 @@ const cut = {
   /** Where the player is, and how near to them a thing must be to be left whole (m): their own car is. */
   uWho: { value: new Vector3(0, -1e4, 0) },
   uClear: { value: 1 },
+  /** Does what hangs over the street fade as well (1)? Not from behind a counter, nor at the wheel. */
+  uOver: { value: 0 },
 };
 
 /** Once a frame: who is looked at, and so far round them nothing fades. */
-export function lookPast(x: number, y: number, z: number, clear: number): void {
+export function lookPast(x: number, y: number, z: number, clear: number, over = false): void {
   cut.uWho.value.set(x, y, z);
   cut.uClear.value = clear;
+  cut.uOver.value = over ? 1 : 0;
 }
 
 /** Everything is whole again. */
 export function lookPastNobody(): void {
   cut.uWho.value.y = -1e4;
+  cut.uOver.value = 0;
 }
+
+const DOTS = /* glsl */ `
+        float dots(vec2 p) {
+          vec2 a = mod(floor(p), 2.0);
+          vec2 b = mod(floor(p * 0.5), 2.0);
+          float fine = a.x * 2.0 + a.y * 3.0 - a.x * a.y * 4.0;
+          float coarse = b.x * 2.0 + b.y * 3.0 - b.x * b.y * 4.0;
+          return (fine * 4.0 + coarse + 0.5) / 16.0;
+        }`;
 
 /** What counts as a car's (m). */
 const CAR = { half: 2.25, wide: 0.75 };
@@ -79,13 +92,7 @@ export function seeThrough<M extends MeshLambertMaterial>(
         '#include <common>',
         `#include <common>
         varying float vWhole;
-        float dots(vec2 p) {
-          vec2 a = mod(floor(p), 2.0);
-          vec2 b = mod(floor(p * 0.5), 2.0);
-          float fine = a.x * 2.0 + a.y * 3.0 - a.x * a.y * 4.0;
-          float coarse = b.x * 2.0 + b.y * 3.0 - b.x * b.y * 4.0;
-          return (fine * 4.0 + coarse + 0.5) / 16.0;
-        }`,
+        ${DOTS}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
@@ -94,5 +101,55 @@ export function seeThrough<M extends MeshLambertMaterial>(
       );
   };
   m.customProgramCacheKey = () => `street-through${body ? '' : '-many'}${key}`;
+  return m;
+}
+
+/** From so high over the player's feet to so high, and so far to the side of the line to them (m), what hangs there fades. */
+const HANGS = { from: 1.7, to: 3.4, aside: 1.7 };
+
+/**
+ * For what stands along a street with a roof over it, an awning or a parasol: with the camera under one, all the upper half
+ * of the picture would be cloth. As far as the player it fades there, in the same dots.
+ */
+export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
+  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey];
+  m.onBeforeCompile = (s, r) => {
+    before.call(m, s, r);
+    Object.assign(s.uniforms, cut);
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vHangs;')
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+        vec4 hangs = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+          hangs = instanceMatrix * hangs;
+        #endif
+        vHangs = (modelMatrix * hangs).xyz;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        uniform vec3 uWho;
+        uniform float uOver;
+        varying vec3 vHangs;
+        ${DOTS}`,
+      )
+      .replace(
+        '#include <clipping_planes_fragment>',
+        `#include <clipping_planes_fragment>
+        float hangsAt = vHangs.y - uWho.y;
+        if (uOver > 0.5 && hangsAt > ${HANGS.from.toFixed(1)} && hangsAt < ${HANGS.to.toFixed(1)}) {
+          vec2 way = uWho.xz - cameraPosition.xz;
+          float far = max(length(way), 0.01);
+          vec2 q = vHangs.xz - cameraPosition.xz;
+          float past = smoothstep(far - 0.3, far + 0.5, dot(q, way) / far);
+          float aside = smoothstep(${HANGS.aside.toFixed(1)}, ${(HANGS.aside + 0.6).toFixed(1)}, abs(q.x * way.y - q.y * way.x) / far);
+          if (max(past, aside) <= dots(gl_FragCoord.xy)) discard;
+        }`,
+      );
+  };
+  m.customProgramCacheKey = () => `${key.call(m)}-under`;
   return m;
 }

@@ -23,9 +23,9 @@ function street(phone: boolean) {
     folk,
     mesh,
     /** So many frames of a sixtieth: how many are drawn from close to, and how many plainer. */
-    frame(list: readonly Passer[], frames = 2, eye = me) {
+    frame(list: readonly Passer[], frames = 2, eye = me, cam: { x: number; z: number } | null = null) {
       for (let i = 0; i < frames; i++) {
-        folk.update(list, [], eye, { ...me, x: eye.x, z: eye.z }, 1 / 60, i / 60, new Blobs());
+        folk.update(list, [], eye, { ...me, x: eye.x, z: eye.z }, 1 / 60, i / 60, new Blobs(), cam);
         folk.end();
       }
       return { close: mesh('rest').count, plain: mesh('plain').count };
@@ -58,6 +58,21 @@ describe('people in the street', () => {
     expect(cost()).toBeLessThan(700);
   });
 
+  it('it is the camera they are near to, not the player it looks at; and nobody behind it counts', () => {
+    const { mesh, frame } = street(true);
+    // The camera is in the middle of a crowd, and the player walks away from it. (Some stand beside it, out of the picture.)
+    const by = (x: number, n: number) =>
+      Array.from({ length: n }, (_, i) => passer(100 * (x + 50) + i, x, { z: i * 0.3 }));
+    const beside = [1.5, 2, 2.5].map((z, i) => passer(9000 + i, -5, { z }));
+    const [behind, before, beyond] = [by(-7, 8), by(-3.5, 5), by(6, 8)];
+    frame([...beyond, ...behind, ...beside, ...before], 3, me, { x: -5, z: 0 });
+    const at = mesh('rest').instanceMatrix.array;
+    const xs = Array.from({ length: mesh('rest').count }, (_, i) => at[i * 16 + 12]!);
+    expect(xs.filter((x) => Math.abs(x + 3.5) < 1)).toHaveLength(5);
+    expect(xs.filter((x) => x < -4.5)).toHaveLength(0);
+    expect(mesh('plain').count).toBe(18);
+  });
+
   it('a good computer draws a whole street of them from close to', () => {
     const { frame } = street(false);
     const crowd = Array.from({ length: 50 }, (_, i) => passer(i + 1, 2 + i * 0.7));
@@ -66,10 +81,10 @@ describe('people in the street', () => {
 
   it('nobody goes back and forth between the two on every step', () => {
     const { frame } = street(true);
-    let [was, changes] = [frame([passer(1, 9.2)]).close, 0];
+    let [was, changes] = [frame([passer(1, 12.2)]).close, 0];
     expect(was).toBe(0);
     for (let i = 0; i < 120; i++) {
-      const { close } = frame([passer(1, 8.9 + Math.sin(i) * 0.3)], 1);
+      const { close } = frame([passer(1, 11.9 + Math.sin(i) * 0.3)], 1);
       if (close !== was) changes++;
       was = close;
     }
@@ -126,7 +141,7 @@ describe('people in the street', () => {
         if (x > 9) legs.push(pose()[2]!);
       }
       if (x > 9) expect(Math.max(...legs) - Math.min(...legs)).toBeGreaterThan(0.4);
-      frame([passer(3, Math.min(x, 12))]);
+      frame([passer(3, Math.min(x, 12.5))]);
       expect(folk.greet(0, 0)).toBeGreaterThan(0);
     }
   });

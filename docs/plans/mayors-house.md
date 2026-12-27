@@ -196,7 +196,9 @@ richest in it that it may have (a test does that).
 
 **Weak points**
 - Nobody has held the furnishing with a real thumb (see "The trial").
-- The tray's first opening still loses a moment (250 and 83 ms on the iMac in one run, 67 ms in another), and **why isn't known**: no trace has been taken. No shader of ours is linked and
-  none of our scripts takes over 6 ms; the canvas keeps its size, and there is no blur behind the tray. That leaves the browser's own work: the sheet, laying out the tiles, or the graphics card
-  learning to draw them. Buying and putting cost no frame.
+- The tray's first opening once lost 250 ms on the iMac, and 83 and 67 ms other times. **It doesn't look like the tray** (traced on 27 December, on a machine that others were using):
+  of eleven first openings as it is ten lost no frame, and the longest piece of work after the tap was 13 ms. Gaps of 50 to 117 ms came six times in 52 looks: once as it is, and
+  also with six tiles, without pictures, without shadows, and a second after the tap. In the one looked into thread by thread, a clean-up of memory in the city's worker took
+  130 ms for 1.3 ms of work: other jobs had the machine, and the page waited for the browser's threads that were busy with it. Nothing was changed; drawing only the tiles in sight
+  (`content-visibility`) made no difference. Of the 250 ms there is no trace, so that it was the same is a guess.
 - Two friends who pull at one thing at the same moment: it stands where the later one put it, and the other sees it go there.

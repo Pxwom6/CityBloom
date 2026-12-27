@@ -21,10 +21,9 @@ On `the-dig` (4e40c0df, all five finds, on `next-update-3`), for the update afte
 - Tests: `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts` (four of four in Chromium and
   in WebKit: by a finger both ways up, by keys on foot, two friends).
   `e2e/mayors-furnish.spec.ts` (corners, taps, a call, no money; two friends at once) passes in both as well.
-  **Still to run** (the iMac is wanted for a full round): the whole unit suite; the cross-browser test with its new section; `mayors-house.spec`
-  held sideways in Chromium again (its new check measured from the wrong edge); `mayors-furnish.spec` with its new step ("Put it back");
-  pictures of that button; and a trace of the tray's first opening, of which none has been taken yet. Since `the-dig` came in nothing has run in a
-  browser here, so the room's specs of both (`inside`, `mates-inside`, `lost-tap`, `the-dig`) are to go again as well.
+  Both again on the joined branch (e692dcaa, 27 December) with "Put it back": six of six in Chromium and in WebKit; the button was looked at sideways,
+  upright and on a laptop. The tray's first opening was traced: it isn't the tray that loses frames there (docs/plans/mayors-house.md, "Weak points").
+  **Still to run**: the room's and the dig's specs on the joined branch; the whole unit suite; the cross-browser test with its new section.
 - **Joined with `the-dig`** (8406fbaf, then 4e40c0df with her ship's hall mended; 27 December): types, lint and 173 named unit files of the house, the
   dig, the street, the rooms, the builder, the lockstep, the war and the old saves, green. Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.

@@ -278,13 +278,22 @@ first*, and those come out one update earlier: a page that knows only them must 
 
 ## What waits for browsers
 
-Since the last play-through (27 December 2026) nothing here has been seen in a browser: the iMac has the full round of the update before. In this order:
+Since the last play-through (27 December 2026) nothing here has been seen in a browser: the iMac has the full round of the update before. On the commit
+with all five finds and `next-update-3` in it, in this order:
 
-1. `e2e/the-dig.spec.ts` and `e2e/the-dig-two.spec.ts` in Chromium and in WebKit. New since they last ran: the digger's view in the last hole, the
-   aim "beside the flag" at a whole pixel, two taps that are looked for first and then both made (450 ms apart at most, as in `mates-toys`), and
-   everything `next-update-3` brought along. Of its own specs `two-in-a-car`, `park-dodgems` and `street-mates` as well, for the letter `g`.
-2. Two in a car by a dig: no "Dig" for whoever sits in it, and the lamps of the pit leave whoever drives past alone.
-3. Pictures: the digger's pieces both ways up; the sheets `the-tram.jpg` (its shorter pit) and `the-digger.jpg` (the ribs from the side) made anew.
-4. The bell's and the bones' loudness measured again: both are about 3 dB quieter than when they were (−24.9 and −22.1 then, a bus's horn −25).
-5. The whole unit suite, and `npm run xbrowser`.
-6. With `the-dig-2` in it all of this once more, its two specs, and the ship's and the teapot's halls in `e2e/the-dig-two.spec.ts`.
+1. **The dig's specs in Chromium and in WebKit**: `the-dig`, `the-dig-two`, `the-dig-ship`, `the-dig-teapot`. The ship's and the teapot's have never run
+   in WebKit. New since they last ran: the digger's view in the last holes; the aim "beside the flag" at a whole pixel; two taps that are looked for
+   first and then both made (450 ms apart at most, as in `mates-toys`); in `the-dig-two` a sock from her cannon for a friend, the lid with two ropes
+   (it was in the teapot's own spec) and the last two halls.
+2. **What `next-update-3` brought along**: `two-in-a-car`, `park-dodgems`, `street-mates` and `lost-tap`, for the letter `g`, and for the rooms, which
+   both sides changed (`src/inside/view.ts`: a tap goes by what the finger is on, and the ship's room leans meanwhile).
+3. **Two in a car by a dig**: no "Dig" for whoever sits in it, and the lamps of the pit leave whoever drives past alone.
+4. **Pictures**: the digger's pieces both ways up; the sheets `the-tram.jpg` (its shorter pit) and `the-digger.jpg` (the ribs from the side) made anew;
+   the lump of sugar in the big cup by the teapot, a hand lower than on its sheet: does it still look like the way out?
+5. **Loudness**: the bell and the bones are about 3 dB quieter than when they were measured (−24.9 and −22.1 then, a bus's horn −25).
+6. **The whole unit suite**, and `npm run xbrowser`.
+
+*The digger's test that failed once* (and passed three times after it) had tapped a "Play" that was only left over from the hole before: `street.put` took the
+offer away and left its button on the page for a moment. It goes at once now (`src/street/testStreet.ts`), and the test waits for the new hole to be drawn. It
+had nothing to do with the crust outside the picture. No player could meet it; but whoever plays the ribs while a friend digs on played on ones that were
+gone, and gets up now (`Playing.frame`).

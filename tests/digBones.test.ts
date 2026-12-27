@@ -130,7 +130,7 @@ describe('the digger', () => {
       it.frame(dt, { show, at: AT, camera, me, friends: [], busy: false });
     };
     frame();
-    return { it, said, did, frame, street, me };
+    return { it, said, did, frame, street, me, effects };
   };
   const arms = (show: BonesShow) => {
     const out: number[] = [];
@@ -190,6 +190,30 @@ describe('the digger', () => {
       expect(did.length - n).toBeGreaterThan(6);
       show.dispose();
     }
+  });
+
+  it('is over for whoever plays it when a friend digs on: those ribs are gone, and nobody plays on nothing', () => {
+    const show = new BonesShow(3, 31, 'phone');
+    const { it: b, did, street, me, frame, effects } = band(show);
+    b.offer!(me)!.go();
+    const lens = street.lens as Playing;
+    const cam = new PerspectiveCamera(54, 844 / 390, 0.1, 200);
+    const wait = () => {
+      for (let t = 0; t < 1; t += 0.05) {
+        lens.frame(0.05);
+        frame();
+        lens.aim(cam, 0.05);
+      }
+    };
+    wait();
+    expect(street.lens).toBe(lens);
+    effects.find = new BonesShow(4, 0, 'phone');
+    wait();
+    expect(street.lens).toBeNull();
+    lens.press(0, 0);
+    expect(did).toEqual([]);
+    effects.find.dispose();
+    show.dispose();
   });
 
   it('works to music, all three of them, a stroke a note, and stops with it; the snail does not', () => {

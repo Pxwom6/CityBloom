@@ -134,12 +134,15 @@ describe('who hears of it', () => {
     const digs = { t: 'st', s: at(1, 0, 0), g: [1, 5] };
     say(1, digs);
     for (const id of [2, 3]) expect(of(id)).toEqual([{ ...digs, from: 1 }]);
-    // (In a friend's car, or on the dodgems, they have no hands down there; and `d` there is something else.)
-    say(1, { ...rides(2), g: [2, 5, 6] });
+    // (In a friend's car, or on the dodgems, they have no hands down there; and `d` there is something else. Every word
+    // is cleaned as it comes in, before the desk has it.)
+    say(1, cleanStreet({ ...rides(2), g: [2, 5, 6] }));
     expect(of(3).at(-1)).toEqual({ ...rides(2), from: 1 });
     const k = [9, 2, clock.now(), 1, 0];
-    say(1, { t: 'st', s: at(0, INSIDE, 0), k, d: [0, 'AAB_'], g: [2, 5, 6] });
-    expect(of(3).at(-1)).toMatchObject({ k, d: [0, 'AAB_'] });
+    say(1, cleanStreet({ t: 'st', s: at(0, INSIDE, 0), k, d: [0, 'AAB_'], g: [2, 5, 6] }));
+    const on = of(3).at(-1)!;
+    expect(on).toMatchObject({ k, d: [0, 'AAB_'] });
+    expect(on).not.toHaveProperty('g');
     clock.advance(200);
     d.message(1, { ...digs, g: [3, 5, 6, 7] } as never, true);
     const w = of(3).at(-1)!;

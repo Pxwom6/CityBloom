@@ -51,9 +51,10 @@ function street(friends: Mate[] = []) {
   return { host: host as unknown as StreetHost, did, said };
 }
 /** Where in the city somebody is whose place on the lot is known. */
-const spot = (f: Mate) => {
+const spot = (f: Mate & { inside?: boolean }) => {
   const [c, s] = [Math.cos(AT.yaw), Math.sin(AT.yaw)];
-  return { at: { x: AT.x + f.x * c + f.z * s, y: AT.y + DEEPEST, z: AT.z - f.x * s + f.z * c } };
+  const at = { x: AT.x + f.x * c + f.z * s, y: AT.y + DEEPEST, z: AT.z - f.x * s + f.z * c };
+  return { at, inside: !!f.inside };
 };
 
 describe('a rope with something at its end', () => {
@@ -104,6 +105,10 @@ describe('a rope with something at its end', () => {
     both.pull();
     expect(both.piece()).toBe(alone.piece());
     expect(both.come()).toBeGreaterThan(alone.come() * 1.5);
+    // (Somebody who sits in a car up there by the fence has no hand on it.)
+    const sits = hauling([{ id: 4, x: h.x + 2, z: h.z - 2, way: 0, inside: true } as Mate]);
+    sits.pull();
+    expect(sits.come()).toBeCloseTo(alone.come(), 5);
   });
 });
 

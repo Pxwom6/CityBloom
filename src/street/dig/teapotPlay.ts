@@ -90,7 +90,9 @@ export class TeapotPlay implements FindPlay {
     this.inCup = inCup;
     if (this.peek && this.clock >= this.peek.at) {
       // (The pot is three floors high: from beside it one would hear of them, and never see them.)
-      if (!this.street.lens && !this.street.car) this.street.lens = new Peek(this.street, this.effects, this.peek.words); // prettier-ignore
+      // (And whoever has hopped into a car meanwhile, their own or a friend's, is on their way.)
+      const { lens, car, guest } = this.street;
+      if (!lens && !car && !guest) this.street.lens = new Peek(this.street, this.effects, this.peek.words);
       this.peek = null;
       this.street.game.drawNow();
     }

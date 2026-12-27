@@ -1,6 +1,9 @@
 import { expect, test, type Browser, type Page, type TestInfo } from '@playwright/test';
 import { RIB_WORDS } from '../src/data/digs/bones';
+import { DECK_WORDS } from '../src/data/digs/ship';
+import { POT_WORDS } from '../src/data/digs/teapot';
 import { PUSH_WORDS } from '../src/data/digs/tram';
+import { pullAt } from '../src/render/dig/teapotPieces';
 import { digTown } from './digTown';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { net, player } from './rides';
@@ -14,7 +17,7 @@ import { settings } from './ui';
  */
 closeContextsAfterEach();
 
-type Find = 'gnomes' | 'tram' | 'bones';
+type Find = 'gnomes' | 'tram' | 'bones' | 'ship' | 'teapot';
 const ALL = 4095;
 
 const seen = (page: Page) => page.evaluate(() => window.__game!.getDig());
@@ -184,6 +187,82 @@ test('the 8:14, one at each end, in turn: the back door flies open, on both page
   check();
 });
 
+test('a sock from her cannon for a friend, and another: it is a hat now, and he is told', async ({
+  browser,
+}, info) => {
+  test.setTimeout(600_000);
+  const { both, check } = await together(browser, 'ship', 4, 63);
+  const [ada, sam] = both;
+  await Promise.all(both.map(goDown));
+  // (She up on the deck by the cannon, he down in the pit, where one comes out before the plank.)
+  const deck = await ada.evaluate(() => {
+    const g = window.__game!;
+    const her = g.street.game().renderer.dig.effects!.find as unknown as {
+      stands: boolean;
+      deckAt(x: number, z: number): { x: number; y: number; z: number };
+    };
+    return her.stands ? { ...her.deckAt(3.4, 0.4) } : null;
+  });
+  expect(deck).not.toBeNull();
+  await ada.evaluate((o) => {
+    const g = window.__game!;
+    const p = g.getDig().pit!;
+    const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+    g.street.put(p.x + o.x * c + o.z * s, p.z - o.x * s + o.z * c, 0, p.y + o.y + 0.4);
+  }, deck!);
+  await expect(offer(ada)).toHaveText(new RegExp(DECK_WORDS.fire.label), { timeout: 60_000 });
+  await Promise.all(both.map(heard));
+  const lines: string[][] = [[], []];
+  const told = async (k: 0 | 1, any: readonly string[]) => {
+    lines[k].push(...(await heard(both[k])));
+    return any.some((t) => lines[k].includes(t));
+  };
+  for (const [n, words] of DECK_WORDS.me.slice(0, 2).entries()) {
+    await offer(ada).tap();
+    await expect.poll(() => told(1, [words]), { timeout: 15_000, message: words }).toBe(true);
+    await expect.poll(() => told(0, [DECK_WORDS.friend[n]!]), { timeout: 15_000 }).toBe(true);
+  }
+  await pictures(both, info, 'sock');
+  // (His page has them on his head, and none of them in the basket; and nobody has fired at her.)
+  expect(lines[0].filter((t) => ([...DECK_WORDS.basket, ...DECK_WORDS.beside] as string[]).includes(t))).toEqual([]); // prettier-ignore
+  expect(lines[0].filter((t) => (DECK_WORDS.me as readonly string[]).includes(t))).toEqual([]);
+  await expect(sam.getByTestId('street-up')).toBeVisible();
+  check();
+});
+
+test('a lid for two: each has a rope, and both have a look in', async ({ browser }, info) => {
+  test.setTimeout(600_000);
+  const { both, check } = await together(browser, 'teapot', 4, 31);
+  await Promise.all(both.map(goDown));
+  for (const [k, side] of (['l', 'r'] as const).entries()) {
+    const at = pullAt(side, 5.6);
+    await stand(both[k]!, at.x, at.z);
+  }
+  // (On a slow machine a rope may be up again before the other one is down: then they try once more.)
+  const peeks = both.map((p) => p.getByTestId('peek'));
+  await expect
+    .poll(
+      async () => {
+        for (const p of both) await expect(offer(p)).toHaveText(new RegExp(POT_WORDS.pull.label), { timeout: 60_000 }); // prettier-ignore
+        await Promise.all(both.map((p) => offer(p).tap()));
+        const looks = peeks.map((o) =>
+          o.waitFor({ timeout: 8000 }).then(
+            () => true,
+            () => false,
+          ),
+        );
+        return (await Promise.all(looks)).every(Boolean);
+      },
+      { timeout: 180_000 },
+    )
+    .toBe(true);
+  await pictures(both, info, 'moles');
+  // They have been seen, and each stands where they stood.
+  for (const o of peeks) await expect(o).toHaveCount(0, { timeout: 30_000 });
+  for (const p of both) await expect(p.getByTestId('street-up')).toBeVisible();
+  check();
+});
+
 /** So far apart may two pages have begun the same thing (ms): a word's way there, and a slow frame or two. */
 const APART = 450;
 const room = async (page: Page) => (await page.evaluate(() => window.__game!.getInside()))!;
@@ -217,12 +296,14 @@ const press = async (...taps: [page: Page, name: string][]) => {
 const HALLS = [
   ['tram', 'the bell cord', 'the driver’s handle'],
   ['bones', 'the handle', 'the spot'],
+  ['ship', 'the left key', 'the right key'],
+  ['teapot', 'the tap', 'the big cup'],
 ] as const;
 
 test('the halls: what each of them starts goes for both, and comes to something', async ({
   browser,
 }, info) => {
-  test.setTimeout(900_000);
+  test.setTimeout(1_200_000);
   const { both, check } = await together(browser, HALLS[0][0], 6);
   for (const [k, [find, hers, his]] of HALLS.entries())
     await test.step(`the hall of the ${find}`, async () => {

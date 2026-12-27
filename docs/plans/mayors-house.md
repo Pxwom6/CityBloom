@@ -24,9 +24,9 @@ together do something that neither does alone.*
 
 | | Price | From the map | On foot | Inside | |
 | --- | --- | --- | --- | --- | --- |
-| **The slide** | $8,000 | red, from the bedroom window down into the garden | – | "Slide down!" at the window, and one comes out in the garden | first |
-| **The duck pond** | $12,000 | a round blue pond with ducks on it | they come for bread | the slide ends in it, with a splash, and the ducks have views on that | first |
-| **Have it put straight** | $500, then twice as much each time | it leans the other way | – | the lamp hangs the other way too | first |
+| **The slide** | $8,000 | red, from the bedroom window down into the garden; somebody small comes down it | one comes down it oneself | "the slide" at the bedroom window: a tap, and one is on it | first |
+| **The duck pond** | $12,000 | a round blue pond with ducks on it | they come to whoever stands at the edge | the slide ends in it, with a splash, and the ducks have views on that | first |
+| **Have it put straight** | $500, then twice as much each time | it leans the other way, in a cloud of dust | the same | nothing: in there everybody is as crooked as the house | first |
 | The garage | $20,000 | a small one with a crooked door | the car they drive most stands in it, and starts here | – | later |
 | The tree house | $15,000 | a tree with a house and a rope ladder | up the ladder | a room for two, no grown-ups | later |
 | The cellar | $30,000 | two little lit windows at the grass | – | a third room: the dance floor's | later |
@@ -90,8 +90,7 @@ it), so it needs no state, everybody in a shared city sees the same, and a city 
 | The van's wheel | the fair's helter-skelter, once it stands | "The fair left you a wheel as well. They got home on three." |
 | A jar | the first disaster the town came through | what is in it, by the kind: a bit of the tornado, still going round |
 | A gnome | the dig's hall | he faced the other way last time |
-| Gold scissors | the first big project opened | |
-| later: the cup, the election's rosette, a match's medal, a photo from the coaster | | |
+| later: gold scissors for the first big project, the cup, the election's rosette, a match's medal, a photo from the coaster | | |
 
 *First version: the front page, the wheel, the jar and the gnome.* Names that players wrote are never on them.
 
@@ -99,7 +98,7 @@ it), so it needs no state, everybody in a shared city sees the same, and a city 
 
 In a shared city the house belongs to everybody who may build there; whoever may begin projects may buy for it and furnish it, everybody may go in.
 
-- **The bell.** By the door the button says "Ring the bell" to whoever hasn't rung yet. Everybody in the city hears it, wherever they
+- **The bell.** It hangs at the gate, and the button there says "Ring the bell"; so does the house's card, for whoever is up on the map. Everybody in the city hears it, wherever they
   are: "Ding-dong! Sam is at the mayor's door.", and one press takes them down there. *That is what a bell is for: it gets two people into one place.*
 - **The duck.** The first time a friend rings they bring a duck, in their own colour, with a hat. It lives on the pond, and until there is one it sits
   on the doorstep and waits. *A guest book without a word in it: nobody has to read what somebody wrote.*
@@ -140,3 +139,42 @@ bell through a region.
 2. The rules with their tests: state, commands, save 37, protocol 18.
 3. The house, its plot, the slide and the pond, from the map and on foot; the two rooms; the shelf; the bell.
 4. The tray with thirty things. Pictures. **Then stop and show them.**
+
+## The first slice, as it stands
+
+**What there is**: everything marked "first" above, thirty-three things in the tray, the shelf with its four keepsakes, the bell, the ducks. Pictures:
+`docs/screenshots/mayors-house/`.
+
+**Decided on the way**
+- *It leans because the picture is pushed over, not the model* (`src/render/leaning.ts`): one house in four looks (as given, slide, pond, both), and it can lean either way.
+- *Rooms that a friend changes are made anew while one stands in them*: whoever is in there keeps their place. What this player has just done is shown before the city has
+  answered, so a thumb never waits for a network.
+- *Out by the window*: on foot one goes down the slide oneself, with the camera behind; from the map somebody small does it, and the camera goes near enough to see it.
+- *It is offered once on each device and city*, by a card with "Choose where" and "Later". After "Later" it is in the Build menu among the parks, and leaves it once it stands.
+- *A door for its own things*: nothing can be put where a door opens, or before the slide's mouth.
+- *Nobody can make it look like something else* (a player's own model): the slide begins at its window.
+- *The card says nothing of upkeep*, for there is none.
+
+**Where it is**
+
+| | |
+| --- | --- |
+| Rules | `src/sim/systems/home.ts`, figures `src/data/home.ts`, the things `homeThings.ts`, words `homeWords.ts` |
+| Outside | recipes `src/models/recipes/mayorhouse*.ts` made by `src/home/house.ts`, the plot's places `src/home/plot.ts`, three pieces for the builder in `src/models/kit/shelves/home.ts`, prompts `docs/models/PROMPTS-8.md` |
+| What moves | `src/render/homeShow.ts` and its late part `src/render/home/` (ducks, rider, splash, dust); the way down `src/home/ride.ts` |
+| Rooms | `src/models/recipes/inside/town/mayorhouse*.ts`, `_home.ts`; `src/home/homeRoom.ts` is the room while somebody is in it |
+| Furnishing | `src/home/arrange.ts` (the thumb), `settle.ts` (where a thing fits), `pictures.ts` (the tray's), `src/ui/home/Furnish.tsx` |
+| The page | `src/client/home.ts` (`game.home`), cards `src/ui/home/HomeCard.tsx`, the bell in the street `src/street/home/part.ts`; late parts `src/late/home.ts`, `furnish.ts` |
+| Tests | `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts`; test API `getHome()` |
+| By hand | `node scripts/dev/furnish.mjs <out> [--upright] [--full] [--up]` |
+
+**What it costs a phone**: in the first download the small part that knows whether there is a house (`src/client/home.ts`, `homeShow.ts`, `plot.ts`). From the map
+1,500 to 2,200 triangles for the house with its garden, and four draws for the ducks, their hats and the splash, none from over 420 m. A room is under 26,000 triangles with the
+richest in it that it may have (a test does that).
+
+**Weak points**
+- Nobody has held the furnishing with a real thumb (see "The trial").
+- The tray's pictures are taken the first time it is opened, three at a time, and each time costs a frame or two. If that is felt on a phone, they are to be taken beforehand and
+  sent along (about 100 KB).
+- A friend doesn't see who comes down the slide while they look from the map; in the street they see each other as ever.
+- Toys that were on may go off when somebody moves a thing in the room.

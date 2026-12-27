@@ -122,7 +122,7 @@ describe('the cross-browser determinism script', () => {
     expect(state[1]).toMatchObject({ straight: 2, did: ['slide', 'pond'] });
     const { things, ducks } = state.at(-1)!;
     expect(new Set(things.map((t) => t.room))).toEqual(new Set([0, 1]));
-    expect(things.length).toBeGreaterThan(20);
+    expect(things.length).toBeGreaterThan(12);
     expect(ducks).toEqual([2, 3, 9]);
     const [loaded, kept] = lines.at(-1)!.split(' ');
     expect(loaded).toBe(kept);

@@ -12,7 +12,7 @@ import {
   type HomeThing,
 } from '../src/data/homeThings';
 import { chuteY, leanOf, onLot, onMap, SLIDE, WATER, type Lot } from '../src/home/plot';
-import { Ride } from '../src/home/ride';
+import { Ride, wade } from '../src/home/ride';
 import { furnished, homeRecipe, spanOf } from '../src/home/rooms';
 import { settle } from '../src/home/settle';
 import { FURNITURE } from '../src/inside/pieces';
@@ -164,6 +164,19 @@ describe('the garden', () => {
       if (wet) expect(off).toBeLessThan(0.75);
       expect(far).toBeGreaterThan(SLIDE.out);
     }
+  });
+
+  it('whoever stands in the pond is in it to the knees, and nobody else is', () => {
+    const at = (u: number, v: number, up = 0.2) => {
+      const p = onMap(lot, u, v);
+      return wade(lot, p.x, lot.y + up, p.z);
+    };
+    expect(at(WATER.x, WATER.z)).toBeCloseTo(0.42, 5);
+    expect(at(WATER.x + WATER.rx * 0.95, WATER.z)).toBeLessThan(0.2);
+    expect(at(WATER.x + WATER.rx + 0.3, WATER.z)).toBe(0);
+    expect(at(SLIDE.x, SLIDE.z)).toBe(0);
+    // Up in the air over it, on the way in.
+    expect(at(WATER.x, WATER.z, 1.1)).toBe(0);
   });
 
   it('the ducks stay on their pond and off each other, whoever comes and whoever lands in it', () => {

@@ -111,8 +111,20 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect(tray).toHaveCount(0);
 
       // And out by the window: somebody goes down it, and the city is back.
-      const mouth = (await room(page))!.toys.find((t) => t.name === 'the slide')!;
-      await page.touchscreen.tap(mouth.x, mouth.y);
+      // (Where it is once the room has its own place on the screen again.)
+      const mouth = async () => {
+        const { x, y } = (await room(page))!.toys.find((t) => t.name === 'the slide')!;
+        return { x, y };
+      };
+      await expect(async () => {
+        const at = await mouth();
+        // (Held upright a room is wider than the screen: a few steps towards it, and the picture comes along.)
+        if (at.x < 40) await finger.tap({ x: 40, y: at.y + 90 });
+        await page.waitForTimeout(300);
+        expect(at.x).toBeGreaterThanOrEqual(40);
+        expect(await mouth()).toEqual(at);
+      }).toPass({ timeout: 40_000 });
+      await finger.tap(await mouth());
       await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 20_000 });
       await expect.poll(async () => (await home(page)).shown?.rider, { timeout: 20_000 }).toBe(true);
       await expect.poll(async () => (await home(page)).shown?.rider, { timeout: 30_000 }).toBe(false);
@@ -125,6 +137,56 @@ const done = (c: number): Command[] => [
   { type: 'homeDo', civic: c, work: 'slide' },
   { type: 'homeDo', civic: c, work: 'pond' },
 ];
+
+test('on foot, by keys: the bell, in by the door, and out by the window into the pond', async ({ page }) => {
+  test.setTimeout(500_000);
+  const errs = watchErrors(page);
+  await openTown(page, mayorTown(200_000, done), false);
+  const { id } = (await home(page)).house!;
+  await page.evaluate(() => window.__game!.street.game().home.answer(true));
+  await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
+  await expect(page.getByTestId('street-offer')).toHaveText(/Ring the bell/, { timeout: 60_000 });
+  await page.keyboard.press('KeyG');
+  // (Nobody else is about: nobody comes, and it isn't offered again to whoever stands there.)
+  await expect(page.getByText('Nobody is in. You’re out here.')).toBeVisible();
+  await expect.poll(async () => (await down(page))?.offer?.label).not.toBe('Ring the bell');
+  expect((await home(page)).house!.home.ducks).toEqual([]);
+  // Up to its own door, and in.
+  const door = await page.evaluate((id) => {
+    const d = window.__game!.street.doors(60, 3).find((d) => d.kind === 'civic' && d.id === id)!;
+    window.__game!.street.put(d.from.x, d.from.z, d.out + Math.PI, d.y + 1);
+    return d;
+  }, id);
+  await page.keyboard.down('KeyW');
+  await expect
+    .poll(
+      async () => {
+        const at = (await down(page))!;
+        return Math.hypot(at.x - door.x, at.z - door.z) < 2.6 ? at.offer?.label : null;
+      },
+      { timeout: 60_000 },
+    )
+    .toBe('Go in')
+    .finally(() => page.keyboard.up('KeyW'));
+  await page.keyboard.press('KeyG');
+  await inside(page, 0);
+  await page.getByTestId('inside-next').click();
+  await inside(page, 1);
+  const mouth = (await room(page))!.toys.find((t) => t.name === 'the slide')!;
+  await page.mouse.click(mouth.x, mouth.y);
+  await expect(page.getByTestId('inside')).toHaveCount(0, { timeout: 30_000 });
+  await expect.poll(async () => (await down(page))?.indoors, { timeout: 30_000 }).toBe('out');
+  // In the pond: as far from the door as that is, and able to walk out of it.
+  const { x, z, y } = (await down(page))!;
+  expect(Math.hypot(x - door.x, z - door.z)).toBeGreaterThan(8);
+  expect(Math.abs(y - (await home(page)).house!.y)).toBeLessThan(0.6);
+  await page.keyboard.down('KeyW');
+  await expect
+    .poll(async () => Math.hypot((await down(page))!.x - x, (await down(page))!.z - z), { timeout: 30_000 })
+    .toBeGreaterThan(4)
+    .finally(() => page.keyboard.up('KeyW'));
+  errs.check();
+});
 
 test('two friends: the bell, a duck for whoever rings it, and the way to the door', async ({ browser }) => {
   test.setTimeout(900_000);
@@ -139,6 +201,7 @@ test('two friends: the bell, a duck for whoever rings it, and the way to the doo
   const { invite } = (await net(ada))!;
   const sam = await player(browser, 'Sam', 3, true);
   errs.push(watchErrors(sam));
+  for (const p of [ada, sam]) p.setDefaultTimeout(60_000);
   await settings(sam, { streetCard: true });
   await sam.goto(`./?join=${invite}`);
   await playing(sam);
@@ -150,6 +213,8 @@ test('two friends: the bell, a duck for whoever rings it, and the way to the doo
   expect((await home(sam)).caller).toBeNull();
   for (const p of [ada, sam]) {
     await expect.poll(async () => (await home(p)).house!.home.ducks.length).toBe(1);
+    const { x, z } = (await home(p)).house!;
+    await p.evaluate(({ x, z }) => window.__game!.setCamera({ x, z, distance: 120, yaw: 0.4, tilt: 0.3 }), { x, z }); // prettier-ignore
     // Three of the pond's own, and his, which has a hat on.
     await expect.poll(async () => (await home(p)).shown, { timeout: 60_000 }).toMatchObject({ ducks: 4, hats: 1 }); // prettier-ignore
   }

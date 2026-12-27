@@ -4577,3 +4577,17 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   somebody stands among them.
 - *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
   somebody in an open pit was told that something new stands there, and set down outside.
+
+## The mayor's house (December 2026)
+- *It is given, and only what is done to it costs money*: a house one had to save up for would be one more building. *One a city*, so that a shared city has one door to ring at.
+- *It pays nothing and costs nothing to keep*: a home that was worth it for the balance would be a business.
+- *"Have it put straight" never ends* and costs twice as much each time: it is the joke of the house, and where money goes once everything else is bought.
+- *It leans by pushing the picture over, not the model*: four models do for every way it can stand, and nobody downloads a fifth.
+- *A thing can't be put down wrong*: under the thumb lies the nearest place it fits. *Near a wall it turns its back to it*, which is what one wants nine times in ten.
+- *Whatever was touched last is still in hand*, so a drag on the bare floor moves it: held in two hands, a phone's far side is out of a thumb's reach.
+- *The tray is a column at the side held sideways, and a strip at the foot held upright*: at the foot it took a third of a sideways phone.
+- *The shelf is worked out, not kept*: it needs no state, friends see the same one, and a city that is years old finds it full.
+- *A guest book without a word in it*: a friend who rings brings a duck in their own colour. Nothing anybody wrote is ever shown.
+- *Its card opens as soon as it stands*, for there is one, and what comes next is going in.
+- *The bell's card lies over an open panel*: somebody at the door is only there for twenty seconds.
+- *Nobody's own model can stand in for it*: the slide begins at its window.

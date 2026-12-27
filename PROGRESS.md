@@ -1,5 +1,22 @@
 # PROGRESS
 
+## The mayor's house (branch `mayors-house`, 27 December 2026): the first slice stands, to be looked at before more is made
+From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
+- **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window
+  ($8,000), a duck pond it ends in ($12,000), "have it put straight" ($500, then twice as much each time: it leans the other way), and
+  thirty-three things from $100 to $8,000 to furnish it with by thumb. Rules in `src/sim/systems/home.ts` (`Civic.home`; commands `homeDo`,
+  `homePut`, `homeSell`, `ringBell`), figures in `src/data/home.ts` and `homeThings.ts`.
+- **Saves 37, protocol 18**; `STREET_PROTOCOL` stays 13. A city without the house hashes, saves and plays as before; none in challenges,
+  matches and scenarios while they are played.
+- **The shelf** in the front room fills by itself (the front page, the fair's wheel, a jar with the first disaster, a gnome): worked out from
+  what the city remembers, no state of its own. **The bell** at the gate is heard by the whole city; a friend's first ring brings a duck in a hat.
+- **Drawn and said** by two late parts (`src/late/home.ts`, `furnish.ts`). `game.home` (`src/client/home.ts`) is what the page knows of it.
+- Pictures: `docs/screenshots/mayors-house/` (`the-house.jpg`, `inside.jpg`, `down-the-slide.jpg`).
+- Tests: `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts` (four of four in Chromium and
+  in WebKit: by a finger both ways up, by keys on foot, two friends).
+  **Still to run**: the whole suite, and the cross-browser test with its new section.
+- **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
+
 ## Something under the hill (branch `the-dig`, 27 December 2026): the first find stands, seen from the flag to the room
 From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):
 - **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,

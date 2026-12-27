@@ -41,7 +41,8 @@ export type SoundName =
   | 'poof'
   | 'squeak'
   | 'gobble'
-  | 'splash';
+  | 'splash'
+  | 'doorbell';
 
 /**
  * Sound-effect recipes, all synthesised. `v` (0–1) varies pitch a little so repeats don't grate.
@@ -134,6 +135,17 @@ export const SOUNDS: Record<
     tone(ctx, out, t, { type: 'triangle', f0: 1760, gain: 0.03, dur: 0.12 });
     tone(ctx, out, t + 0.2, { f0: 659.25, gain: 0.14, dur: 0.35 });
     return tone(ctx, out, t + 0.2, { type: 'triangle', f0: 1318.5, gain: 0.03, dur: 0.18 });
+  },
+
+  /** The bell at the mayor's gate: ding, and a dong a third lower. */
+  doorbell: (ctx, out, t) => {
+    const strike = (at: number, f: number, long: number) => {
+      tone(ctx, out, at, { type: 'triangle', f0: f, gain: 0.13, dur: long });
+      tone(ctx, out, at, { f0: f * 2.76, gain: 0.035, dur: long * 0.4 });
+      return tone(ctx, out, at, { f0: f * 2, gain: 0.05, dur: long * 0.7 });
+    };
+    strike(t, 659.25, 0.7);
+    return strike(t + 0.42, 523.25, 1.1);
   },
 
   /** Good news: a rising three-note arpeggio. */

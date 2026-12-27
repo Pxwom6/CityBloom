@@ -31,6 +31,7 @@ import { FollowHeading, behind } from './client/followHeading';
 import { SILLY, isSilly } from './data/silly';
 import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
 import { DigClient } from './client/dig';
+import { HomeClient } from './client/home';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
@@ -678,6 +679,7 @@ export class Game {
     this.labels = new StreetLabels(this);
     this.tools = new ToolManager(this);
     this.dig = new DigClient(this);
+    this.home = new HomeClient(this);
     this.overlay = new OverlayController(this);
     this.districts = new DistrictView(this);
     this.regionView = new RegionView(this);
@@ -2705,6 +2707,7 @@ export class Game {
     for (const n of buildingNotices(events, nameOf))
       this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast && !visited);
     this.dig.heard(events);
+    this.home.heard(events);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
@@ -4420,6 +4423,8 @@ export class Game {
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   /** Something under the hill (docs/plans/the-dig.md). */
   readonly dig: DigClient;
+  /** The mayor's house (docs/plans/mayors-house.md). */
+  readonly home: HomeClient;
   readonly sillyFollow = new SillyFollow();
   private get sillyLens(): Lens {
     const { controller, camera } = this.renderer;

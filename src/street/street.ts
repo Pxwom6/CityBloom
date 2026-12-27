@@ -1062,6 +1062,7 @@ export class Street implements StreetHost {
         gone: walker.gone,
         speed: this.hop ? 0 : walker.speed,
         air: !walker.grounded || !!this.hop,
+        ...(this.indoors.slides ? { sit: true } : {}),
         wave: this.wave,
         time: this.clock,
         still,

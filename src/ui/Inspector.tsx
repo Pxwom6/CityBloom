@@ -5,6 +5,7 @@ import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
 import { DIG_PART } from '../render/digShow';
+import { HOME_PART } from '../home/parts';
 import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
@@ -42,6 +43,7 @@ const LookChooser = piece(PANELS, (p) => p.LookChooser);
 const ParkCard = piece(PARK_PART, (p) => p.ParkCard);
 const ZooSection = piece(PANELS, (p) => p.ZooSection);
 const DigCard = piece(DIG_PART, (p) => p.DigCard);
+const HomeSection = piece(HOME_PART, (p) => p.HomeSection);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
@@ -895,6 +897,7 @@ function CivicInspector({ id }: { id: number }) {
         </button>
       </header>
       <GoInside what={{ civic: d.id }} />
+      {game.world.civics.get(d.id)?.home && <HomeSection c={game.world.civics.get(d.id)!} />}
       {!d.access && !(d.zoo && d.zoo.part !== 'gate') && (
         <div class="warn">
           {d.transit?.mode === 'train'

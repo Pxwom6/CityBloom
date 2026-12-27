@@ -1,0 +1,193 @@
+import { PLAYER_COLORS } from '../../relay/protocol';
+import { HOME } from '../data/home';
+import type { Game } from '../game';
+import { HOME_PART } from '../home/parts';
+import type { Ride } from '../home/ride';
+import { buildingYaw } from '../render/buildings';
+import type { CivicData, FrameDiff } from '../sim/protocol';
+import { isOpen } from './opensAt';
+import { myColour } from './profile';
+import { parkMay } from './roomForPark';
+
+/**
+ * The mayor's house (docs/plans/mayors-house.md) as the page knows it: whether there is one to be had, who has been told,
+ * who is at the door, and who is on the slide. What is said and shown of it is a late part (`HOME_PART`).
+ */
+
+/** The cities whose present has been told of on this device, the newest last; no more than this many are kept. */
+const TOLD = { key: 'citybloom.mayorhouse', most: 60 };
+/** How long "Somebody is at the door" stays to be pressed (ms). */
+const RINGS = 20_000;
+
+export class HomeClient {
+  /** The town has a house for its mayor, and says so: until they have looked where, or said later. */
+  offered = false;
+  /** Somebody has rung, and nobody has gone to the door yet. */
+  bell: { by: number; name: string; duck: boolean; at: number } | null = null;
+  /** They have just put it down: its card opens as soon as the city has it. */
+  private fresh = false;
+  /** They left the bedroom by the slide: the street puts them on it instead of before the door. */
+  private slides = false;
+
+  constructor(private readonly game: Game) {
+    game.world.on('stats', () => this.look());
+    game.world.onCivics(() => this.look());
+    game.renderer.home.colourOf = (id) => this.colourOf(id);
+  }
+
+  get house(): CivicData | null {
+    for (const c of this.game.world.civics.values()) if (c.home) return c;
+    return null;
+  }
+
+  /** Is there one to be had here, or will there be? (For the build menu: it has one, once.) */
+  get due(): boolean {
+    return !this.house && parkMay(this.game);
+  }
+
+  private look(): void {
+    const { game } = this;
+    const { house } = this;
+    if (house) {
+      void HOME_PART.load();
+      if (this.fresh) {
+        this.fresh = false;
+        game.tools.use('select');
+        game.select({ kind: 'civic', id: house.id });
+      }
+      if (this.offered) this.done();
+      return;
+    }
+    if (this.offered || game.mode !== 'play' || game.readOnly || !this.due) return;
+    if (!isOpen(game.world, HOME.from) || this.known()) return;
+    void HOME_PART.load().then((part) => {
+      if (this.house || this.offered || this.known(true)) return;
+      this.offered = true;
+      game.notice('mayorhouse', part.WORDS.gift, 'ok', undefined, false);
+      game.audio?.play('good');
+      game.notify();
+    });
+  }
+
+  /** Has this device told of it in this city? `now`: it is about to. */
+  private known(now = false): boolean {
+    const { id } = this.game.city;
+    try {
+      const list = (JSON.parse(localStorage.getItem(TOLD.key) ?? '[]') as unknown[]).filter(
+        (v): v is string => typeof v === 'string',
+      );
+      if (list.includes(id)) return true;
+      if (now) localStorage.setItem(TOLD.key, JSON.stringify([...list, id].slice(-TOLD.most)));
+    } catch {
+      // (No room to remember it in: told again, then.)
+    }
+    return false;
+  }
+
+  /** The card has been answered. */
+  done(): void {
+    this.offered = false;
+    this.game.notify();
+  }
+
+  /** The house in hand, to put where they like. */
+  choosePlot(): void {
+    const { game } = this;
+    this.done();
+    game.tools.choose('place', false, () => game.tools.place.setDef('mayorhouse'));
+  }
+
+  /** It stands where they put it: the way in, and what can be done to it. */
+  stands(): void {
+    this.fresh = true;
+    this.look();
+  }
+
+  // ---- the bell
+
+  colourOf(id: number): string {
+    const p = this.game.net?.session.players.find((o) => o.id === id);
+    return PLAYER_COLORS[(p?.color ?? id) % PLAYER_COLORS.length]!;
+  }
+
+  /** What the sim says has happened to it. */
+  heard(events: NonNullable<FrameDiff['events']>): void {
+    for (const e of events) {
+      if (e.kind !== 'homeDone' && e.kind !== 'homeBell') continue;
+      const c = this.game.world.civics.get(e.id);
+      const at = c && { x: c.x, z: c.z };
+      void HOME_PART.load().then((part) => {
+        const info = e.info ?? {};
+        if (e.kind === 'homeDone')
+          return this.game.notice(`home:${info.work}`, part.done(info), 'ok', at, false);
+        this.rung(Number(info.by) || 0, info.first === 1, at, part.rings);
+      });
+    }
+  }
+
+  private rung(
+    by: number,
+    duck: boolean,
+    at: { x: number; z: number } | undefined,
+    words: (name: string | null, duck: boolean) => string,
+  ): void {
+    const { game } = this;
+    const { net } = game;
+    const mine = !net || by === net.session.you;
+    game.audio?.play('doorbell');
+    if (mine) return;
+    const name = net.session.players.find((p) => p.id === by)?.name ?? 'Somebody';
+    const text = words(name, duck);
+    game.notice('homeBell', text, 'info', at, false);
+    game.street?.say(text);
+    this.bell = { by, name, duck, at: performance.now() };
+    game.notify();
+  }
+
+  /** Whoever is at the door, while it is worth going down for. */
+  get caller(): HomeClient['bell'] {
+    if (this.bell && performance.now() - this.bell.at > RINGS) this.bell = null;
+    return this.bell;
+  }
+
+  /** Down to the gate, or (`false`) let them ring. */
+  answer(go: boolean): void {
+    this.bell = null;
+    const c = go ? this.house : null;
+    if (c) void HOME_PART.load().then((part) => this.game.goDown(part.atGate(c)));
+    this.game.notify();
+  }
+
+  // ---- the slide
+
+  /** Out of the bedroom window: from the street the player goes down it themselves, from the map somebody small does. */
+  slide(id: number): void {
+    const { game } = this;
+    const c = game.world.civics.get(id);
+    if (!c?.home) return;
+    const walked = !!game.insideOn?.controls;
+    this.slides = walked;
+    game.comeOut();
+    if (walked) return;
+    const { controller } = game.renderer;
+    const part = HOME_PART.here;
+    if (part) controller.setPose(part.overGarden(c, controller.goal), false);
+    const shirt = myColour(game.mates.line?.color);
+    const go = () =>
+      game.renderer.home.effects?.slide(shirt, (pond) => {
+        game.audio?.play(pond ? 'splash' : 'click');
+      });
+    // (Once the room has faded out, and the camera is on its way.)
+    setTimeout(go, game.lessMotion ? 0 : 650);
+  }
+
+  /** For the street, as they come out: the way down, if that is how they left. Asked once. */
+  way(): { ride: Ride; landed: () => void } | null {
+    const c = this.slides ? this.house : null;
+    this.slides = false;
+    const part = HOME_PART.here;
+    if (!c?.home || !part) return null;
+    const ride = new part.Ride({ x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) }, c.home);
+    return { ride, landed: () => this.game.renderer.home.effects?.landed() };
+  }
+}

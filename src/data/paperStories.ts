@@ -640,6 +640,19 @@ for (const [find, { paper }] of Object.entries(FIND_WORDS))
   paper.forEach(([headline, body], k) =>
     tell('dig', `${find} ${k < PIT_STATES ? `s${k + 1}` : 'open'}`, [headline, body, paper[k - 1]?.[0]]),
   );
+// The mayor's house (docs/plans/mayors-house.md).
+tell(
+  'opening',
+  'mayorhouse',
+  [
+    'Mayor given house; house leans',
+    'It stands near {street}, more or less. The builder says it was straight on paper. We have asked to see the paper.',
+  ],
+  [
+    'Town buys its mayor a house',
+    'It was the cheapest one near {street}, for reasons one sees at once. The mayor is delighted, with the head a little to one side.',
+  ],
+);
 tell('opening', 'clocktower', [
   'Clock tower opens; {town} found to be late',
   'It says so on all four sides. People who had been early for years are taking it badly.',

@@ -73,6 +73,7 @@ import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
 import { SillyShow, parkingSpot } from './sillyShow';
 import { DigShow } from './digShow';
+import { HomeShow } from './homeShow';
 import { breeze } from './turning';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
 import type { ClimateId, Season, WeatherKind } from '../data/climate';
@@ -250,6 +251,8 @@ export class GameRenderer {
   readonly silly: SillyShow;
   /** Something under the hill. */
   readonly dig: DigShow;
+  /** What moves about the mayor's house (docs/plans/mayors-house.md). */
+  readonly home: HomeShow;
   readonly weather: WeatherRenderer;
   /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
   readonly calm = new Calm();
@@ -394,6 +397,8 @@ export class GameRenderer {
     this.scene.add(this.silly.group);
     this.dig = new DigShow(world, { terrain: this.terrain, civics: this.civics });
     this.scene.add(this.dig.group);
+    this.home = new HomeShow(world);
+    this.scene.add(this.home.group);
     this.silly.town = {
       highest: (x, z, r) => {
         let top = world.ground.h(x, z);
@@ -534,6 +539,7 @@ export class GameRenderer {
       [this.life.group, 'life'],
       [this.silly.group, 'silly'],
       [this.dig.group, 'dig'],
+      [this.home.group, 'home'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
       [this.routeTint.group, 'routeTint'],
@@ -900,6 +906,7 @@ export class GameRenderer {
     if (this.war) this.war.quality = g.units;
     this.life.setQuality(g.quality);
     this.dig.setQuality(g.quality);
+    this.home.setQuality(g.quality);
   }
 
   /**
@@ -1320,6 +1327,7 @@ export class GameRenderer {
     this.life.update(frame);
     this.silly.update(frame);
     this.dig.update(frame);
+    this.home.update(frame);
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
     if (this.war) this.renderer.toneMappingExposure *= 1 + 2.4 * this.war.atom.flash;
     this.camera.position.add(this.disasters.shake);

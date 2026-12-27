@@ -216,7 +216,7 @@ describe('the flag', () => {
       expect(sim.dispatch({ type: 'digOn', civic: pit(sim).id }).ok).toBe(true);
     }
     hours(sim, DIG.hours + 1);
-    expect(pit(sim).def).toBe('dighall');
+    expect(pit(sim).def).toBe(FINDS[findOf('clonk')].hall);
     expect(pit(sim).access).not.toBeNull();
   });
 
@@ -272,7 +272,13 @@ describe('a dig', () => {
     expect(why(sim, { type: 'digOn', civic: c.id })).toMatch(/going up already/);
     hours(sim, DIG.hours + 1);
     const hall = pit(sim);
-    expect(hall).toMatchObject({ id: c.id, def: 'dighall', x: c.x, z: c.z, dig: { state: 5, free: 0 } });
+    expect(hall).toMatchObject({
+      id: c.id,
+      def: FINDS[findOf('clonk')].hall,
+      x: c.x,
+      z: c.z,
+      dig: { state: 5, free: 0 },
+    });
     expect(hall.dig.next).toBeUndefined();
     expect(why(sim, { type: 'digOn', civic: c.id })).toMatch(/all dug up/);
     checkInvariants(sim);
@@ -486,15 +492,15 @@ describe('saved', () => {
         { state: 3, free: 1 },
       ],
       [
-        { find: 'gnomes', state: 9, free: -4, next: 1e12 },
+        { find: findOf('clonk'), state: 9, free: -4, next: 1e12 },
         { state: 1, free: 0 },
       ],
       [
-        { find: 'gnomes', state: 2, free: 2 ** 30 + 5, next: 'soon' },
+        { find: findOf('clonk'), state: 2, free: 2 ** 30 + 5, next: 'soon' },
         { state: 2, free: 5 },
       ],
       [
-        { find: 'gnomes', state: 5, free: 3 },
+        { find: findOf('clonk'), state: 5, free: 3 },
         { state: 5, free: 0 },
       ],
     ];

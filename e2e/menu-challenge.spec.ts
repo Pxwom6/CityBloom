@@ -3,6 +3,8 @@ import { closeContextsAfterEach } from './helpers';
 import { phone } from './phone';
 
 closeContextsAfterEach();
+// (In Safari's engine, what the page asks for by way of its service worker never comes to a test's stand-in.)
+test.use({ serviceWorkers: 'block' });
 
 /**
  * The weekly challenge and Send it in after the menu refresh, where a review found them lacking: a poster

@@ -31,6 +31,11 @@ const SHIRTS = ['#f08a2c', '#f3c62f', '#f08a2c', '#7ec04f', '#f3c62f'].map((c) =
 /** And what those have on who have only come to look. */
 const CLOTHES = ['#3f7fae', '#c9476b', '#f4efe2'].map((c) => new Color(c));
 
+interface Line {
+  eye: { x: number; z: number };
+  at: { x: number; z: number };
+}
+
 export class DigEffects {
   readonly group = new Group();
   /** The pit there is, and what stands in it. */
@@ -48,6 +53,8 @@ export class DigEffects {
   private readonly shone = new Lamplight();
   /** How much the lamps are on, 0 to 1: for whoever is down there. */
   lamps = 0;
+  /** Somebody is bent over a piece, and looks from here to there (in the lot's own metres): nobody stands in between. */
+  line: Line | null = null;
   private flagged: Flag | null = null;
   private asked = true;
   private camera: PerspectiveCamera | null = null;
@@ -212,6 +219,11 @@ export class DigEffects {
       const n = DIGGERS[this.quality];
       const t = this.clock;
       const put = (id: number, u: number, v: number, face: number, lean = 0, up = 0) => {
+        if (!up && this.line) {
+          const to = aside(this.line, u, v, state);
+          if (!to) return;
+          [u, v] = to;
+        }
         const p = toCity(at, u, v);
         const y = at.y + (up || (floorAt(state, u, v) ?? RIM));
         const shirt = id < 20 ? SHIRTS[id % SHIRTS.length]! : CLOTHES[id % CLOTHES.length]!;
@@ -307,6 +319,23 @@ export function makeRoom(
     const to = Math.max(lo, Math.min(hi, off));
     return was[k]! + Math.max(-dt, Math.min(dt, to - off));
   });
+}
+
+/** Out of the way of somebody who looks along a line: to the nearer side of it, or the other; null: there is no room. */
+export function aside(l: Line, u: number, v: number, state: number): readonly [number, number] | null {
+  const [dx, dz] = [l.at.x - l.eye.x, l.at.z - l.eye.z];
+  const long = Math.hypot(dx, dz) || 1;
+  const along = ((u - l.eye.x) * dx + (v - l.eye.z) * dz) / long;
+  if (along < -0.6 || along > long + 0.2) return [u, v];
+  const off = ((u - l.eye.x) * -dz + (v - l.eye.z) * dx) / long;
+  const wide = 1.1 + Math.max(0, along) * 0.35;
+  if (Math.abs(off) >= wide) return [u, v];
+  for (const s of off < 0 ? [-1, 1] : [1, -1]) {
+    const by = (s * wide - off) / long;
+    const to = [u - dz * by, v + dx * by] as const;
+    if (floorAt(state, ...to) === floorAt(state, u, v)) return to;
+  }
+  return null;
 }
 
 /** The way down, along its middle. */

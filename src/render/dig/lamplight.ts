@@ -1,4 +1,12 @@
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Mesh, ShaderMaterial, Vector3 } from 'three';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Mesh,
+  ShaderMaterial,
+  Vector3,
+  type Color,
+} from 'three';
 import type { ModelData } from '../assets/builder';
 import { RIM } from './pit';
 
@@ -7,6 +15,11 @@ import { RIM } from './pit';
  * nothing but the light on them, by how far each is from a lamp and which way it looks. In the lot's own metres. (A lamp of
  * three.js's would have every material of the city made again.)
  */
+
+/** What stands in it takes the same light: the colour of everything that is drawn there, by how much the lamps are on. */
+export function warmed(c: Color, on: number): void {
+  c.setRGB(1 + 2.2 * on, 1 + 1.65 * on, 1 + 0.9 * on);
+}
 
 const MOST = 4;
 /** So high they hang (m), so far they reach before half of it is gone, and how much there is of it. */

@@ -23,8 +23,10 @@ import {
 } from '../src/render/dig/gnomes';
 import { gnomes } from '../src/render/dig/gnomeFind';
 import { cutLawn, Hole, toCity, toLot } from '../src/render/dig/hole';
+import { Lamplight } from '../src/render/dig/lamplight';
 import { pathTo } from '../src/render/dig/path';
 import { cellsOf, DEEPEST, FLOORS, floorAt, pitModel, RIM } from '../src/render/dig/pit';
+import { aside } from '../src/render/dig/show';
 import { Soup } from '../src/render/dig/soup';
 import type { CivicData } from '../src/sim/protocol';
 import type { Place } from '../src/street/place';
@@ -129,6 +131,52 @@ describe('the hole', () => {
       expect(m.pos.length / 9).toBeLessThan(3_600);
       expect(m.sky!.pos.length / 9).toBeLessThan(1_100);
     }
+  });
+
+  it('has nobody standing between somebody bent over a piece and the piece, nor in a wall because of it', () => {
+    const line = { eye: { x: 0, z: 14 }, at: { x: 1, z: 10 } };
+    for (const s of STATES)
+      for (let u = -3; u <= 7; u += 0.5)
+        for (let v = 8.6; v < 17; v += 0.4) {
+          if (floorAt(s, u, v) === null) continue;
+          const to = aside(line, u, v, s);
+          if (!to) continue;
+          expect(floorAt(s, ...to)).toBe(floorAt(s, u, v));
+          // How far off the line it is, anywhere along it but at the very piece (behind that anybody may stand).
+          for (let k = 0; k <= 0.9; k += 0.1) {
+            const off = Math.hypot(line.at.x * k - to[0], line.eye.z + (line.at.z - line.eye.z) * k - to[1]);
+            expect(off, `${s}: ${u}, ${v}`).toBeGreaterThan(0.55);
+          }
+        }
+    // Whoever isn't in the way stays where they are.
+    expect(aside(line, 5, 12, 4)).toEqual([5, 12]);
+    expect(aside(line, 0, 16, 4)).toEqual([0, 16]);
+  });
+
+  it('is lit by its lamps after dark, below the lawn and nowhere else, and not at all by day', () => {
+    const light = new Lamplight();
+    light.update(1);
+    expect(light.mesh.visible).toBe(false);
+    for (const s of STATES) {
+      light.shine(pitOf(s).far!, [[3, 12]]);
+      light.update(1);
+      expect(light.mesh.visible, `state ${s}`).toBe(true);
+      const pos = light.mesh.geometry.getAttribute('position') as BufferAttribute;
+      expect(pos.count).toBeGreaterThan(30);
+      let [low, high] = [Infinity, -Infinity];
+      for (let k = 0; k < pos.count; k++) {
+        low = Math.min(low, pos.getY(k));
+        high = Math.max(high, pos.getY(k));
+      }
+      expect(high).toBeLessThanOrEqual(RIM + 0.011);
+      expect(low).toBeLessThan(FLOORS[s - 1]! + 0.1);
+      light.update(0);
+      expect(light.mesh.visible).toBe(false);
+    }
+    light.shine(null, []);
+    light.update(1);
+    expect(light.mesh.visible).toBe(false);
+    light.dispose();
   });
 
   it('is walked down into from the road, along the whole front rank, and out again', () => {

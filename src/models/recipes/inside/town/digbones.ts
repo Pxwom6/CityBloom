@@ -15,7 +15,7 @@ const SHADE = 'linen';
 
 /** A hard hat, its brim at 0, looking at −z, for a head so wide. */
 function hardHat(m: RoomMaker, r: number, on = false): void {
-  m.part('marigold', (t) => {
+  m.part('sunflower', (t) => {
     lathe(t, [p(r * 1.3, 0), p(r * 1.3, r * 0.07), p(r * 1.02, r * 0.12), p(r, r * 0.42), p(r * 0.72, r * 0.82), p(r * 0.3, r * 0.98), p(0, r)], 18); // prettier-ignore
     lathe(t, [p(0, r * 0.02), p(r * 1.3, 0)], 18);
     soft(t, -r * 0.14, r * 0.14, r * 0.5, r * 1.08, -r * 0.7, r * 0.7, r * 0.06);

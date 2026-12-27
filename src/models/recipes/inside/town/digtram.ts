@@ -168,12 +168,12 @@ export const saloon = piece({
             lathe(t, [p(0, 1.5), p(0.05, 1.52), p(0.075, 1.6), p(0.05, 1.74), p(0.02, 1.8), p(0, 1.8)], 10, 3.6, z - 0.75); // prettier-ignore
           }, shiny); // prettier-ignore
         });
-        // The street sets off, round and round.
+        // The street sets off, round and round: from the driver's end to the other.
         for (let k = 0; k < CARDS; k++)
           m.far(() =>
             m.at({ at: [0, 0.98, z + 0.62 + (k % 2) * 0.12] }, () =>
-              m.move({ k: 'ride', way: [-CARDS * APART, 0, 0], every: RIDE, phase: k / CARDS }, () =>
-                m.at({ at: [(CARDS * APART) / 2, 0, 0] }, () => SCENES[k]!(m)),
+              m.move({ k: 'ride', way: [CARDS * APART, 0, 0], every: RIDE, phase: k / CARDS }, () =>
+                m.at({ at: [(-CARDS * APART) / 2, 0, 0] }, () => SCENES[k]!(m)),
               ),
             ),
           );
@@ -285,7 +285,7 @@ function wheel(m: RoomMaker, x: number, y: number, z: number): void {
   );
 }
 
-/** Two seats that look at one another, as they are in a tram: slats, and a brass rail to hold on to. */
+/** Two seats, one behind the other: slats, and a brass rail to hold on to. All of them face the same way, as the paper said. */
 export const seats = piece({
   id: 'in_digtram_seats',
   name: 'Tram seats',
@@ -293,21 +293,20 @@ export const seats = piece({
   zero: 'middle',
   params: { skin: skin('oak') },
   build(o, m) {
-    for (const s of [-1, 1]) {
-      const x = s * 0.78;
-      m.solid(Math.min(x, x + s * 0.5) - 0.02, Math.max(x, x + s * 0.5) + 0.02, -0.6, 0.6, 1);
+    for (const x of [-1, 0.35]) {
+      m.solid(x - 0.02, x + 0.52, -0.6, 0.6, 1);
       m.part(o.skin, (t) => {
-        for (let k = 0; k < 4; k++) bx(t, x + s * (0.06 + k * 0.11), 0.44, 0, 0.09, 0.045, 1.2, 0.012);
-        for (let k = 0; k < 3; k++) bx(t, x + s * 0.48, 0.58 + k * 0.15, 0, 0.045, 0.11, 1.2, 0.012);
+        for (let k = 0; k < 4; k++) bx(t, x + 0.06 + k * 0.11, 0.44, 0, 0.09, 0.045, 1.2, 0.012);
+        for (let k = 0; k < 3; k++) bx(t, x + 0.48, 0.58 + k * 0.15, 0, 0.045, 0.11, 1.2, 0.012);
       }, half); // prettier-ignore
       m.part('gunmetal', (t) => {
         for (const z of [-0.5, 0.5]) {
-          bx(t, x + s * 0.22, 0, z, 0.36, 0.44, 0.05, 0.015);
-          pipe(t, bend([x + s * 0.48, 0.44, z], [x + s * 0.5, 0.9, z], [x + s * 0.48, 1.04, z], 4), 0.022, 6);
+          bx(t, x + 0.22, 0, z, 0.36, 0.44, 0.05, 0.015);
+          pipe(t, bend([x + 0.48, 0.44, z], [x + 0.5, 0.9, z], [x + 0.48, 1.04, z], 4), 0.022, 6);
         }
       }); // prettier-ignore
-      m.part('sunflower', (t) => pipe(t, [v(x + s * 0.48, 1.04, -0.56), v(x + s * 0.48, 1.04, 0.56)], 0.022, 7), shiny); // prettier-ignore
-      for (const z of [-0.3, 0.3]) m.place([x + s * 0.16, 0.48, z], 'rest', 'sit', s > 0 ? 90 : 270);
+      m.part('sunflower', (t) => pipe(t, [v(x + 0.48, 1.04, -0.56), v(x + 0.48, 1.04, 0.56)], 0.022, 7), shiny); // prettier-ignore
+      for (const z of [-0.3, 0.3]) m.place([x + 0.16, 0.48, z], 'rest', 'sit', 90);
     }
   },
 });

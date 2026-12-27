@@ -13,7 +13,7 @@ const recipe: Recipe = {
     trim: 'ivory',
     awning: 'red',
     accent: 'teal',
-    sign: 'marigold',
+    sign: 'sunflower',
     door: 'cocoa',
     wood: 'oak',
     metal: 'gunmetal',

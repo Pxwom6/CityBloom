@@ -1,4 +1,5 @@
 import { DoubleSide, Matrix4, Mesh, MeshLambertMaterial, Vector3 } from 'three';
+import { warmed } from './lamplight';
 import { solidGeometry } from './bunch';
 import { face, platesOf, type Lump, type Plate } from './lump';
 import { Soup, type P } from './soup';
@@ -118,6 +119,11 @@ export class Crust {
   update(dt: number): void {
     this.shaken = Math.max(0, this.shaken - dt * 5);
     this.mesh.position.set(Math.sin(this.shaken * 40) * 0.02 * this.shaken, 0, 0);
+  }
+
+  /** By the lamps' light. */
+  lit(on: number): void {
+    warmed(this.material.color, on);
   }
 
   dispose(): void {

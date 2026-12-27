@@ -28,6 +28,18 @@ async function flag(page: Page): Promise<{ x: number; y: number }> {
   return page.evaluate(({ x, z }) => window.__game!.worldToScreen(x, z), at);
 }
 
+/** What is down there is the city's own; for a test it is this one, dug so far, with these pieces out. */
+const ask = async (page: Page, find: 'gnomes' | 'tram' | 'bones', state: number, free = 0) => {
+  await page.evaluate((c) => window.__game!.dispatch(c), {
+    type: 'cheat',
+    cheat: 'dig',
+    find,
+    state,
+    free,
+  } as const);
+  await expect.poll(async () => (await seen(page)).pit?.dig).toMatchObject({ find, state, free });
+};
+
 /** To and fro over the whole picture, until this many are out. */
 async function rub(
   page: Page,
@@ -72,8 +84,10 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect(begin).toContainText('$');
       expect((await begin.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await begin.tap();
-      await expect(page.getByTestId('dig-count')).toHaveText('0 of 3 out');
+      await expect(page.getByTestId('dig-count')).toHaveText(/^0 of \d out$/);
       expect((await seen(page)).spot).toBeNull();
+      await ask(page, 'gnomes', 1);
+      await expect(page.getByTestId('dig-count')).toHaveText('0 of 3 out');
 
       await page.getByTestId('dig-down').tap();
       await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
@@ -109,6 +123,124 @@ for (const orient of ['landscape', 'portrait'] as const) {
   });
 }
 
+/** A hole of the town's own, where its flag stood. */
+const hole = async (page: Page) => {
+  await flag(page);
+  await page.evaluate(async () => {
+    const g = window.__game!;
+    const { cost: _, on: __, ...at } = g.getDig().spot!;
+    await g.dispatch({ type: 'placeBuilding', def: 'dig', ...at });
+  });
+  await expect.poll(async () => (await seen(page)).pit?.dig.state, { timeout: 60_000 }).toBe(1);
+};
+/** Down into it from its card. */
+const goDown = async (page: Page) => {
+  const id = (await seen(page)).pit!.id;
+  await page.evaluate((id) => window.__game!.street.game().select({ kind: 'civic', id }), id);
+  await page.getByTestId('dig-down').tap();
+  await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
+};
+
+// Each of the other finds has something else for a thumb to do, and more to do once it is out.
+test.describe('the others', () => {
+  const held = ownersPhone('portrait');
+  test.use({ ...held.use, serviceWorkers: 'block', actionTimeout: 30_000 });
+  test.beforeEach(({ page }) => insets(page, held.insets));
+
+  test('the 8:14 is wound up round and round with a thumb, and rung for', async ({ page }) => {
+    test.setTimeout(500_000);
+    const errs = watchErrors(page);
+    await openTown(page, digTown(), false);
+    await hole(page);
+    await ask(page, 'tram', 4, 7);
+    await goDown(page);
+    const act = page.getByTestId('street-offer');
+    await expect(act).toHaveText(/Wind/, { timeout: 60_000 });
+    await act.tap();
+    await expect(page.getByTestId('brush-said')).toHaveText('Round and round');
+    const finger = await fingers(page);
+    const { width: w, height: h } = page.viewportSize()!;
+    // (The wheel stands in the lower half of the picture.)
+    const round = Array.from({ length: 17 }, (_, k) => ({
+      x: w / 2 + Math.cos((k / 16) * 2 * Math.PI) * w * 0.24,
+      y: h * 0.7 + Math.sin((k / 16) * 2 * Math.PI) * w * 0.24,
+    }));
+    await expect
+      .poll(
+        async () => {
+          if ((await seen(page)).pit!.dig.free !== 15) await finger.drag(round, 2);
+          return (await seen(page)).pit!.dig.free;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(15);
+    await page.getByTestId('brush-leave').tap();
+    await expect(page.getByTestId('brush')).toHaveCount(0);
+    // It is on its rails. There is something to do about it now, whichever end one stands at.
+    await page.evaluate(() => {
+      const g = window.__game!;
+      const p = g.getDig().pit!;
+      const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+      const [u, v] = [-7.2, 10.5];
+      g.street.put(p.x + u * c + v * s, p.z - u * s + v * c, 0, p.y - 3.4);
+    });
+    await expect(act).toHaveText(/Push|Ring|Bite/, { timeout: 30_000 });
+    await act.tap();
+    errs.check();
+  });
+
+  test('the digger is knocked out of its crust, and its ribs are played', async ({ page }) => {
+    test.setTimeout(500_000);
+    const errs = watchErrors(page);
+    await openTown(page, digTown(), false);
+    await hole(page);
+    await ask(page, 'bones', 2, 30);
+    await goDown(page);
+    const act = page.getByTestId('street-offer');
+    await expect(act).toHaveText(/Knock/, { timeout: 60_000 });
+    await act.tap();
+    await expect(page.getByTestId('brush-said')).toHaveText('Knock the crust off');
+    const finger = await fingers(page);
+    const { width: w, height: h } = page.viewportSize()!;
+    await expect
+      .poll(
+        async () => {
+          for (let k = 0; k < 24 && (await seen(page)).pit!.dig.free !== 31; k++)
+            await finger.tap({ x: w * (0.3 + (k % 4) * 0.13), y: h * (0.28 + Math.floor(k / 4) * 0.07) });
+          return (await seen(page)).pit!.dig.free;
+        },
+        { timeout: 120_000 },
+      )
+      .toBe(31);
+    await page.getByTestId('brush-leave').tap();
+    await expect(page.getByTestId('brush')).toHaveCount(0);
+    await ask(page, 'bones', 3, 31);
+    await page.evaluate(() => {
+      const g = window.__game!;
+      const p = g.getDig().pit!;
+      const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+      const [u, v] = [-6.8, 9];
+      g.street.put(p.x + u * c + v * s, p.z - u * s + v * c, 0, p.y - 2.6);
+    });
+    await expect(act).toHaveText(/Play/, { timeout: 30_000 });
+    await act.tap();
+    const said = page.getByTestId('brush-said');
+    await expect(said).toHaveText('Tap the ribs');
+    await expect
+      .poll(
+        async () => {
+          await finger.tap({ x: w / 2, y: h * 0.5 });
+          return said.count();
+        },
+        { timeout: 30_000 },
+      )
+      .toBe(0);
+    await page.getByTestId('brush-leave').tap();
+    await expect(page.getByTestId('brush')).toHaveCount(0);
+    errs.check();
+  });
+});
+
 const middle = async (page: Page, id: string) => {
   const b = (await page.getByTestId(id).boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -121,6 +253,8 @@ test('by a mouse and by the space bar, and Escape gets up before it leaves the s
   const at = await flag(page);
   await page.mouse.click(at.x, at.y);
   await page.getByTestId('dig-begin').click();
+  await expect(page.getByTestId('dig-count')).toBeVisible();
+  await ask(page, 'gnomes', 1);
   await page.getByTestId('dig-down').click();
   await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
   await expect(page.getByTestId('street-offer')).toHaveText(/Brush/, { timeout: 60_000 });
@@ -151,6 +285,8 @@ test('two friends: what one of them brushes free is free for both', async ({ bro
     const { cost: _, on: __, ...at } = g.getDig().spot!;
     await g.dispatch({ type: 'placeBuilding', def: 'dig', ...at });
   });
+  await expect.poll(async () => (await seen(ada)).pit?.dig.state).toBe(1);
+  await ask(ada, 'gnomes', 1);
   await ada.keyboard.press('Escape');
   await ada.getByTestId('pause-invite').click();
   await playing(ada);

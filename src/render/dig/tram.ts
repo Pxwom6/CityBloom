@@ -7,6 +7,7 @@ import { Bunch, solidGeometry } from './bunch';
 import { Clods } from './clods';
 import type { FindKind, FindPost, FindShow } from './find';
 import { lumpSoup, type Lump } from './lump';
+import { warmed } from './lamplight';
 import { beam, cellsOf, DEEPEST, EARTH, floorAt, RIM, sheet, type P } from './pit';
 import { before } from './stand';
 import { BITES, CAR, CORNERS, glowSoup, LAMPS_AT, lumpsOf, sandwich, STOP_AT, stopSoup, TRAM_HALF, tramSolid, tramSoup, LUNCH_AT, umbrella } from './tramShape'; // prettier-ignore
@@ -430,7 +431,7 @@ export class TramShow implements FindShow {
   }
 
   lit(on: number): void {
-    this.material.color.setRGB(1 + 1.5 * on, 1 + 1.15 * on, 1 + 0.6 * on);
+    warmed(this.material.color, on);
     this.cloth.color.copy(this.material.color);
   }
 

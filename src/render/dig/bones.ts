@@ -8,6 +8,7 @@ import { Clods } from './clods';
 import { Crust } from './crust';
 import type { Dug, FindKind, FindPost, FindShow, Spot } from './find';
 import { lumpSoup, type Lump } from './lump';
+import { warmed } from './lamplight';
 import { beam, DEEPEST, EARTH, FLOORS, floorAt, RIM, sheet } from './pit';
 import type { P, Soup } from './soup';
 
@@ -324,7 +325,8 @@ export class BonesShow implements FindShow {
   }
 
   lit(on: number): void {
-    this.material.color.setRGB(1 + 1.4 * on, 1 + 1.1 * on, 1 + 0.65 * on);
+    warmed(this.material.color, on);
+    this.crust?.lit(on);
   }
 
   dispose(): void {

@@ -42,6 +42,8 @@ export abstract class Bent implements Lens {
   private readonly look = new Quaternion();
   private set = false;
   private readonly whose: DigEffects['find'];
+  /** From where to where one looks, in the lot's own metres. */
+  line: DigEffects['line'] = null;
 
   constructor(
     protected readonly street: StreetHost,
@@ -177,6 +179,8 @@ export abstract class Bent implements Lens {
     const sight = this.sight(cam);
     if (!sight || !group) return;
     const { eye, at } = sight;
+    // (Whoever stands between the two steps aside.)
+    this.line = { eye: { x: eye.x, z: eye.z }, at: { x: at.x, z: at.z } };
     group.updateWorldMatrix(true, false);
     group.localToWorld(at);
     group.localToWorld(eye);

@@ -106,7 +106,7 @@ export class Knocking extends Bent {
 // ---------------------------------------------------------------- played
 
 /** Near enough to its ribs to play them (m); two have played together within so long (s); a tune is so many notes. */
-const BAND = { reach: 3, together: 4, tune: 4 };
+const BAND = { reach: 4.5, together: 4, tune: 4 };
 /** One pair of them has always been a little flat. */
 const FLAT = { rib: 5, by: 0.4 };
 /** What it plays by itself, for whoever holds the space bar: so many a second. */

@@ -54,6 +54,7 @@ export function dig(street: StreetHost): StreetPart {
       lens?.frame(dt);
       const { place } = street;
       if (!e) return gone();
+      e.line = lens?.line ?? null;
       if (!place.besides.includes(posts)) place.besides.push(posts);
       if (!place.built.includes(built)) place.built.push(built);
       const show = e.find!;
@@ -203,6 +204,7 @@ function BentView({ street }: { street: StreetHost }) {
             role="img"
             aria-label={`${out} of ${all} out`}
             data-testid="brush-count"
+            data-find={game.renderer.dig.effects?.pit?.dig?.find}
             data-out={out}
           >
             {Array.from({ length: all }, (_, k) => (

@@ -23,9 +23,13 @@ For the update after the one below, with its tip (feaecea3) in it. In it so far:
   drives or sits in somebody's car.
 - **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
   how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
-- **Checked on c4afbec6** (before the last of `lost-tap`): the whole unit suite (14,036); every file of the park, `first-ride`,
-  `two-in-a-car` and `street-mates` in Chromium and in WebKit (40 each); the same city in Node, Chromium and WebKit. The checks of the
-  whole are running.
+- **Checked** (27 December 2026, on the iMac): on 48d8ac73, with all of it in, types, lint and format, the whole unit suite (14,041), the
+  same city in Node, Chromium and WebKit (`npm run xbrowser` without Firefox), and in Chromium and in WebKit `lost-tap`, `inside`,
+  `inside-words`, `mates-inside`, `step-inside`, `street-mates`, `two-in-a-car` and `park-dodgems`; `mates-toys` in Chromium. On c4afbec6,
+  before the last of `lost-tap`: every file of the park and `first-ride` in both (40 tests each). On 0eed49de, before the dodgems: peer to
+  peer in WebKit `m30-rooms`, `m43-match` with two and four players and the phone pair of `m43-phone`.
+- **Still to come**: the full round: the browser suite, the playthroughs, WebKit, and the balance runs (the first ride changed the city's
+  rules).
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:

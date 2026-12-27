@@ -454,7 +454,8 @@ export class ShipShow implements FindShow {
     // (Somebody has left the light on, all this time.)
     if (Math.abs(on - this.shone) < 0.04 && (on > 0 || !this.shone)) return;
     this.shone = on;
-    this.bits.glow(on, GLOWS);
+    // (From the map more light than all of it is asked for: a lamp is on, or it isn't.)
+    this.bits.glow(Math.min(1, on), GLOWS);
   }
 
   lookFrom(at: { x: number; z: number } | null): void {

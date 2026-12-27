@@ -241,6 +241,8 @@ export class RoomView {
   }
   /** How far a toy has put the lights out. */
   private hushed = 0;
+  /** How far the room leans now (radians). */
+  private rolled = 0;
   /** How far down each wall is folded: 0 up, 1 down. */
   private folds: number[] = [];
   private started = -1;
@@ -418,7 +420,7 @@ export class RoomView {
     this.addPanes(room);
     this.addHalos(room);
     this.go = new Goings(room.toys, room.cues);
-    this.hushed = 0;
+    this.hushed = this.rolled = 0;
     this.folds = room.walls.map(() => 0);
     this.shadeFloor(room);
     this.fitLights(room);
@@ -937,6 +939,7 @@ export class RoomView {
     this.near += (this.goal.near - this.near) * ease;
     this.look.lerp(this.lookGoal, first ? 1 : 1 - Math.exp(-dt * 5));
     this.aim();
+    this.rolls(dt);
     this.aimKey();
     this.foldWalls(room, dt, first);
     this.go.step(dt, first);
@@ -955,6 +958,16 @@ export class RoomView {
     this.stats.calls = this.renderer.info.render.calls;
     this.stats.tris = this.renderer.info.render.triangles;
     this.stats.ms = this.stats.ms * 0.9 + (performance.now() - t0) * 0.1;
+  }
+
+  /** Somebody has turned a ship's wheel: the picture leans, more slowly than the wheel, and is never quite still. */
+  private rolls(dt: number): void {
+    const to = this.calm ? 0 : this.go.roll();
+    this.rolled += (to - this.rolled) * (1 - Math.exp(-dt * 2.4));
+    if (!to && Math.abs(this.rolled) < 1e-3) this.rolled = 0;
+    if (!this.rolled) return;
+    this.camera.rotateZ(this.rolled * (0.88 + 0.12 * Math.sin(this.time * 1.8)));
+    this.camera.updateMatrixWorld();
   }
 
   /** A wall whose back the camera is at folds down to its foot. */

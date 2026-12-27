@@ -35,7 +35,7 @@ export const ship: FindWords = {
     'It has a wheel. And a deck chair, a cannon and a flamingo.',
     'It’s a pirate ship! She came up like a cork, sails and all.',
   ],
-  open: 'The ship stands on the lawn: the hall is open, and there is a queue at the plank.',
+  open: 'The ship stands on the lawn: the hall is open, and there is a queue round the anchor.',
   hall: 'Put her on the lawn',
   down: 'Go down and haul',
   doing: { label: 'Haul', note: 'There’s a rope', how: 'Pull down, and again' },

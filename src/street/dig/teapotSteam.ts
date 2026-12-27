@@ -30,6 +30,15 @@ export const STEAM = {
 const HANDS = 4.5;
 /** The view: so far off (m), and so high over the floor. */
 const VIEW = { off: 3.1, high: 2.05 };
+/**
+ * And once all of a hole is out (its things go to their places, and one would look at an empty floor): the lot of them, from
+ * over the edge. By the state, sideways and upright: the eye, and what it looks at.
+ */
+const ALL_OUT = [
+  { wide: [-3.6, 2.5, 3.2, 0.2, -0.6, 13], tall: [-3.6, 5, -1.5, 0.4, -0.4, 13] },
+  { wide: [3, 9, -4.5, 3, -2.2, 6.8], tall: [-8, 5, -2, 5.4, -2.6, 9.4] },
+  { wide: [-6, 1.4, -10, 1.6, -2.8, 9], tall: [-5, 7, -14.5, 1.4, -2.6, 8.5] },
+] as const;
 /** After one is off, so long until the space bar takes the next (s). */
 const AGAIN = 0.22;
 
@@ -80,6 +89,10 @@ export class Steaming extends Bent {
         eye: tall ? new Vector3(-5.5, 6.4, -21) : new Vector3(6.5, -0.7, -10.2),
         at: tall ? new Vector3(0.4, 0.4, 9) : new Vector3(-0.2, 0.5, 9),
       };
+    if (this.over && this.said && pot.state < PIT_STATES) {
+      const [a, b, c, u, v, w] = ALL_OUT[pot.state - 1]![tall ? 'tall' : 'wide'];
+      return { eye: new Vector3(a, b, c), at: new Vector3(u, v, w) };
+    }
     if (this.piece < 0 || (this.over && !this.said)) return null;
     const { x, y, z, wide, high, from } = pot.heap(this.piece);
     // (Sideways the picture is low, upright it is narrow: the heap has to fit either way.)

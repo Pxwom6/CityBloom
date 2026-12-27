@@ -25,14 +25,23 @@ For the update after the one below, with its tip (feaecea3) in it. In it so far:
   how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
 - **Mended in joining**: what is thrown in a room no longer flies under the words said of it for a frame (`src/inside/stir.ts`); the test
   of toys for two taps on both pages at once, and the half second between them is gone (docs/plans/lost-tap.md).
-- **Checked** (27 December 2026, on the iMac): on 48d8ac73, with all the parts in, the whole unit suite (14,041), the same city in Node,
-  Chromium and WebKit (`npm run xbrowser` without Firefox), and in Chromium and in WebKit `lost-tap`, `inside`, `inside-words`,
-  `mates-inside`, `step-inside`, `street-mates`, `two-in-a-car` and `park-dodgems`. On the mends after it: types, lint and format, all
-  tests of the rooms (4,201), `mates-toys` and `inside-words` in both. On c4afbec6, before the last of `lost-tap`: every file of the park
-  and `first-ride` in both (40 tests each). On 0eed49de, before the dodgems: peer to peer in WebKit `m30-rooms`, `m43-match` with two and
-  four players and the phone pair of `m43-phone`.
-- **Still to come**: the full round: the browser suite, the playthroughs, WebKit, and the balance runs (the first ride changed the city's
-  rules).
+- **The full round** (27 December 2026, all on the iMac, all on the one commit c3b36848; the version before it is feaecea3):
+  - types, lint and format; the whole unit suite (14,042 passed, 1 skipped); the relay's live tests (28); the same city in Node, Chromium
+    and WebKit (10; Firefox doesn't start there).
+  - Chromium: 168 files, 554 tests, every one at the first go (`m15-publish` in software). The six playthroughs: 16 tests.
+  - WebKit: 51 files; 47 clean, and the other four (`menu-tidy`, `menu-settings`, `menu-challenge`, `owner-phone`) fail 11 tests,
+    as they do on feaecea3 (`menu-challenge` one of its tests, not always the same). Two browsers joined directly, in WebKit: seven tests,
+    all passed.
+  - Six of those eleven were the tests' own doing (what a page asks for by way of its service worker passes a test's stand-in by): mended
+    after the round, in the tests alone, and `menu-challenge` and `menu-tidy` run again in both engines. The five that stay: a finger's
+    swipe, a picture kept in the browser's store, and three that are out by a part of a pixel.
+  - Balance: two seeds, three mayors, twelve years: the same six cities as on feaecea3, to the last byte. Challenge weeks 0 to 55 end on
+    the same score, and 32 careless runs of weeks 40 to 55 recorded on feaecea3 replay here to the same city. (No challenge has a park.)
+  - The big city: ticks as they were (0.66 ms on average with 105,000 residents, on both). On a phone's screen in Chromium and WebKit, a
+    street, a room, the wheel and the new dodgems keep the 60 pictures a second they are held to, by day, and the street and the wheel
+    at night, with the same work a picture as feaecea3 (2.5 to 4 ms). (The town measured has no planes or ships: their new lamps aren't in it.)
+  - Before the menu a new player fetches 1,629 KB (1,622 before); 2,341 KB are kept for playing offline (2,333 before).
+- **Not run**: Firefox; `soak`; the rest of the files in WebKit; a real iPhone (the list "To try on the phone").
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:

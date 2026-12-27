@@ -96,6 +96,11 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
       <button class="fur-done" data-testid="furnish-done" ref={done} onClick={() => host.end()}>
         Done
       </button>
+      {have !== null && (
+        <p class="fur-money" data-testid="furnish-money">
+          {dollars(Math.floor(have))}
+        </p>
+      )}
       <div
         class="fur-tray"
         ref={tray}

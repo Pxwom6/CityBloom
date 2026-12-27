@@ -4,7 +4,7 @@ import type { HomeWork } from './home';
 
 export const WORDS = {
   gift: 'The town has bought its mayor a house! It leans a bit.',
-  giftText: 'It’s yours, it’s free, and it leans a bit. You choose where.',
+  giftText: 'It’s yours, and it’s free. You choose where.',
   choose: 'Choose where',
   later: 'Later',
   /** What each piece of work is called, and what it is. */

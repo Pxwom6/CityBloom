@@ -88,7 +88,7 @@ export const homeBell = piece({
       'bell_brass',
       o.bell,
       (t) =>
-      lathe(t, [[0, top], [0.09, top - 0.04], [0.13, top - 0.2], [0.22, top - 0.32], [0, top - 0.32]], 8, x, 0), // prettier-ignore
+      lathe(t, [[0, top - 0.32], [0.22, top - 0.32], [0.13, top - 0.2], [0.09, top - 0.04], [0, top]], 8, x, 0), // prettier-ignore
     );
     const rope = (t: Tris): void => box(t, x - 0.02, x + 0.02, top - 0.85, top - 0.3, -0.02, 0.02);
     if (m.levels) m.only(TRI_NEAR, () => m.part('bell_rope', 'trim', rope));

@@ -202,11 +202,13 @@ export class Indoors {
       if (ride.wet) s.game.audio?.play('splash');
     };
     const { heading } = end;
-    this.eyes = { ...end, speed: 0 };
+    this.eyes = end;
     this.carry = new Carry(s.controls, heading + FROM_BELOW);
     this.phase = 'leaving';
     this.steps = ride;
-    Object.assign(s.walker, s.game.lessMotion ? end : ride.on(0), { vx: 0, vz: 0, vy: 0, grounded: true });
+    // (A walker's speed is its own to say.)
+    const { speed: _, ...at } = s.game.lessMotion ? end : ride.on(0);
+    Object.assign(s.walker, at, { vx: 0, vz: 0, vy: 0, grounded: true });
     s.view.set({ ...end, heading: heading + FROM_BELOW }, false);
     if (s.game.lessMotion) this.over();
     return true;

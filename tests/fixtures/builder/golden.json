@@ -2430,7 +2430,7 @@
   },
   "home_bell": {
    "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"home_bell\",\"at\":[0,0,0],\"o\":{\"bell\":\"sign\",\"h\":1.75,\"roof\":\"roof\",\"skin\":\"wood\"}}]}",
-   "hash": "a10b4ff45eb965c8"
+   "hash": "a3473b10488e5a82"
   }
  },
  "built": {

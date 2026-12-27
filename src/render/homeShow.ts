@@ -33,6 +33,11 @@ export class HomeShow {
     (this.effects ?? this.bring())?.update(f);
   }
 
+  /** How far down in the pond's water somebody stands who is there on foot (m). */
+  deep(x: number, y: number, z: number): number {
+    return this.effects?.deep(x, y, z) ?? 0;
+  }
+
   private bring(): HomeEffects | null {
     const { here } = HOME_PART;
     if (!here) {

@@ -13,7 +13,7 @@ import {
 } from 'three';
 import { prefersReducedMotion, type Quality } from '../../client/settings';
 import { HOUSE, onLot, onMap, STEP, WATER, type Lot } from '../../home/plot';
-import { Ride } from '../../home/ride';
+import { Ride, wade } from '../../home/ride';
 import type { CivicData } from '../../sim/protocol';
 import { buildingYaw } from '../buildings';
 import { closeBy, Crowd } from '../crowd';
@@ -172,6 +172,11 @@ export class HomeEffects {
     this.colours.push(c);
   }
   private colours: Color[] = [];
+
+  /** How far down in the pond's water somebody stands who is there on foot (m). */
+  deep(x: number, y: number, z: number): number {
+    return this.lot && this.house?.home?.did.includes('pond') ? wade(this.lot, x, y, z) : 0;
+  }
 
   // ---- a frame
 

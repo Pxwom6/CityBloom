@@ -640,7 +640,7 @@ export function Toolbar() {
                 {locked ? <IconLock /> : null}
                 <span class="tool-label">
                   {d.name}
-                  {!locked && <small class="tool-price">{formatMoney(d.cost)}</small>}
+                  {!locked && <small class="tool-price">{d.cost ? formatMoney(d.cost) : 'Free'}</small>}
                 </span>
               </ToolButton>
             );

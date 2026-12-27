@@ -94,8 +94,12 @@ export class Ride {
   }
 }
 
-/** Is this spot of the city in the pond, `by` metres in from its edge? */
-export function inPond(lot: Lot, x: number, z: number, by = 0): boolean {
+/** How deep the pond is where it is deepest, for somebody who stands in it (m): to the knees. */
+const DEEP = 0.42;
+/** How far down in the pond somebody stands who is walking there: nothing at its edge, or up in the air over it. */
+export function wade(lot: Lot, x: number, y: number, z: number): number {
+  if (y - lot.y > WATER.y + 0.4) return 0;
   const p = onLot(lot, x, z);
-  return Math.hypot((p.x - WATER.x) / (WATER.rx + 0.7 - by), (p.z - WATER.z) / (WATER.rz + 0.7 - by)) < 1;
+  const off = Math.hypot((p.x - WATER.x) / WATER.rx, (p.z - WATER.z) / WATER.rz);
+  return DEEP * Math.min(1, Math.max(0, (1 - off) * 5));
 }

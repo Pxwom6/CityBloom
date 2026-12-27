@@ -53,6 +53,19 @@
   font-size: var(--font-size-md);
   font-weight: var(--font-weight-bold);
 }
+/* What there is to spend: under Done, or, held upright, over the tray. */
+.fur-money {
+  position: absolute;
+  top: calc(var(--in-top, 8px) + 54px);
+  left: var(--in-left, 8px);
+  margin: 0;
+  padding: 0.3rem 0.8rem;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.92);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
 .fur-tray {
   position: absolute;
   top: var(--in-top, 8px);
@@ -155,5 +168,9 @@
   }
   .fur-top {
     right: var(--in-right, 8px);
+  }
+  .fur-money {
+    top: auto;
+    bottom: calc(var(--in-bottom, 8px) + 126px);
   }
 }

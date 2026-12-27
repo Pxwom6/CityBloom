@@ -527,6 +527,8 @@ export class Mates {
       f.show(now, dt, far, still, this.blobs);
       const { at } = f;
       if (!at) continue;
+      // (In the mayor's pond they stand in the water, and not on it.)
+      if (!f.car) f.group.position.y -= this.g.renderer.home.deep(at.x, at.y, at.z);
       const there = strangers.indexOf(f.stranger);
       const seen = !f.inside && !f.away;
       if (!seen && there >= 0) strangers.splice(there, 1);

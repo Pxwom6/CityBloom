@@ -876,6 +876,8 @@ function CivicInspector({ id }: { id: number }) {
     failed: () => game.noAnswer('selected'),
   });
   if (!d) return null;
+  const house = game.world.civics.get(d.id);
+  const mayors = !!house?.home;
   const UNIT: Record<string, string> = { power: 'Power', water: 'Water', sewage: 'Sewage handled' };
   return (
     <aside class="inspector panel" data-testid="inspector">
@@ -897,7 +899,7 @@ function CivicInspector({ id }: { id: number }) {
         </button>
       </header>
       <GoInside what={{ civic: d.id }} />
-      {game.world.civics.get(d.id)?.home && <HomeSection c={game.world.civics.get(d.id)!} />}
+      {house?.home && <HomeSection c={house} />}
       {!d.access && !(d.zoo && d.zoo.part !== 'gate') && (
         <div class="warn">
           {d.transit?.mode === 'train'
@@ -1178,15 +1180,19 @@ function CivicInspector({ id }: { id: number }) {
             <dd>{game.world.stats.visitors.toLocaleString('en-US')}/day</dd>
           </>
         )}
-        <dt>Upkeep</dt>
-        <dd>
-          ${d.upkeep.toLocaleString('en-US')}/month ({d.funding}% funding)
-        </dd>
+        {!mayors && (
+          <>
+            <dt>Upkeep</dt>
+            <dd>
+              ${d.upkeep.toLocaleString('en-US')}/month ({d.funding}% funding)
+            </dd>
+          </>
+        )}
       </dl>
       {d.military && <MilitarySection civicId={d.id} m={d.military} />}
       {d.zoo && <ZooSection civicId={d.id} z={d.zoo} refund={d.refund} />}
       <LookChooser civicId={d.id} def={d.def} />
-      <MakeItMine what={{ civic: d.id }} />
+      {!mayors && <MakeItMine what={{ civic: d.id }} />}
       <ModuleList civicId={d.id} def={d.def} />
       {/* The regional rail link stays put: it belongs to the regional railway (Phase 2 review). */}
       {!d.railLink && (

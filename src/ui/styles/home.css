@@ -53,6 +53,17 @@
 .home-card {
   width: min(26rem, calc(100vw - 2rem));
 }
+/* Somebody at the door is only there for a moment: never behind an open panel, and beside it where there is no room between. */
+#ui:not([data-phone]) .home-card {
+  z-index: calc(var(--z-panel) + 1);
+}
+#ui:not([data-phone]):is([data-width='s'], [data-width='xs']):has(aside.panel:is(.advisors, .budget))
+  .home-card {
+  left: auto;
+  right: var(--space-3);
+  transform: none;
+  max-width: calc(100vw - 25rem - 4 * var(--space-3));
+}
 .home-card-head {
   display: flex;
   align-items: flex-start;
@@ -64,4 +75,10 @@
 .home-card-head p {
   margin: 0;
   line-height: 1.35;
+}
+#ui .home-card .btn.primary,
+#ui .home-work .btn.primary {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: #fff;
 }

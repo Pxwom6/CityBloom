@@ -299,7 +299,7 @@ export const mousehole = piece({
         m.part('trim', (t) => pipe(t, arch(0.17, 0.2), 0.022, 6), half);
         m.part('ink', (t) => {
           const p = arch(0.16, 0.19);
-          for (let i = 0; i + 1 < p.length; i++) t.push(...p[i]!, ...p[i + 1]!, 0, 0.02, -0.012);
+          for (let i = 0; i + 1 < p.length; i++) t.push(...p[i + 1]!, ...p[i]!, 0, 0.02, -0.012);
         }, { ...matt, casts: false }); // prettier-ignore
         m.appear([0, 0, -0.05], () => m.at({ at: [0, 0, -0.16], scale: 1.35 }, () => mouse(m, 'tomato')), { after: 0.2 }); // prettier-ignore
       },
@@ -345,7 +345,7 @@ export const stars = piece({
                 const q = r * k * (n % 2 ? 0.45 : 1);
                 return [x + sin(a) * q, y + cos(a) * q, -0.02];
               };
-              t.push(x, y, -0.035, ...at(j + 1), ...at(j));
+              t.push(x, y, -0.035, ...at(j), ...at(j + 1));
             }
           };
           m.part('one', make(1), { ...matt, casts: false });

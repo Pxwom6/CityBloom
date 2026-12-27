@@ -7,7 +7,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { InstancedMesh, Mesh, PerspectiveCamera, Vector3 } from 'three';
+import { Color, InstancedMesh, Matrix4, Mesh, PerspectiveCamera, Vector3 } from 'three';
 import type { Quality } from '../../../src/client/settings';
 import { FINDS, type FindId } from '../../../src/data/dig';
 import { KINDS } from '../../../src/render/dig/finds';
@@ -113,6 +113,8 @@ function gather(state: number, free: number, secs: number, from: readonly number
   camera.position.set(from[0]!, from[1]!, from[2]!);
   const foot = from[1]! < 0;
   show.lookFrom(foot ? { x: from[0]!, z: from[2]! } : null);
+  // (What somebody down there does to it, if it has such a thing: `--played '{"bow":1}'`.)
+  if ('played' in show) Object.assign(show.played as object, JSON.parse(opt('played', '{}')) as object);
   show.update(0.01, camera);
   if (secs > 0) {
     show.set(free);
@@ -120,6 +122,22 @@ function gather(state: number, free: number, secs: number, from: readonly number
   }
   show.group.updateMatrixWorld(true);
   show.group.traverse((o) => {
+    if (o instanceof InstancedMesh && o.visible) {
+      // What flies: earth and steam.
+      const p = o.geometry.getAttribute('position');
+      const m = new Matrix4();
+      const c = new Color();
+      for (let k = 0; k < o.count; k++) {
+        o.getMatrixAt(k, m);
+        if (o.instanceColor) o.getColorAt(k, c);
+        else c.set(0.95, 0.97, 1);
+        for (let i = 0; i < p.count; i++) {
+          const v = new Vector3(p.getX(i), p.getY(i), p.getZ(i)).applyMatrix4(m).applyMatrix4(o.matrixWorld);
+          pos.push(v.x, v.y, v.z);
+          col.push(c.r, c.g, c.b);
+        }
+      }
+    }
     if (!(o instanceof Mesh) || o instanceof InstancedMesh || !o.visible) return;
     const p = o.geometry.getAttribute('position');
     const c = o.geometry.getAttribute('color');

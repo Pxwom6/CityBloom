@@ -41,16 +41,21 @@ import * as thin from './thin';
 
 /**
  * How many people it has at its fullest, and drops in its fountain; and how near a thing is to be drawn as it is from
- * close to (m).
+ * close to (m). `faces`: whoever is nearer than this to the player is drawn round and with a face, which is thirty times the
+ * triangles (m).
  */
-const LOOKS: Record<Quality, { people: number; drops: number; near: number }> = {
-  phone: { people: 54, drops: 32, near: 15 },
-  low: { people: 54, drops: 32, near: 15 },
-  medium: { people: 100, drops: 56, near: 32 },
-  high: { people: 150, drops: 96, near: 64 },
+const LOOKS: Record<Quality, { people: number; drops: number; near: number; faces: number }> = {
+  phone: { people: 54, drops: 32, near: 15, faces: 11 },
+  low: { people: 54, drops: 32, near: 15, faces: 11 },
+  medium: { people: 100, drops: 56, near: 32, faces: 18 },
+  high: { people: 150, drops: 96, near: 64, faces: 26 },
 };
 /** Of those people: round the dog, behind the stalls, and at the tables; whoever is left strolls. */
 const SHARE = { ring: 0.22, stalls: 0.28, tables: 0.24 };
+/** Nobody of the town sits at every third table: whoever walks there, and a friend with them, finds one free. */
+export const isFree = (table: number): boolean => table % 3 === 1;
+/** Their numbers in the crowd: whoever strolls has the first ones. */
+const WHO = { ring: 1000, sells: 2000, sits: 3000 };
 /** On foot nobody further off than this (m) is drawn. */
 const AWAY = 85;
 /** Its strings keep every flag, and the clock its numbers, for so much longer. */
@@ -540,7 +545,7 @@ export class HighEffects {
         const w = beat + own * 6.28;
         const dances = !still && own < 0.6;
         const [x, y, z] = [p.x + (p.aside.x - p.x) * gone, p.y + (p.aside.y - p.y) * gone, p.z + (p.aside.z - p.z) * gone]; // prettier-ignore
-        crowd.add(x, y, z, p.yaw + (dances ? Math.sin(w * 0.5) * 0.3 : 0), shirt(i + 400), dances ? Math.abs(Math.sin(w)) * 0.12 : 0, size(i + 400), dances ? Math.sin(w) * 0.07 : 0); // prettier-ignore
+        this.person(WHO.ring + i, x, y, z, p.yaw + (dances ? Math.sin(w * 0.5) * 0.3 : 0), shirt(i + 400), dances ? Math.abs(Math.sin(w)) * 0.12 : 0, size(i + 400), dances ? Math.sin(w) * 0.07 : 0); // prettier-ignore
       }
     }
     share(SHARE.stalls);
@@ -551,12 +556,13 @@ export class HighEffects {
         const s = plan.stalls[i]!;
         left--;
         const sway = still ? 0 : Math.sin(f.time * 0.5 + i * 2) * 0.3;
-        crowd.add(s.x + Math.sin(s.yaw) * 0.25, s.y, s.z + Math.cos(s.yaw) * 0.25, s.yaw + Math.PI / 2 + sway, SHIRTS[6]!); // prettier-ignore
+        this.person(WHO.sells + i, s.x + Math.sin(s.yaw) * 0.25, s.y, s.z + Math.cos(s.yaw) * 0.25, s.yaw + Math.PI / 2 + sway, SHIRTS[6]!); // prettier-ignore
       }
     // At the tables.
     share(SHARE.tables);
     this.sitting.clear();
     for (const i of order.tables) {
+      if (isFree(i)) continue;
       const t = plan.tables[i]!;
       for (const [k, c] of t.seats.entries()) {
         const n = i * 2 + k;
@@ -565,7 +571,7 @@ export class HighEffects {
         this.sitting.add(n);
         const hop = Math.max(0, this.aside[i]!);
         const up = still ? 0 : Math.sin(Math.min(1, hop) * Math.PI) * 0.34;
-        crowd.add(c.x + t.out.x * hop * 0.75, c.y - 0.36 + up, c.z + t.out.z * hop * 0.75, c.yaw, shirt(n), 0, size(n)); // prettier-ignore
+        this.person(WHO.sits + n, c.x + t.out.x * hop * 0.75, c.y - 0.36 + up, c.z + t.out.z * hop * 0.75, c.yaw, shirt(n), 0, size(n), 0, c.y + up - 0.74 * size(n) + 0.48); // prettier-ignore
       }
     }
     share(1 - SHARE.ring - SHARE.stalls - SHARE.tables);
@@ -590,6 +596,24 @@ export class HighEffects {
       const bob = tmp.walking && !still ? Math.abs(Math.sin(f.tick * 1.17 + w.own * 50)) * 0.05 : 0;
       crowd.stroll(i, at.x, at.y, at.z, -(at.angle + tmp.dir), w.shirt, bob, w.size);
     }
+  }
+
+  /** One more of them: where the player can see their face the street draws them, round and with one. */
+  private person(
+    id: number,
+    x: number,
+    y: number,
+    z: number,
+    yaw: number,
+    shirt: Color,
+    up = 0,
+    size = 1,
+    lean = 0,
+    sits?: number,
+  ): void {
+    const near = closeBy.on && Math.hypot(x - closeBy.x, z - closeBy.z) < LOOKS[this.quality].faces;
+    if (near) this.crowd.stroll(id, x, y, z, yaw, shirt, up, size, size, sits);
+    else this.crowd.add(x, y, z, yaw, shirt, up, size, lean);
   }
 
   private takeDown(): void {

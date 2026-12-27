@@ -95,7 +95,7 @@ export class Figure {
 
 /** Somebody on the pavement, or strolling about a park or a zoo. */
 type Passer = Pick<Walker, 'id' | 'x' | 'y' | 'z' | 'heading' | 'shirt' | 'indoors'> &
-  Partial<Pick<CloseBy, 'size' | 'lift'>>;
+  Partial<Pick<CloseBy, 'size' | 'lift' | 'sits'>>;
 
 /** Who else is on the pavements, near enough to see their legs go. */
 interface Neighbour {
@@ -226,12 +226,12 @@ export class Townsfolk {
       k.x = w.x;
       k.z = w.z;
       k.seen = this.frame;
-      this.stepAside(w, k, me, dt);
+      if (!w.sits) this.stepAside(w, k, me, dt);
       // A wave that was asked for starts when its little wait is over.
       if (k.wave > -5) k.wave = k.wave < 0 && k.wave + dt >= 0 ? 0 : k.wave + dt;
       if (k.wave > WAVE) k.wave = -9;
       const waving = k.wave >= 0;
-      const heading = waving ? Math.atan2(me.z - w.z, me.x - w.x) : w.heading;
+      const heading = waving && !w.sits ? Math.atan2(me.z - w.z, me.x - w.x) : w.heading;
       const inView = cam && blocks(w.x + k.ox, w.z + k.oz, cam, me) ? 0 : 1;
       k.shown += (inView - k.shown) * (1 - Math.exp(-dt / 0.09));
       const size = (w.size ?? 1) * (1 - (w.indoors ?? 0)) * (k.shown > 0.97 ? 1 : k.shown);
@@ -251,11 +251,13 @@ export class Townsfolk {
           gone: k.gone,
           speed: waving ? 0 : k.speed,
           air: lift > 0.05,
+          sit: w.sits,
           wave: k.wave,
           time: time + w.id,
         },
       );
-      if (size > 0.02) blobs.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
+      if (size > 0.02 && !w.sits)
+        blobs.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
     }
     if (this.frame % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.frame - 200) this.known.delete(id);

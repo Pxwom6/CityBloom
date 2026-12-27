@@ -5,6 +5,7 @@ import { HIGH_STEPS } from '../src/data/highStreet';
 import { STEP_WORDS } from '../src/data/highWords';
 import type { Quality } from '../src/client/settings';
 import type { Calm } from '../src/render/calm';
+import { closeBy, endCloseBy, nextCloseBy } from '../src/render/crowd';
 import { bustle, HighEffects, NOON } from '../src/render/high/show';
 import { aroundIt, BASIN, piecesOf, planHigh, streetSeed, type HighPlan } from '../src/render/high/plan';
 import type { LifeFrame } from '../src/render/life';
@@ -256,9 +257,37 @@ describe('the High Street as it is drawn', () => {
     const { fx, frame } = show(HIGH_STEPS, 'phone');
     frame(0.2);
     expect(fx.sitting.size).toBeGreaterThan(4);
+    // Every third table is free, both its chairs, however busy the day.
+    for (const n of fx.sitting) expect((n >> 1) % 3).not.toBe(1);
     expect(fx.listeners).toBeGreaterThan(6);
     expect(fx.stats.people).toBeGreaterThan(45);
     expect(fx.stats.people).toBeLessThanOrEqual(54);
+  });
+
+  it('whoever is near enough to the player to have a face is handed over, sitting where they sat', () => {
+    const { fx, frame } = show(HIGH_STEPS, 'phone');
+    frame(0.2);
+    try {
+      const { busker, tables } = fx.plan!;
+      // (One frame at a time: it is the street that takes them over after each.)
+      nextCloseBy(busker!.x, busker!.z, true);
+      frame(0.05);
+      const by = closeBy.list.map((p) => Math.hypot(p.x - busker!.x, p.z - busker!.z));
+      expect(by.length).toBeGreaterThan(8);
+      // (Whoever strolls has one from further off already.)
+      expect(closeBy.list.filter((p) => p.id % 10_000 >= 1000).length).toBeGreaterThan(8);
+      expect(new Set(closeBy.list.map((p) => p.id)).size).toBe(closeBy.list.length);
+      const t = tables.find((_, i) => fx.sitting.has(i * 2))!;
+      nextCloseBy(t.x, t.z, true);
+      frame(0.05);
+      const sit = closeBy.list.filter((p) => p.sits);
+      expect(sit.length).toBeGreaterThan(0);
+      expect(sit.length).toBeLessThanOrEqual(fx.sitting.size);
+      // Their hips are on the chair.
+      for (const p of sit) expect(p.y + 0.74 * p.size).toBeCloseTo(t.y + 0.48, 1);
+    } finally {
+      endCloseBy();
+    }
   });
 
   it('at noon something comes out of the clock', () => {

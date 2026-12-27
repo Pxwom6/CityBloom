@@ -162,6 +162,8 @@ export interface CloseBy {
   shirt: Color;
   size: number;
   lift: number;
+  /** On a chair: `y` is then where the feet of whoever stood up there would be, their hips on it. */
+  sits?: boolean;
 }
 
 /** So near the player they are handed over (m), and no more of them than this on a phone, and on a computer. */
@@ -267,12 +269,17 @@ export class Crowd {
     /** Drawn here, and how much of a grown-up they are. */
     size: number,
     tall = size,
+    /** On a chair, and the `y` the street has for them there. */
+    sits?: number,
   ): void {
     const { on, list, far, reach } = closeBy;
     const off = on ? Math.hypot(x - closeBy.x, z - closeBy.z) : CLOSE;
     if (off < CLOSE && far.length < 999) far.push(off);
     if (off < reach && list.length < HANDED.else)
-      list.push({ id: this.first + id, x, y, z, heading: -yaw, shirt, size: tall, lift: up });
+      list.push({
+        ...{ id: this.first + id, x, y: sits ?? y, z, heading: -yaw },
+        ...{ shirt, size: tall, lift: up, sits: sits !== undefined },
+      });
     else this.add(x, y, z, yaw, shirt, up, size);
   }
 

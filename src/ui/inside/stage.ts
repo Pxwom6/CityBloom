@@ -97,8 +97,8 @@ export interface RoomState {
   hand: string | null;
   /** The toy (its number) that a tap at each spot asked about would set going, or -1. */
   found: number[];
-  /** Where in the room a tap there walks to, if nothing there answers it; null: nowhere. */
-  to: ([x: number, z: number] | null)[];
+  /** And what it means there besides: whoever is waved to or greeted, a seat, or where in the room it walks to. */
+  means: ({ toy: number } | { who: string } | { seat: number } | { floor: [x: number, z: number] | null })[];
   /** The toy that is really at each of those spots (nothing before it), or -1; and the toys that are in use. */
   under: number[];
   inUse: number[];
@@ -1181,9 +1181,11 @@ export class RoomStage {
         const it = view && opened ? this.meant(x, y, true) : null;
         return it && 'toy' in it ? it.toy : -1;
       }),
-      to: finger.map(([x, y]) => {
-        const at = view && opened && view.floorAt(x, y);
-        return at && insidePlan(opened.ground.walls, ...at) ? at : null;
+      means: finger.map(([x, y]) => {
+        const it = this.aim(x, y, true)?.it ?? { floor: null };
+        if ('who' in it) return { who: it.who?.key ?? '' };
+        const to = 'floor' in it ? it.floor : null;
+        return to && !insidePlan(opened!.ground.walls, ...to) ? { floor: null } : it;
       }),
       under: finger.map(([x, y]) => {
         const hit = view?.under(x, y);

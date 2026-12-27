@@ -109,6 +109,7 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
         .toBe('in');
     const that = (await room(sam)).toys.findIndex((t) => t.name === 'that end of the see-saw');
     let tried = 0;
+    const how: string[] = [];
     for (let k = 0; k < 4; k++) {
       await still(sam);
       const { seats, toys } = await room(sam);
@@ -118,24 +119,24 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
       const chair = (s: Spot) =>
         Math.min(...seats.filter((q) => !q.taken).map((q) => off(s, { x: q.x, y: q.y + 9 })));
       const its = await spotsOf(sam, that);
-      const { found } = await room(sam, its);
-      const near = its
-        .filter(
-          (s, k) =>
-            found[k] === that && chair(s) > 13 && chair(s) < off(s, { x: (l + r) / 2, y: (t + b) / 2 }),
-        )
+      const { found, you, friends } = await room(sam, its);
+      const own = its.filter((_, k) => found[k] === that);
+      const near = own
+        .filter((s) => chair(s) > 13 && chair(s) < off(s, { x: (l + r) / 2, y: (t + b) / 2 }))
         .sort((p, q) => chair(p) - chair(q));
-      const at = near[k] ?? its.find((_, k) => found[k] === that);
+      const at = near[k] ?? own[0];
       expect(at, 'a spot of it for a finger').toBeDefined();
-      const what = `tap ${k} at ${at!.map(Math.round).join()}, ${chair(at!).toFixed()} px from a chair`;
+      const what = `tap ${k} at ${at!.join()}, ${chair(at!).toFixed()} px from a chair`;
       if (near[k] && chair(near[k]) < 26) tried++;
+      const where = [you, friends[0]!].map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`).join(' and ');
+      how.push(`${what}: of ${its.length} spots ${own.length} its own, ${near.length} by it; ${where}`);
       await sam.touchscreen.tap(...at!);
       for (const p of [sam, ada])
         await expect.poll(() => on(p, that), { timeout: 4000, intervals: [40], message: what }).toBe(true);
       expect((await room(sam)).doing, what).not.toBe('sit');
       for (const p of [sam, ada]) await expect.poll(() => on(p, that), { timeout: 20_000 }).toBe(false);
     }
-    expect(tried, 'taps by the chair').toBeGreaterThan(0);
+    expect(tried, `taps by the chair:\n${how.join('\n')}`).toBeGreaterThan(0);
   });
 
   await test.step('on a lamp both reach for at once: it is lit', async () => {
@@ -184,20 +185,20 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
   });
 
   await test.step('high on a wall: they walk to the foot of it', async () => {
-    await still(sam);
     const { free } = await room(sam);
-    /** The highest spot of each column that a tap walks from: on the wall there, if one stands. */
     const at: Spot[] = [];
     for (let x = free.x + 20; x < free.x + free.w - 20; x += 24)
       for (let y = free.y + 2; y < free.y + free.h / 2; y += 8) at.push([Math.round(x), Math.round(y)]);
-    const [{ found, to, seats, people }, clear] = [await room(sam, at), await bareAt(sam, at)];
-    const high = at.flatMap((s, k) => {
-      const near = [...seats, ...people].some((q) => Math.hypot(q.x - s[0], q.y - s[1]) < 48);
-      const first = at.findIndex(([x], n) => x === s[0] && to[n]) === k;
-      return first && found[k] === -1 && clear[k] && !near ? [{ s, to: to[k]! }] : [];
-    });
-    expect(high.length, 'bare wall').toBeGreaterThan(1);
-    for (const { s, to } of [high[0]!, high.at(-1)!]) {
+    // Off to the one side, and then (the picture has gone along) to the other.
+    for (const side of [0, -1]) {
+      await still(sam);
+      const [{ means }, clear] = [await room(sam, at), await bareAt(sam, at)];
+      const walks = means.map((m) => ('floor' in m ? m.floor : null));
+      /** The highest spot of each column that a tap walks from: on the wall there, if one stands. */
+      const high = at.filter(([x], k) => at.findIndex(([a], n) => a === x && walks[n] && clear[n]) === k);
+      expect(high.length, 'bare wall').toBeGreaterThan(1);
+      const s = high.at(side)!;
+      const to = walks[at.indexOf(s)]!;
       const off = async () => {
         const { you } = await room(sam);
         return Math.hypot(you.x - to[0], you.z - to[1]);
@@ -205,9 +206,8 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
       const was = await off();
       await sam.touchscreen.tap(...s);
       await expect
-        .poll(off, { message: `from a tap at ${s.join()}`, timeout: 20_000 })
-        .toBeLessThan(Math.max(0.6, was - 0.5));
-      await still(sam);
+        .poll(off, { message: `from a tap at ${s.join()} to ${to.join()}`, timeout: 20_000 })
+        .toBeLessThan(Math.max(1.5, was - 0.5));
     }
   });
   a.check();

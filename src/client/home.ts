@@ -62,7 +62,8 @@ export class HomeClient {
     if (!isOpen(game.world, HOME.from) || this.known()) return;
     void HOME_PART.load().then((part) => {
       if (this.house || this.offered || this.known(true)) return;
-      this.offered = true;
+      // (Whoever wants no cards by themselves is told, and finds it among the parks.)
+      this.offered = game.settings.tips;
       game.notice('mayorhouse', part.WORDS.gift, 'ok', undefined, false);
       game.audio?.play('good');
       game.notify();

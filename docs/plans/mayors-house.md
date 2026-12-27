@@ -168,7 +168,8 @@ bell through a region.
 | Tests | `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts`; test API `getHome()` |
 | By hand | `node scripts/dev/furnish.mjs <out> [--upright] [--full] [--up]` |
 
-**What it costs a phone**: in the first download the small part that knows whether there is a house (`src/client/home.ts`, `homeShow.ts`, `plot.ts`). From the map
+**What it costs a phone**: in the first download the small part that knows whether there is a house (`src/client/home.ts`, `homeShow.ts`, `plot.ts`)
+and the list of things, 4 KB packed, and 3 KB in the city's worker; its own two parts are 13 KB, fetched where there is a house and when it is furnished. From the map
 1,500 to 2,200 triangles for the house with its garden, and four draws for the ducks, their hats and the splash, none from over 420 m. A room is under 26,000 triangles with the
 richest in it that it may have (a test does that).
 

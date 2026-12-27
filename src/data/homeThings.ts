@@ -22,7 +22,7 @@ export interface HomeKind {
   id: string;
   /** As the tray has it. */
   name: string;
-  /** The piece of furniture it is (`src/inside/pieces.ts`), and how it is made. */
+  /** The piece of the rooms' furniture it is, and how it is made. */
   p: string;
   o?: Readonly<Record<string, string | number | boolean>>;
   /** Its footprint while it faces the street: across, and front to back. */

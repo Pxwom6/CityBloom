@@ -123,7 +123,8 @@ describe('an upstairs', () => {
 describe('the rooms keep to themselves', () => {
   const src = join(import.meta.dirname, '../../src');
   const files = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter((f) => /\.tsx?$/.test(f));
-  const OWN = /^(inside|ui\/inside|models\/recipes\/inside)\/|^late\/inside|^models\/kit\/shelves\/inside/;
+  const OWN =
+    /^(inside|ui\/inside|models\/recipes\/inside)\/|^late\/inside|^models\/kit\/shelves\/inside|^late\/furnish|^ui\/home\/Furnish|^home\/(arrange|homeRoom|pictures|rooms)\b/;
   it('only a late part brings them in: not the page, not the sim', () => {
     const bring = files.flatMap((f) => {
       if (OWN.test(f)) return [];

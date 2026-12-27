@@ -5,9 +5,12 @@ From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
 - **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window
   ($8,000), a duck pond it ends in ($12,000), "have it put straight" ($500, then twice as much each time: it leans the other way), and
   thirty-three things from $100 to $8,000 to furnish it with by thumb. Rules in `src/sim/systems/home.ts` (`Civic.home`; commands `homeDo`,
-  `homePut`, `homeSell`, `ringBell`), figures in `src/data/home.ts` and `homeThings.ts`.
+  `homePut`, `homeSell`, `ringBell`, `slideDown`), figures in `src/data/home.ts` and `homeThings.ts`.
 - **Saves 37, protocol 18**; `STREET_PROTOCOL` stays 13. A city without the house hashes, saves and plays as before; none in challenges,
   matches and scenarios while they are played.
+- **Furnishing** by a drag or by taps. What is on stays on when things are moved (`src/inside/carried.ts`), the tray's pictures are one sheet
+  (`src/home/tray.webp`, taken by `node scripts/dev/homepictures.mjs`; a test says when they are out of date), and a clumsy finger, or two friends'
+  at once, is tried on a real city by `tests/homeThumb.test.ts` (`THUMB_ROUNDS=40` for more).
 - **The shelf** in the front room fills by itself (the front page, the fair's wheel, a jar with the first disaster, a gnome): worked out from
   what the city remembers, no state of its own. **The bell** at the gate is heard by the whole city; a friend's first ring brings a duck in a hat.
 - **Drawn and said** by two late parts (`src/late/home.ts`, `furnish.ts`). `game.home` (`src/client/home.ts`) is what the page knows of it.

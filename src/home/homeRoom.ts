@@ -98,8 +98,8 @@ export class HomeRoom implements FurnishRoom {
     return roomFor(this.mine, this.room, k) ? null : `${ROOM_FULL}.`;
   }
 
-  /** Every frame: has the city got other things in here by now? */
-  look(): void {
+  /** Has the city got other things in here by now? */
+  private look(): void {
     const { now } = this;
     if (now === this.last || this.waiting) return;
     this.last = now;
@@ -148,6 +148,7 @@ export class HomeRoom implements FurnishRoom {
   fit(w: number, h: number, free: Rect): void {
     this.view.resize(w, h, free);
   }
+  /** Every frame, whether things are being put about or not. */
   frame(dt: number): void {
     if (!this.warm) {
       this.warm = true;

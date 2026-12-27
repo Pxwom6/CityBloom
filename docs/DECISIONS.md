@@ -4591,3 +4591,8 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *Its card opens as soon as it stands*, for there is one, and what comes next is going in.
 - *The bell's card lies over an open panel*: somebody at the door is only there for twenty seconds.
 - *Nobody's own model can stand in for it*: the slide begins at its window.
+- *What is on stays on when the room is furnished*, and whoever sits is moved with the chair: a room that is made anew takes over what was going on in the old one.
+- *A tap puts things too*: some thumbs would sooner point than pull. With something in hand, only what is really under the finger is picked up instead.
+- *The tray's pictures come along on one sheet* (52 KB, with the tray): drawn on the spot they cost ten frames.
+- *A call or a second finger undoes what is in the air*, never does it: nobody pays for something they were still carrying.
+- *`slideDown` is a command that changes nothing*: it is how friends who look from the map get to see who comes down.

@@ -541,6 +541,12 @@ describe('one thing at a time', () => {
     expect(p.out).toBe(false);
     await run(c, 1.5);
     expect([p.out, p.hand.carrying, p.words]).toEqual([true, null, [expect.stringMatching(/cleared away/)]]);
+    // And whoever only stood in it.
+    const two = alone();
+    two.p.end();
+    void two.c.order({ type: 'bulldoze', target: { kind: 'civic', id } }, 2);
+    await run(two.c, 2);
+    expect([two.p.out, two.p.words]).toEqual([true, [expect.stringMatching(/cleared away/)]]);
   });
 
   it('what is on stays on, whoever moves it or anything else, and through opening and closing the tray', async () => {

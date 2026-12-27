@@ -680,8 +680,8 @@ export class RoomStage {
     if (cap && now - this.drawn < 1000 / cap - 3) return;
     const dt = this.last ? Math.min(0.05, (now - this.last) / 1000) : 1 / 60;
     this.last = this.drawn = now;
+    this.home?.frame(dt);
     if (this.home?.arranging) return this.arrange(now, dt);
-    this.home?.look();
     this.walk(dt);
     this.crowd!.step(dt);
     this.look();
@@ -720,7 +720,6 @@ export class RoomStage {
 
   /** Things are being put about: nobody walks, and the thumb is the tray's. */
   private arrange(now: number, dt: number): void {
-    this.home!.frame(dt);
     this.together(now, dt);
     this.view!.setPeople(this.company?.shown ?? []);
     this.view!.draw(now);

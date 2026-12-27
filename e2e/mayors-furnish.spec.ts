@@ -190,8 +190,11 @@ test('two friends furnish one room at once; whoever sits is moved with the chair
   const was = (await lit(sam, 'lamp')).on;
   await finger.tap(await lit(sam, 'lamp'));
   for (const p of [ada, sam]) await expect.poll(async () => (await lit(p, 'lamp')).on).toBe(!was);
-  await expect(sam.getByTestId('inside-act')).toHaveText('Sit down');
-  await sam.getByTestId('inside-act').tap();
+  const [cx, cy] = (await thing(sam, 'armchair'))!.at;
+  const [seat] = (await room(sam))!.seats.sort(
+    (a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy),
+  );
+  await finger.tap(seat!);
   await expect(sam.getByTestId('inside-act')).toHaveText('Get up');
 
   // Ada pulls it across the room with him in it, and buys a plant.

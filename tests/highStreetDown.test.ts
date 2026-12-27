@@ -92,7 +92,7 @@ const seenAs = (id: number, p: Page): Mate => {
   const { x, y, z, heading, sits } = p.street.stay ?? { ...p.at, heading: 0, sits: false };
   return { id, x, y, z, heading, sits };
 };
-const run = (p: Page, it: Play, seconds: number, h: () => Here) => {
+const run = (it: Play, seconds: number, h: () => Here) => {
   for (let t = 0; t < seconds; t += 0.05) it.frame(0.05, h());
 };
 
@@ -167,7 +167,7 @@ describe('behind the counter', () => {
     lens.press(0);
     expect(lens.sold + lens.slips).toBe(0);
     closeBy.list.length = 0;
-    run(p, stalls, 1.5, p.here);
+    run(stalls, 1.5, p.here);
     expect(closeBy.list.length).toBeGreaterThan(20);
     expect(p.fx.served).toEqual(new Set([0]));
     expect(lens.phase).toBe('asks');
@@ -178,7 +178,7 @@ describe('behind the counter', () => {
     expect(lens.phase).toBe('asks');
     lens.press(want);
     expect(lens.sold).toBe(1);
-    run(p, stalls, 3, p.here);
+    run(stalls, 3, p.here);
     expect(lens.n).toBe(1);
     expect(lens.phase).toBe('asks');
     // Nobody is told of it: there is nobody.
@@ -281,11 +281,11 @@ describe('the fountain', () => {
     expect(p.told).toEqual([HAND.splash]);
     expect(DOWN_WORDS.water.in).toContain(p.said[0]);
     const drops = p.street.scene.children[0] as unknown as { count: number };
-    run(p, water, 0.2, p.here);
+    run(water, 0.2, p.here);
     expect(drops.count).toBeGreaterThan(10);
     water.offer(p.here())!.go();
     expect(p.told).toEqual([HAND.splash, HAND.kick]);
-    run(p, water, 3, p.here);
+    run(water, 3, p.here);
     expect(drops.count).toBe(0);
     p.fx.sunk = 0.2;
     water.frame(0.05, p.here());
@@ -302,7 +302,7 @@ describe('the fountain', () => {
     wa.offer(a.here())!.go();
     wb.offer(b.here([seenAs(3, a)]))!.go();
     expect(away(a.street.stay!, b.street.stay!)).toBeGreaterThan(0.7);
-    run(b, wb, 1, () => b.here([seenAs(3, a)]));
+    run(wb, 1, () => b.here([seenAs(3, a)]));
     wb.heard(seenAs(3, a), HAND.kick, b.here([seenAs(3, a)]));
     expect(b.said.at(-1)).toContain('Mate 3');
   });
@@ -325,7 +325,7 @@ describe('at a table', () => {
     tables.offer(p.here())!.go();
     expect(p.street.stay?.sits).toBe(true);
     expect(tables.offer(p.here())).toBeNull();
-    run(p, tables, 2, p.here);
+    run(tables, 2, p.here);
     expect(p.fx.taken).toEqual(new Set([0, 1]));
     const meal = MEALS.find((m) => m.says === p.said[0])!;
     for (let k = 0; k < meal.bites; k++) {
@@ -335,10 +335,10 @@ describe('at a table', () => {
     expect(tables.offer(p.here())).toBeNull();
     expect(DOWN_WORDS.table.gone).toContain(p.said.at(-1));
     // (And there is more where that came from.)
-    run(p, tables, 5.5, p.here);
+    run(tables, 5.5, p.here);
     expect(tables.offer(p.here())?.label).toBe('Eat');
     p.street.settle(null);
-    run(p, tables, 0.1, p.here);
+    run(tables, 0.1, p.here);
     expect(p.fx.taken.size).toBe(0);
   });
 

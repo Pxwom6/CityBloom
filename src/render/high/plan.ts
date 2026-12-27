@@ -157,14 +157,14 @@ export function planHigh(world: ClientWorld, pieces: Piece[], step: number): Hig
     const rows: [Pole, Pole][] = [];
     for (let i = 0; i <= count; i++) {
       const s = p.from + (spanOf(p) * i) / count;
-      const pair = [-back, back].map((v) => {
+      const [a, b] = ([-back, back] as const).map((v): Pole => {
         const { yaw, ...q } = onStreet(world, p, s, v);
         const lamp = onStreet(world, p, s, v - Math.sign(v) * 0.55);
         const pole = { ...q, h, yaw: yaw + side(v), lantern: { x: lamp.x, y: q.y + 2.62, z: lamp.z } };
         plan.poles.push(pole);
         return pole;
       });
-      rows.push(pair as [Pole, Pole]);
+      rows.push([a!, b!]);
     }
     const top = (o: Pole): Spot => ({ x: o.x, y: o.y + o.h, z: o.z });
     for (const [i, [a, b]] of rows.entries()) {

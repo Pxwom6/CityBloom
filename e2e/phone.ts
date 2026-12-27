@@ -268,6 +268,15 @@ export async function onMap(page: Page, p: Pt): Promise<boolean> {
 }
 
 /**
+ * A click on the map itself: once nothing lies over that spot. (After days gone by at once a column of notices covers a
+ * corner of it for a while, and a click there is a notice's: the camera flies to what it speaks of.)
+ */
+export async function clickMap(page: Page, p: Pt): Promise<void> {
+  await expect.poll(() => onMap(page, p), { message: 'something lies over the map there' }).toBe(true);
+  await page.mouse.click(p.x, p.y);
+}
+
+/**
  * The first of the spots where the tool that's out would build, found as a phone player does: hold
  * a finger on it (a long press shows what the tool would do there, as hovering does with a mouse)
  * and read the hint. Spots hidden under the interface are skipped.

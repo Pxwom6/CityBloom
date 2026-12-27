@@ -373,6 +373,7 @@ import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
 import { digBrush, digCheat, digHour, digIn, digOn, digSpot } from './systems/dig';
+import { copyHome, homeDo, homePut, homeSell, ringBell } from './systems/home';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -535,6 +536,9 @@ export type SimEvent = {
     // Something under the hill: a state is dug out, and the hall is open.
     | 'digDone'
     | 'digOpen'
+    // The mayor's house: something has been done to it, and somebody is at the door.
+    | 'homeDone'
+    | 'homeBell'
     // The zoo: its first day open, and the day it has every kind of animal there is.
     | 'zooOpened'
     | 'zooFull';
@@ -1906,6 +1910,14 @@ export class Sim {
         return digOn(this, cmd.civic, dryRun);
       case 'digBrush':
         return digBrush(this, cmd, dryRun);
+      case 'homeDo':
+        return homeDo(this, cmd, dryRun);
+      case 'homePut':
+        return homePut(this, cmd, dryRun);
+      case 'homeSell':
+        return homeSell(this, cmd, dryRun);
+      case 'ringBell':
+        return ringBell(this, cmd.civic, this.actor, dryRun);
       case 'renameCity': {
         // A weekly challenge's run is replayed for everyone to watch (M44): nothing typed goes in it.
         if (challengeDef(this)) return fail(NO_NAMES);
@@ -3248,6 +3260,7 @@ export class Sim {
       ...(c.look ? { look: c.look } : {}),
       ...(d.zoo?.part === 'pen' ? { star: starOf(c) } : {}),
       ...(c.dig ? { dig: { ...c.dig } } : {}),
+      ...(c.home ? { home: copyHome(c.home) } : {}),
     };
   }
 

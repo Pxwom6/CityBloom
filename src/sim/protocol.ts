@@ -29,6 +29,7 @@ import type { BusStop, TransitMode } from './systems/transit';
 import type { FestivalsSummary } from './systems/festivals';
 import type { ParkNow } from './systems/themePark';
 import type { Dig } from './systems/dig';
+import type { Home } from './systems/home';
 import type { ParkThing } from './park/plan';
 import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
@@ -486,6 +487,8 @@ export interface CivicData {
   star?: string;
   /** Something under the hill: how far it is dug, and which pieces are free. */
   dig?: Dig;
+  /** The mayor's house: what has been done to it, what stands in it, and whose ducks are on its pond. */
+  home?: Home;
 }
 
 export interface VehicleData {

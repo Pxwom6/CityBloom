@@ -41,6 +41,10 @@ const SAMPLES: Record<CommandType, Command> = {
   zooPen: { type: 'zooPen', civic: 7, animal: 'panda', name: 'Biscuit' },
   digOn: { type: 'digOn', civic: 7 },
   digBrush: { type: 'digBrush', civic: 7, piece: 3 },
+  homeDo: { type: 'homeDo', civic: 7, work: 'pond' },
+  homePut: { type: 'homePut', civic: 7, kind: 'sofa', room: 0, x: 4, z: 36, turn: 0 },
+  homeSell: { type: 'homeSell', civic: 7, n: 3 },
+  ringBell: { type: 'ringBell', civic: 7 },
   setFestival: { type: 'setFestival', festival: 'harvest', size: 'small', at: 7 },
   setClub: { type: 'setClub', size: 'big' },
   paintBeach: {

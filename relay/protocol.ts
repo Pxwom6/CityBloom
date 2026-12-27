@@ -72,8 +72,10 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * nothing. No new message and no new command, but a page on 15 would come to another treasury. A region takes 5 to 16.
  * 17: two more commands a shared city may have, `digOn` and `digBrush`, and two buildings (docs/plans/the-dig.md). A
  * region takes 5 to 17.
+ * 18: four more, `homeDo`, `homePut`, `homeSell` and `ringBell`, and a building (docs/plans/mayors-house.md). A region
+ * takes 5 to 18.
  */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

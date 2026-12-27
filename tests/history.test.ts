@@ -420,7 +420,8 @@ describe('an undo and a redo with time in between', () => {
     full.garbage = GARBAGE.maxPile;
     [dark.power, dark.water, dark.noPowerH, dark.noWaterH] = [0, 0, 30, 30];
     wet.flooded = 5;
-    [site.state, site.progress, site.pop] = [BState.Construction, 0.4, 0];
+    // (Nobody lives on a building site, so nobody there is ill or goes to work.)
+    Object.assign(site, { state: BState.Construction, progress: 0.4, pop: 0, sick: 0, employed: 0 });
     // The road goes, and for a day and more nobody thinks of it.
     expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }).ok).toBe(true);
     expect(buildings.has(site.id)).toBe(false);

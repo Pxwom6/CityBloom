@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { decodeSave } from '../src/client/saves';
+import { TIPS } from '../src/client/tutorial';
 import { HOME } from '../src/data/home';
 import type { Command } from '../src/sim/commands';
 import { Sim } from '../src/sim/sim';
@@ -48,7 +49,8 @@ for (const orient of ['landscape', 'portrait'] as const) {
       const errs = watchErrors(page);
       const town = mayorTown(60_000);
       const site = homeSite(Sim.fromSave(decodeSave(new Uint8Array(town))));
-      await openTown(page, town, false);
+      // (The card is for whoever has tips on; every tip there is has been read, so nothing else comes up.)
+      await openTown(page, town, false, { tips: true, seenTips: TIPS.map((t) => t.id) });
       await expect(page.getByTestId('home-gift')).toContainText('leans a bit', { timeout: 90_000 });
       await nothingCovered(page, 'the present’s card');
       await page.getByTestId('home-choose').tap();
@@ -119,7 +121,13 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect(async () => {
         const at = await mouth();
         // (Held upright a room is wider than the screen: a few steps towards it, and the picture comes along.)
-        if (at.x < 40) await finger.tap({ x: 40, y: at.y + 90 });
+        // (On bare floor: a tap on the slide's own foot is a tap on the slide, and they would be gone already.)
+        if (at.x < 40) {
+          const spots = [90, 120, 150, 180, 210, 240, 270].map((d): [number, number] => [40, at.y + d]);
+          const found = await page.evaluate((spots) => window.__game!.getInside(spots)!.found, spots);
+          const [x, y] = spots[found.indexOf(-1)]!;
+          await finger.tap({ x, y });
+        }
         await page.waitForTimeout(300);
         expect(at.x).toBeGreaterThanOrEqual(40);
         expect(await mouth()).toEqual(at);

@@ -123,9 +123,9 @@ A friend who looks in through a region sees a copy of the city: the house is the
 
 ## What it costs a phone
 
-- Nothing in a city without the house, and nothing in the first download: the tray, the hands and the words are a late part, the rooms are files of
-  their own, and the furniture is there already with the rooms.
-- From the map one building more, 3,000 to 5,000 triangles with everything on it.
+- Nothing to draw in a city without the house, and as good as nothing in the first download (4 KB, see below): the tray, the hands and the words are
+  late parts, the rooms are files of their own, and the furniture is there already with the rooms.
+- From the map one building more, under 2,500 triangles with everything on it.
 - A room has 26,000 triangles at the most, as every room; the caps on things keep it there, and a test furnishes it with the dearest.
 
 ## Not in the first version
@@ -151,6 +151,7 @@ bell through a region.
   answered, so a thumb never waits for a network.
 - *Out by the window*: on foot one goes down the slide oneself, with the camera behind; from the map somebody small does it, and the camera goes near enough to see it.
 - *It is offered once on each device and city*, by a card with "Choose where" and "Later". After "Later" it is in the Build menu among the parks, and leaves it once it stands.
+  Whoever has tips off gets a line instead of the card.
 - *A door for its own things*: nothing can be put where a door opens, or before the slide's mouth.
 - *Nobody can make it look like something else* (a player's own model): the slide begins at its window.
 - *The card says nothing of upkeep*, for there is none.

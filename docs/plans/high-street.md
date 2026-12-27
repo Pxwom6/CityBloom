@@ -207,8 +207,8 @@ park, dig and High Street alike (`Townsfolk`, `src/street/people.ts`):
 | The city's boxes | 40 to 70 | from there on | from there on |
 
 By the dog, 33 people: 73,400 triangles before, 18,900 now. At the most, 40 of them: 89,000 before, 21,300 now. Everybody else in the street up to 85 m off costs a
-seventh as well, in the whole of "Step inside". For one draw call more. Seen in Chromium and in WebKit, by day and by night: from 4 m on one has to look for the
-difference (pointed hands, square eyes).
+seventh as well, in the whole of "Step inside". For one draw call more. Seen in Chromium by day and by night: from 4 m on one has to look for the
+difference (pointed hands, square eyes). In WebKit it runs without an error, and nobody has looked at it there yet.
 
 **Pictures a second**, on a phone's screen and quality (874 by 402, three dots to each, no shadows), on the iMac's graphics with no cap, one after another in the same town, twice over:
 
@@ -254,4 +254,5 @@ and go down for an engine.
 - At noon the clock is out of the picture from right under it.
 - A bench beside a stall: the button offers the stall.
 - The posts of an awning that has faded end in the air at 1.7 m.
+- An engine turning at a dead end has been seen by tests only (`tests/highStreetEngine.test.ts`), not in a picture.
 - From above, a dead end's empty bit could say what it is for (a painted circle).

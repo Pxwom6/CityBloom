@@ -27,7 +27,7 @@ On `next-update-4` (a61131a3), for the update after the mayor's house (docs/plan
   probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
 - **Looked at** in headless Chromium on the iMac's graphics, by day and night, from the map and on foot, sideways and upright: the card and its five steps, a dead end, a fire engine, an ambulance and a
   police car coming through, the fountain, a table, every kind of stall, the band; and two friends at one table, one stall and the band.
-- **Run** (28 December): `e2e/high-street.spec.ts` 3 of 3 in Chromium and in WebKit; the unit suite whole: 14,523 of 14,526 in 581 files, one skipped as ever, and two that
+- **Run** (28 December): `e2e/high-street.spec.ts` 3 of 3 in Chromium and in WebKit; the unit suite whole: 14,523 of 14,526 in 581 files, one skipped, and two that
   asked for the save and protocol numbers of before (Learn's towns are at saves 38 now, `scripts/lessons.ts --resave`; both pass since); the cross-browser test: 10 of 10 in Chromium and WebKit, the two for
   the SpiderMonkey shell skipped (the iMac has none).
 - **What it costs**, on a phone's screen on the iMac's graphics with no cap: from the map 1 to 2 % of the pictures a second and 7,000 to 9,000 triangles; on foot by the band both hold the

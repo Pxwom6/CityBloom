@@ -1,6 +1,6 @@
 /**
  * The mayor's house across browsers (docs/plans/mayors-house.md): given, had things done to it, furnished by many hands,
- * things moved, turned and sold, friends at the bell, and a save that plays on to the same city.
+ * things moved, turned and sold, friends at the bell and on the slide, and a save that plays on to the same city.
  */
 import { HOME_KINDS, HOME_ROOMS } from '../../src/data/homeThings';
 import type { Command, CommandResult } from '../../src/sim/commands';
@@ -51,6 +51,8 @@ export function runHomeSection(note: (cmd: Command, r: CommandResult) => Command
   for (const by of [2, 3, 2, 9]) {
     const bell = { type: 'ringBell', civic } as const;
     note(bell, sim.dispatch(bell, by));
+    const slide = { type: 'slideDown', civic, foot: by === 3 } as const;
+    note(slide, sim.dispatch(slide, by));
   }
   out.push(JSON.stringify(homeShelf(sim.state)));
   checkInvariants(sim);

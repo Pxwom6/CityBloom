@@ -53,9 +53,9 @@ import {
 import { aimEye, framesOf } from './eye';
 import type { Box, Part, Pose } from './maker';
 import { Goings, IDENTITY, moves, type Mat } from './motion';
-import { insidePlan } from './plan';
 import type { V3 } from './shapes';
 import type { Built } from './recipe';
+import { SHADE, shadeBox, shadeOf } from './shade';
 import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
 import { stir } from './stir';
@@ -534,54 +534,20 @@ export class RoomView {
     this.add(this.halos);
   }
 
-  /** Something is off the floor (`Built.loose`): there is light where it stood. */
+  /** Something is off the floor (`Built.loose`): there is light where it stood. (−1: nothing is any more.) */
   liftShade(mover: number): void {
-    const of = this.room?.loose?.findIndex((l) => l?.mover === mover) ?? -1;
-    if (this.room && mover >= 0 && of >= 0) this.shadeFloor(this.room, of);
+    const of = mover < 0 ? -1 : (this.room?.loose?.findIndex((l) => l?.mover === mover) ?? -1);
+    if (this.room) this.shadeFloor(this.room, of);
   }
 
   /** Where furniture and walls keep the light off the floor: their footprints, blurred. */
   private shadeFloor(room: Built, but = -1): void {
-    const N = 96;
-    const [W, D] = [room.w + 0.6, room.d + 0.6];
-    let a = new Float32Array(N * N);
-    for (let j = 0; j < N; j++)
-      for (let i = 0; i < N; i++) {
-        const [x, z] = [((i + 0.5) / N - 0.5) * W, ((j + 0.5) / N - 0.5) * D];
-        let v = insidePlan(room.walls, x, z) ? 0 : 0.7;
-        for (const s of room.solids) {
-          if (s.y0 > 0.9 || s.of === but) continue;
-          const [dx, dz] = [x - s.x, z - s.z];
-          let within: boolean;
-          if ('r' in s) within = dx * dx + dz * dz < s.r * s.r;
-          else {
-            const q = (s.deg * Math.PI) / 180;
-            const [c, n] = [Math.cos(q), Math.sin(q)];
-            within = Math.abs(dx * c - dz * n) < s.w / 2 && Math.abs(dx * n + dz * c) < s.d / 2;
-          }
-          if (within) v = Math.max(v, s.y0 > 0.3 ? 0.45 : 0.85);
-        }
-        a[j * N + i] = v;
-      }
-    const r = 3;
-    for (let pass = 0; pass < 4; pass++) {
-      const b = new Float32Array(N * N);
-      for (let j = 0; j < N; j++)
-        for (let i = 0; i < N; i++) {
-          let s = 0;
-          for (let k = -r; k <= r; k++) {
-            const [p, q] = pass % 2 ? [i, j + k] : [i + k, j];
-            s += a[Math.min(N - 1, Math.max(0, q)) * N + Math.min(N - 1, Math.max(0, p))]!;
-          }
-          b[j * N + i] = s / (2 * r + 1);
-        }
-      a = b;
-    }
+    const [W, D] = shadeBox(room);
     this.shade.dispose();
     this.shade = new DataTexture(
-      Uint8Array.from(a, (v) => 255 * (1 - 0.62 * v)),
-      N,
-      N,
+      Uint8Array.from(shadeOf(room, but), (v) => 255 * (1 - 0.62 * v)),
+      SHADE,
+      SHADE,
       RedFormat,
     );
     this.shade.minFilter = this.shade.magFilter = LinearFilter;

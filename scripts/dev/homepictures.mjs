@@ -26,6 +26,6 @@ await page.waitForFunction(() => window.taken);
 const { sheet, sum } = await page.evaluate(() => window.taken);
 const bytes = Buffer.from(sheet.split(',')[1], 'base64');
 writeFileSync(join(out ?? join(root, 'src/home'), 'tray.webp'), bytes);
-writeFileSync(join(out ?? join(root, 'scripts/lib'), 'homeTray.json'), `${JSON.stringify({ sum })}\n`);
+writeFileSync(join(out ?? join(root, 'scripts/lib'), 'homeTray.json'), `{ "sum": "${sum}" }\n`);
 console.log(`${Math.round(bytes.length / 1024)} KB, ${sum}`);
 await browser.close();

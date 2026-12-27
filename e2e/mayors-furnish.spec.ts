@@ -105,8 +105,10 @@ test.describe('one thumb', () => {
     await nothingCovered(page, 'something in hand');
     await settled();
     const bag = async () => (await kept(page)).find((t) => t.kind === 'beanbag')!;
-    const [before, mid] = [await bag(), await at('beanbag')];
-    await finger.tap({ x: mid.x - 70, y: mid.y + 45 });
+    const before = await bag();
+    // (Close by the lamp, which stays where it is.)
+    const lamp = await at('lamp');
+    await finger.tap({ x: lamp.x - 42, y: lamp.y + 30 });
     await expect.poll(async () => (await bag()).x !== before.x || (await bag()).z !== before.z).toBe(true);
     await settled();
     await finger.tap(await at('beanbag'));
@@ -188,11 +190,9 @@ test('two friends furnish one room at once; whoever sits is moved with the chair
   const was = (await lit(sam, 'lamp')).on;
   await finger.tap(await lit(sam, 'lamp'));
   for (const p of [ada, sam]) await expect.poll(async () => (await lit(p, 'lamp')).on).toBe(!was);
-  const [cx, cy] = (await thing(sam, 'armchair'))!.at;
-  await expect(async () => {
-    if ((await room(sam))!.hand !== 'Get up') await finger.tap({ x: cx, y: cy + 6 });
-    await expect.poll(async () => (await room(sam))!.hand, { timeout: 6_000 }).toBe('Get up');
-  }).toPass({ timeout: 60_000 });
+  await expect(sam.getByTestId('inside-act')).toHaveText('Sit down');
+  await sam.getByTestId('inside-act').tap();
+  await expect(sam.getByTestId('inside-act')).toHaveText('Get up');
 
   // Ada pulls it across the room with him in it, and buys a plant.
   await ada.getByTestId('inside-arrange').click();

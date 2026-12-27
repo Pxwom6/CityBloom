@@ -8,7 +8,7 @@ import type { Rect, RoomView } from '../inside/view';
 import type { Command, CommandResult } from '../sim/commands';
 import type { CivicData } from '../sim/protocol';
 import type { FurnishRoom } from '../ui/home/Furnish';
-import { NEW, type Arranger } from './arrange';
+import { NEW, ready, type Arranger } from './arrange';
 import { furnished, homeRecipe } from './rooms';
 import type { Stand } from './settle';
 
@@ -49,6 +49,9 @@ export class HomeRoom implements FurnishRoom {
   private built: Built | null = null;
   private did = '';
   private slid = false;
+  private warm = false;
+  /** For how long there has been no such house (s). */
+  private gone = 0;
 
   constructor(
     private readonly game: Game,
@@ -146,6 +149,21 @@ export class HomeRoom implements FurnishRoom {
     this.view.resize(w, h, free);
   }
   frame(dt: number): void {
+    if (!this.warm) {
+      this.warm = true;
+      ready(this.view);
+    }
+    // Somebody has cleared the whole house away: nobody stays behind in a room of it. (A moment's grace, for a city that
+    // is only being put right.)
+    if (!this.now) {
+      if (this.gone < 1 && (this.gone += dt) >= 1) {
+        this.arranger?.lost();
+        this.game.toast('The house has been cleared away, so you’re outside.', 'info');
+        this.game.comeOut();
+      }
+      return;
+    }
+    this.gone = 0;
     this.look();
     this.arranger?.frame(dt);
   }

@@ -55,9 +55,12 @@ The large part and the risk, so it was tried before anything else (below: "The t
 - **Near a wall it turns its back to it** by itself and stands against it. *That is what one wants nine times in ten, and it is why there is hardly ever
   anything to turn.*
 - **Tap a thing** and it is turned a quarter, with a hop.
+- **Or tap where it goes:** what was last touched hops over to a spot of the floor that is tapped, a rug included. *Some thumbs would sooner point than pull, and
+  it cost next to nothing.*
 - **Whatever was last touched is still in hand:** a drag on the bare floor moves that. *Held in both hands a phone's far side is out of
   reach of a thumb; this way it never has to go there.*
 - **The tray** is a column at the right, sideways, and a strip at the foot, upright: drag a thing out of it into the room, or tap it. Dragged back on to the tray, it is sold.
+- What there isn't the money or the room for is grey in the tray, and says which it is when it is touched.
 - Everything stands on a grid too fine to notice (12.5 cm) and at right angles.
 - Rugs lie under things. What hangs on a wall slides along the walls: later.
 
@@ -112,9 +115,9 @@ A friend who looks in through a region sees a copy of the city: the house is the
 | | |
 | --- | --- |
 | **State** | `Civic.home` on the house, and none anywhere else: what has been done to it, how often it was put straight, the things (which, where, which way: whole numbers), the ducks. A city without one hashes, saves and plays as before. |
-| **Commands** | `placeBuilding` (free, one a city, from 2,000 residents), `homeDo` (the slide, the pond, put it straight), `homePut` (buy a thing or move one), `homeSell`, `ringBell`. The sim checks all of it: that the thing exists, fits, stands on nobody's toes and is paid for. |
+| **Commands** | `placeBuilding` (free, one a city, from 2,000 residents), `homeDo` (the slide, the pond, put it straight), `homePut` (buy a thing or move one), `homeSell`, `ringBell`, `slideDown` (changes nothing: it is how friends hear of it). The sim checks all of it: that the thing exists, fits, stands on nobody's toes and is paid for. |
 | **Save** | 37. The migration adds nothing. `Civic.home` is checked on loading, thing by thing. |
-| **Protocol** | 18: four commands and a building an older page doesn't know. |
+| **Protocol** | 18: five commands and a building an older page doesn't know. |
 | **Undo** | Takes back the house while nobody has bought anything for it. What is bought is sold, not undone. |
 | **Moved** | Yes, with everything in it. |
 | **Bulldozed** | It asks first. Half of what was spent comes back, as when a thing is sold; the next is free again, and empty. |
@@ -152,6 +155,14 @@ bell through a region.
 - *Out by the window*: on foot one goes down the slide oneself, with the camera behind; from the map somebody small does it, and the camera goes near enough to see it.
 - *It is offered once on each device and city*, by a card with "Choose where" and "Later". After "Later" it is in the Build menu among the parks, and leaves it once it stands.
   Whoever has tips off gets a line instead of the card.
+- *What is on stays on*, whoever moves it or anything else. (Until then the room was made anew with every toy as it is at first: at every purchase, move, turn and sale of
+  either player, and at opening and closing the tray.) Each toy is found again by whose it is (`src/inside/carried.ts`), and goes on in the middle of what it was doing.
+- *Whoever sits on a chair that is moved goes with it*, and gets up if it is sold. It is funnier than being stood beside it.
+- *The tray's pictures are taken beforehand*, all on one sheet of 52 KB that comes with the tray's part. Drawn on the spot they cost ten frames, and a phone does it slowly.
+  Something looks otherwise? A test says so, and `node scripts/dev/homepictures.mjs` takes them again.
+- *A call, a second finger, the page put away:* what was in the air is where it was, and nothing was bought.
+- *A friend's rider comes down the slide in their shirt's colour*, up to four one after the other. On foot they are to be seen already, so there is only the splash.
+- *Cleared away with somebody in it*, they are outside, with a word.
 - *A door for its own things*: nothing can be put where a door opens, or before the slide's mouth.
 - *Nobody can make it look like something else* (a player's own model): the slide begins at its window.
 - *The card says nothing of upkeep*, for there is none.
@@ -164,9 +175,10 @@ bell through a region.
 | Outside | recipes `src/models/recipes/mayorhouse*.ts` made by `src/home/house.ts`, the plot's places `src/home/plot.ts`, three pieces for the builder in `src/models/kit/shelves/home.ts`, prompts `docs/models/PROMPTS-8.md` |
 | What moves | `src/render/homeShow.ts` and its late part `src/render/home/` (ducks, rider, splash, dust); the way down `src/home/ride.ts` |
 | Rooms | `src/models/recipes/inside/town/mayorhouse*.ts`, `_home.ts`; `src/home/homeRoom.ts` is the room while somebody is in it |
-| Furnishing | `src/home/arrange.ts` (the thumb), `settle.ts` (where a thing fits), `pictures.ts` (the tray's), `src/ui/home/Furnish.tsx` |
+| Furnishing | `src/home/arrange.ts` (the thumb), `settle.ts` (where a thing fits), `tray.webp` with `trayPlaces.ts` (its pictures; taken by `scripts/dev/homepictures.mjs`), `src/ui/home/Furnish.tsx`; a room that is made again round its people: `src/inside/carried.ts` |
+| Friends | `ringBell` and `slideDown`: `src/sim/systems/home.ts`, heard in `src/client/home.ts` |
 | The page | `src/client/home.ts` (`game.home`), cards `src/ui/home/HomeCard.tsx`, the bell in the street `src/street/home/part.ts`; late parts `src/late/home.ts`, `furnish.ts` |
-| Tests | `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts`; test API `getHome()` |
+| Tests | `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/homeThumb.test.ts` (a clumsy finger, or two friends', on a real city that is slow to answer; `THUMB_ROUNDS=40` for more of it), `tests/homeTray.test.ts`, `tests/inside/refurnished.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts`, `e2e/mayors-furnish.spec.ts`; test API `getHome()` |
 | By hand | `node scripts/dev/furnish.mjs <out> [--upright] [--full] [--up]` |
 
 **What it costs a phone**: in the first download the small part that knows whether there is a house (`src/client/home.ts`, `homeShow.ts`, `plot.ts`)
@@ -176,7 +188,4 @@ richest in it that it may have (a test does that).
 
 **Weak points**
 - Nobody has held the furnishing with a real thumb (see "The trial").
-- The tray's pictures are taken the first time it is opened, three at a time, and each time costs a frame or two. If that is felt on a phone, they are to be taken beforehand and
-  sent along (about 100 KB).
-- A friend doesn't see who comes down the slide while they look from the map; in the street they see each other as ever.
-- Toys that were on may go off when somebody moves a thing in the room.
+- Two friends who pull at one thing at the same moment: it stands where the later one put it, and the other sees it go there.

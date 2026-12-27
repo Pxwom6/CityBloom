@@ -148,6 +148,7 @@ class Page {
   hand!: Arranger;
   finger = 0;
   words: string[] = [];
+  out = false;
   /** What this player has switched on or off, by the thing's number and the toy's place in it. */
   readonly set = new Map<string, boolean>();
 
@@ -163,6 +164,8 @@ class Page {
       readOnly: false,
       order: (cmd: Command) => city.order(cmd, id),
       home: { slide: () => undefined },
+      toast: (text: string) => this.words.push(text),
+      comeOut: () => (this.out = true),
     } as unknown as Game;
     const stage: HomeStage = {
       view: this.view as unknown as RoomView,
@@ -184,8 +187,9 @@ class Page {
   }
   /** The city's news. */
   hear(): void {
-    const c = homeIn(this.city.sim.state)!;
-    this.civics.set(c.id, { id: c.id, home: copyHome(c.home!) } as CivicData);
+    const c = homeIn(this.city.sim.state);
+    this.civics.clear();
+    if (c) this.civics.set(c.id, { id: c.id, home: copyHome(c.home!) } as CivicData);
     this.stats.treasury = this.city.sim.state.treasury;
   }
   begin(): void {
@@ -441,6 +445,28 @@ describe('one thing at a time', () => {
     sound(c);
   });
 
+  it('bare floor beside something is floor, with something in hand; without, it is that', async () => {
+    const { c, p } = alone();
+    const [x0, , , y1] = p.view.frameOf(
+      p.view.boxOf(p.room.moverOf(1))!.min,
+      p.view.boxOf(p.room.moverOf(1))!.max,
+    );
+    const beside = [x0 - 12, y1 - 8] as const;
+    const { turn } = at(p, 1)!;
+    tap(p, ...beside);
+    await run(c, 1.5);
+    expect([p.hand.picked, at(p, 1)!.turn]).toEqual([1, (turn + 1) % 4]);
+    p.hand.bring(HOME_KIND.get('beanbag')!, null);
+    await run(c, 1.5);
+    const [chair, bag] = structuredClone([at(p, 1), things(c, 0).at(-1)!]);
+    tap(p, ...beside);
+    await run(c, 1.5);
+    expect(p.hand.picked).toBe(bag!.n);
+    expect(at(p, 1)).toEqual(chair);
+    expect(at(p, bag!.n)).not.toEqual(bag);
+    sound(c);
+  });
+
   it('a call comes in while it is carried: it is where it was, and the next finger works', async () => {
     const { c, p } = alone();
     const before = structuredClone(at(p, 1));
@@ -500,6 +526,21 @@ describe('one thing at a time', () => {
     await run(c, 1.5);
     expect(things(c, 0).filter((t) => t.kind === 'beanbag')).toHaveLength(2);
     sound(c);
+  });
+
+  it('a friend clears the house away: whoever is in it is outside, with a word, and nothing is left in the air', async () => {
+    const { c, p } = alone();
+    p.hand.press(1, ...over(p, 1), true);
+    p.hand.moved(1, 200, 200);
+    await run(c, 0.3);
+    const { id } = homeIn(c.sim.state)!;
+    void c.order({ type: 'bulldoze', target: { kind: 'civic', id } }, 2);
+    await run(c, 0.3);
+    expect(homeIn(c.sim.state)).toBeNull();
+    await run(c, 0.5);
+    expect(p.out).toBe(false);
+    await run(c, 1.5);
+    expect([p.out, p.hand.carrying, p.words]).toEqual([true, null, [expect.stringMatching(/cleared away/)]]);
   });
 
   it('what is on stays on, whoever moves it or anything else, and through opening and closing the tray', async () => {

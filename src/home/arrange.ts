@@ -35,6 +35,8 @@ export interface ArrangeHost {
 /** A press this still is a tap (px); how wide of a thing a finger may be. */
 const SLOP = { mouse: 4, touch: 9 };
 const REACH = { mouse: 4, touch: 20 };
+/** The same for a tap with something in hand: bare floor beside a lamp is where that may go. */
+const CLOSE = { mouse: 2, touch: 7 };
 /** How high something is carried (m), and how it swings behind the thumb. */
 const CARRY = 0.34;
 const SWING = 0.055;
@@ -82,6 +84,52 @@ interface Finger {
   dz: number;
 }
 
+type Mark = Mesh<PlaneGeometry, ShaderMaterial>;
+/** Where a thing will stand, drawn on the floor: one for as long as the page is there. */
+let mark: Mark | null = null;
+function markOf(): Mark {
+  if (mark) return mark;
+  mark = new Mesh(
+    new PlaneGeometry(1, 1),
+    new ShaderMaterial({
+      vertexShader: `varying vec2 vAt; uniform vec2 uSize;
+        void main() { vAt = position.xy * uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uSize.x, 0.0, position.y * uSize.y, 1.0); }`,
+      fragmentShader: `varying vec2 vAt; uniform vec2 uSize; uniform float uSeen; uniform vec3 uTint;
+        void main() {
+          vec2 q = abs(vAt) - uSize * 0.5 + 0.14;
+          float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.12;
+          float w = fwidth(d);
+          float inside = 1.0 - smoothstep(-w, w, d);
+          float rim = inside * smoothstep(-0.055 - w, -0.055 + w, d);
+          gl_FragColor = vec4(uTint, uSeen * max(rim * 0.95, inside * 0.3));
+        }`,
+      uniforms: {
+        uSize: { value: new Vector2(1, 1) },
+        uSeen: { value: 0 },
+        uTint: { value: [1, 1, 1] },
+      },
+      transparent: true,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
+  );
+  mark.frustumCulled = false;
+  mark.renderOrder = 4;
+  // (Drawn once while there is nothing to see of it, so that the first thing picked up doesn't wait for its shader.)
+  const its = mark;
+  its.onAfterRender = () => {
+    if (!its.material.uniforms.uSeen!.value) its.visible = false;
+  };
+  return mark;
+}
+/** The room is opening: whatever is needed to furnish it is made ready behind the door. */
+export function ready(view: RoomView): void {
+  const its = markOf();
+  its.material.uniforms.uSeen!.value = 0;
+  its.visible = true;
+  view.over.add(its);
+}
+
 export class Arranger {
   /** What was touched last: a drag on the bare floor moves it. */
   picked: number | null = null;
@@ -96,40 +144,13 @@ export class Arranger {
   private seen = 0;
 
   constructor(private readonly host: ArrangeHost) {
-    this.mark = new Mesh(
-      new PlaneGeometry(1, 1),
-      new ShaderMaterial({
-        vertexShader: `varying vec2 vAt; uniform vec2 uSize;
-          void main() { vAt = position.xy * uSize; gl_Position = projectionMatrix * modelViewMatrix * vec4(position.x * uSize.x, 0.0, position.y * uSize.y, 1.0); }`,
-        fragmentShader: `varying vec2 vAt; uniform vec2 uSize; uniform float uSeen; uniform vec3 uTint;
-          void main() {
-            vec2 q = abs(vAt) - uSize * 0.5 + 0.14;
-            float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.12;
-            float w = fwidth(d);
-            float inside = 1.0 - smoothstep(-w, w, d);
-            float rim = inside * smoothstep(-0.055 - w, -0.055 + w, d);
-            gl_FragColor = vec4(uTint, uSeen * max(rim * 0.95, inside * 0.3));
-          }`,
-        uniforms: {
-          uSize: { value: new Vector2(1, 1) },
-          uSeen: { value: 0 },
-          uTint: { value: [1, 1, 1] },
-        },
-        transparent: true,
-        depthWrite: false,
-        side: DoubleSide,
-      }),
-    );
-    this.mark.frustumCulled = false;
-    this.mark.renderOrder = 4;
+    this.mark = markOf();
     host.view.over.add(this.mark);
   }
 
   stop(): void {
     this.land();
     this.host.view.over.remove(this.mark);
-    this.mark.geometry.dispose();
-    this.mark.material.dispose();
   }
 
   private say(words: string): void {
@@ -190,9 +211,10 @@ export class Arranger {
     if (f.as !== 'wait' || cancelled) return;
     // (It may have been sold while the finger was on it; and a rug is floor to whatever is in hand, unless that is a rug.)
     const flat = (n: number | null) => !!HOME_KIND.get(this.thing(n)?.kind ?? '')?.flat;
-    const floor = flat(f.on) && !!this.thing(this.picked) && !flat(this.picked);
-    if (this.thing(f.on) && !floor) {
-      this.picked = f.on;
+    const held = this.thing(this.picked);
+    const on = held && f.on !== held.n ? this.under(f.x0, f.y0, f.touch ? CLOSE.touch : CLOSE.mouse) : f.on;
+    if (this.thing(on) && !(held && flat(on) && !flat(held.n))) {
+      this.picked = on;
       return this.turnIt();
     }
     const at = this.host.view.floorAt(f.x, f.y);
@@ -321,6 +343,7 @@ export class Arranger {
     const goes = to && !sameStand(t, to);
     this.loose.vy = goes ? 2.8 : 1.4;
     if (goes) {
+      this.host.view.liftShade(this.host.moverOf(t.n));
       this.loose.to = to;
       this.host.move(t.n, to);
     }
@@ -400,6 +423,7 @@ export class Arranger {
     }
     this.note = null;
     this.host.remake({ n: NEW, kind: kind.id, room, ...to });
+    view.liftShade(this.host.moverOf(NEW));
     const l = (this.loose = this.off(NEW, kind, to, finger ? spot : middleOf(room, kind, to)));
     this.picked = NEW;
     l.y = finger ? CARRY : 1.1;
@@ -435,10 +459,15 @@ export class Arranger {
 
   /** Whatever is in the air is down at once. */
   private land(): void {
-    if (!this.loose) return;
+    const l = this.loose;
+    if (!l) return;
     this.loose = null;
-    this.host.view.lifted.clear();
-    this.host.remake();
+    const { view } = this.host;
+    view.lifted.clear();
+    // (Where the picture has it already: a room made anew costs a phone a frame or two.)
+    const is = this.thing(l.n);
+    if (is && sameStand(is, l.from)) view.liftShade(-1);
+    else this.host.remake();
   }
 
   // ---- a frame

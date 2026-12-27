@@ -4590,3 +4590,5 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *Diggers step out of the picture of whoever is bent over a piece*: on a phone held upright one of them filled a third of it.
 - *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
   somebody in an open pit was told that something new stands there, and set down outside.
+- *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
+- *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.

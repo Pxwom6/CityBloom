@@ -40,8 +40,11 @@ const ROPE = [C('#f0a62c'), C('#fff6e4')] as const;
 
 /** So wide and so high the cup is, so high its floor, and how far out its saucer goes (m). */
 export const CUP = { r: 1.78, h: 1.5, floor: 0.8, foot: 0.14, saucer: 2.55 } as const;
-/** A lump of sugar in the cup, the step out of it: where, half as wide, and how high over the cup's foot. */
-export const STEP = { x: 0.75, z: 0.7, half: 0.42, top: 1.24 } as const;
+/**
+ * A lump of sugar in the cup, the step out of it: where, half as wide, and how high over the cup's foot. (No higher than a
+ * step from the bottom of it: who can't walk out of a place is taken for shut in, and set down beside it.)
+ */
+export const STEP = { x: 0.75, z: 0.7, half: 0.42, top: 1.14 } as const;
 export const BISCUIT = { r: 1.5, thick: 0.3 } as const;
 
 function sugar(): Soup {

@@ -20,6 +20,8 @@ import { Peek, PEEKS } from '../src/street/dig/teapotPeek';
 import { HOLDS, OPEN, PART, TeapotPlay } from '../src/street/dig/teapotPlay';
 import { STEAM, Steaming } from '../src/street/dig/teapotSteam';
 import type { StreetHost } from '../src/street/parts';
+import { Standing, type Place } from '../src/street/place';
+import { ShutIn } from '../src/street/shutIn';
 import { outOfReach } from './inside/upright';
 
 /** The giant's teapot under the hill (docs/plans/the-dig.md): its steam, how it comes up, its lid, its cup and its hall. */
@@ -351,11 +353,20 @@ describe('round it, once it stands there', () => {
         y = Math.max(0, next);
       }
       expect(y).toBeGreaterThan(CUP.h);
-      // In it one stands in the tea, and is over the rim again with a jump by way of the sugar.
+      // In it one stands in the tea.
       const wet = solid.floor(CUP_AT.x - 0.4, CUP_AT.z, y + 0.3);
       expect(wet).toBeLessThan(CUP.foot + level);
       expect(wet).toBeGreaterThan(CUP.foot + 0.5);
       expect(TeapotShow.inCup(CUP_AT.x - 0.4, CUP_AT.z)).toBe(true);
+      // And one walks out of it again by way of the sugar: nobody in there is taken for shut in.
+      const cup = new Standing(solid, { x: 0, y: 0, z: 0, yaw: 0 });
+      const place: Place = {
+        floor: (x, z, up) => Math.max(0, cup.floor(x, z, up)),
+        walls: (...o) => cup.walls(...o),
+        posts: () => undefined,
+      };
+      const here = { x: CUP_AT.x - 0.4, y: wet, z: CUP_AT.z };
+      expect(new ShutIn(place, [{ standing: cup }], here).look(Infinity), `tea at ${level}`).toBe(true);
     }
   });
 

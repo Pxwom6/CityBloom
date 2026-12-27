@@ -23,7 +23,10 @@ On `the-dig` (4e40c0df, all five finds, on `next-update-3`), for the update afte
   `e2e/mayors-furnish.spec.ts` (corners, taps, a call, no money; two friends at once) passes in both as well.
   Both again on the joined branch (e692dcaa, 27 December) with "Put it back": six of six in Chromium and in WebKit; the button was looked at sideways,
   upright and on a laptop. The tray's first opening was traced: it isn't the tray that loses frames there (docs/plans/mayors-house.md, "Weak points").
-  **Still to run**: the room's and the dig's specs on the joined branch; the whole unit suite; the cross-browser test with its new section.
+  The room's and the dig's specs on the joined branch (`inside`, `inside-words`, `mates-inside`, `lost-tap`, `mates-toys`, `step-inside`, `door`, `the-dig*`,
+  `two-in-a-car`): 38 of 38 in Chromium, 37 in WebKit; the other (`the-dig-teapot`, "let go of") asks for Chromium's own way to hold a finger down.
+  Since then only the house's chimney has changed (`home_chimney`, for `tests/kitTech.test.ts`); all designs, the kit and the builder are green with it.
+  **Still to run**: the whole unit suite; the cross-browser test with its new section.
 - **Joined with `the-dig`** (8406fbaf, then 4e40c0df with her ship's hall mended; 27 December): types, lint and 173 named unit files of the house, the
   dig, the street, the rooms, the builder, the lockstep, the war and the old saves, green. Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.

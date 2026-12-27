@@ -95,3 +95,45 @@ export const homeBell = piece({
     else m.part('bell_rope', 'trim', rope);
   },
 });
+
+/** A chimney put up in three goes, by three people who never met: every bit stands a little beside the one under it. */
+export const homeChimney = piece({
+  id: 'home_chimney',
+  name: 'Chimney in three bits',
+  shelf: 'roofs',
+  sits: 'top',
+  params: {
+    w: size('Width', 1, 0.5, 2, 0.05),
+    h: size('Height', 4, 1.5, 8),
+    off: size('Out of line', 0.3, 0, 0.5, 0.05),
+    skin: pick('Colour', ['accent', 'wall', 'wall_alt', 'trim', 'roof'], 'accent'),
+    slab: pick('Slabs between', COLOUR, 'trim'),
+    pots: pick('Pots', COLOUR, 'metal'),
+  },
+  build(o, m) {
+    /** Of each bit: how far to the right and to the back of the first, how wide, and where it ends. */
+    const bits = [
+      { x: 0, z: 0, r: o.w * 0.56, top: o.h * 0.42 },
+      { x: o.off * o.w, z: -o.off * o.w * 0.4, r: o.w * 0.48, top: o.h * 0.75 },
+      { x: -o.off * o.w * 0.5, z: o.off * o.w * 0.3, r: o.w * 0.4, top: o.h },
+    ];
+    // (A bit goes a hand's breadth into the slab over it and out of the one under it, so that no two faces lie in one plane.)
+    m.part('chimney', o.skin, (t) =>
+      bits.forEach(({ x, z, r, top }, i) =>
+        box(t, x - r, x + r, i ? bits[i - 1]!.top + 0.05 : 0, top + 0.05, z - r, z + r),
+      ),
+    );
+    const slabs = (t: Tris): void =>
+      bits.forEach(({ x, z, r, top }) =>
+        box(t, x - r - 0.1, x + r + 0.1, top, top + 0.16, z - r - 0.1, z + r + 0.1),
+      );
+    if (m.levels) m.only(TRI_NEAR, () => m.part('chimney_slab', o.slab, slabs));
+    else m.part('chimney_slab', o.slab, slabs);
+    // Two pots, one of them a present.
+    const { x, z, r } = bits[2]!;
+    m.part('chimney_pot', o.pots, (t) => {
+      for (const [side, foot, lip, high] of [[-1, 0.42, 0.34, 0.45], [1, 0.3, 0.42, 0.85]] as const) // prettier-ignore
+        lathe(t, [[0, o.h + 0.1], [r * foot, o.h + 0.1], [r * lip, o.h + 0.16 + high], [0, o.h + 0.16 + high]], 6, x + side * r * 0.5, z); // prettier-ignore
+    });
+  },
+});

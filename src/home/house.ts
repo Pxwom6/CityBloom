@@ -80,9 +80,9 @@ export function mayorsHouse(id: string, name: string, has: { slide?: boolean; po
       { p: 'house_roof', at: [up.x, gable, up.z], o: { w: up.w, d: up.d, rise: 4, eave: 0.45, verge: 0.4, courses: 4, ends: 'wall_alt', edge: 'trim' } }, // prettier-ignore
       on('round_window', [up.x + 0.25, gable + 1.4, up.z - up.d / 2], 0, { r: 0.6, bars: 'cross' }),
       {
-        p: 'again_crooked_chimney',
+        p: 'home_chimney',
         at: [up.x - 2.5, gable + 0.9, up.z + 1.5],
-        o: { w: 1, h: 4, bend: 0.65 },
+        o: { w: 1.1, h: 4 },
       },
       on('hs_hanging_sign', [x - 3, 2.1, front], 0, { size: 0.75, shape: 'round' }),
 

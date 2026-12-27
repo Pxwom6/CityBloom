@@ -171,6 +171,8 @@ bell through a region.
 - *The house remembers its last eight sales* (`Home.sold`), so that putting a thing back is an order like any other and every friend's city agrees. *Not the game's Undo*: that
   copies the city at each step and refuses as soon as a friend has touched the same house. Who was moving a thing when it was sold doesn't buy it by that: it has to be said (`back`).
 - *Cleared away with somebody in it*, they are outside, with a word.
+- *Its chimney was put up in three goes* (`home_chimney`), each bit a little beside the one under it. It had the crooked cottage's (R001), by which that one is known, and
+  `tests/kitTech.test.ts` keeps such a thing to one building.
 - *A door for its own things*: nothing can be put where a door opens, or before the slide's mouth.
 - *Nobody can make it look like something else* (a player's own model): the slide begins at its window.
 - *The card says nothing of upkeep*, for there is none.
@@ -180,7 +182,7 @@ bell through a region.
 | | |
 | --- | --- |
 | Rules | `src/sim/systems/home.ts`, figures `src/data/home.ts`, the things `homeThings.ts`, words `homeWords.ts` |
-| Outside | recipes `src/models/recipes/mayorhouse*.ts` made by `src/home/house.ts`, the plot's places `src/home/plot.ts`, two pieces for the builder in `src/models/kit/shelves/home.ts`, prompts `docs/models/PROMPTS-8.md` |
+| Outside | recipes `src/models/recipes/mayorhouse*.ts` made by `src/home/house.ts`, the plot's places `src/home/plot.ts`, three pieces for the builder in `src/models/kit/shelves/home.ts`, prompts `docs/models/PROMPTS-8.md` |
 | What moves | `src/render/homeShow.ts` and its late part `src/render/home/` (ducks, rider, splash, dust); the way down `src/home/ride.ts` |
 | Rooms | `src/models/recipes/inside/town/mayorhouse*.ts`, `_home.ts`; `src/home/homeRoom.ts` is the room while somebody is in it |
 | Furnishing | `src/home/arrange.ts` (the thumb), `settle.ts` (where a thing fits), `tray.webp` with `trayPlaces.ts` (its pictures; taken by `scripts/dev/homepictures.mjs`), `src/ui/home/Furnish.tsx`; a room that is made again round its people: `src/inside/carried.ts` |

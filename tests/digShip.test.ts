@@ -202,7 +202,7 @@ describe('her deck', () => {
     expect(did).toEqual([PART.sock]);
     run(0.2);
     expect(socks()).toBe(1);
-    run(1.5);
+    run(2.2);
     expect(said).toContain(DECK_WORDS.basket[0]);
     expect(socks()).toBe(1);
     vi.restoreAllMocks();
@@ -214,10 +214,10 @@ describe('her deck', () => {
     const mate: Mate = { id: 4, x: BASKET.x - 2, z: BASKET.z - 1, way: 0 };
     const { it: p, said, run, socks } = play([mate, { id: 9, x: 30, z: -20, way: 0 }], me);
     p.offer(me)!.go!();
-    run(1.5);
+    run(2.2);
     expect(said).toContain(DECK_WORDS.friend[0]);
     p.heard(mate, PART.sock);
-    run(1.5);
+    run(2.2);
     expect(said).toContain(DECK_WORDS.me[0]);
     expect(socks()).toBe(2);
     // They come off by themselves after a while.

@@ -59,6 +59,11 @@ const recipe: Recipe = {
     { p: 'digship_cannon', at: [4.75, 6.25, 0.25], o: { l: 3, sock: false } },
     { p: 'parasol', at: [-10, 6.25, 2.5], o: { r: 1.75, skin: 'sign' } },
 
+    // Lights from her bow to her masts, and down again.
+    { p: 'digship_lights', at: [-7.75, 9.5, 3], o: { w: 17.5, a: 0, b: 15.5, back: -1.75, n: 9, sag: 1 } },
+    { p: 'digship_lights', at: [7.25, 19.75, 1.25], o: { w: 12.75, a: 5.25, b: 0, back: 0.5, n: 6, sag: 0.75 } }, // prettier-ignore
+    { p: 'digship_lights', at: [16.5, 10.5, 1.75], o: { w: 5.75, a: 9.25, b: 0, back: 1.75, n: 4, sag: 0.25 } }, // prettier-ignore
+
     // The way in, by a door somebody has put in her side.
     { p: 'block', at: [0, 0, -2], o: { w: 5.5, d: 5, h: 4 } },
     { p: 'awning', at: [0, 3.5, -4.5], o: { w: 5.5, out: 1.75, drop: 0.75, stripes: 7 } },
@@ -83,11 +88,10 @@ const recipe: Recipe = {
     { p: 'seat', at: [16.5, 0.1, -15], turn: 1, o: { skin: 'accent' } },
     { p: 'seat', at: [12.5, 0.1, -12], turn: 7, o: { skin: 'awning' } },
     { p: 'zoo_beachball', at: [20, 0.1, -11], o: { r: 1 } },
-    { p: 'washing_line', at: [-14.5, 0.05, -10], o: { w: 9, h: 3, n: 6 } },
+    { p: 'washing_line', at: [-14.5, 0.05, -10], o: { w: 9, h: 3, n: 5 } },
     { p: 'fac_giant_anchor', at: [-14.5, 0.05, -15.5], o: { s: 5, skin: 'metal' } },
     { p: 'civ_palm', at: [21, 0.05, -16.5], o: { h: 6.5, r: 2.5 } },
     { p: 'civ_palm', at: [-21, 0.05, -16.5], o: { h: 7, r: 2.75, lean: 1 } },
-    { p: 'seat', at: [-5.5, 0.1, -12], turn: 6, o: {} },
     { p: 'seat', at: [5.5, 0.1, -12], turn: 2, o: {} },
     tree(20.5, 16.5),
     tree(-20.5, 16.5),

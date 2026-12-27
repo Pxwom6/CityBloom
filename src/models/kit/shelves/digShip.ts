@@ -590,3 +590,38 @@ export const digshipWheel = piece({
     else make();
   },
 });
+
+/** Lamps on a string from one place to another, as a ship has them that is out to be looked at. */
+export const digshipLights = piece({
+  id: 'digship_lights',
+  name: 'Lights on a string',
+  shelf: 'windows',
+  sits: 'top',
+  params: {
+    w: size('Width', 8, 1, 60),
+    a: size('Left end, up', 0, 0, 40),
+    b: size('Right end, up', 4, 0, 40),
+    back: size('Right end, back', 0, -20, 20),
+    n: count('Lamps', 6, 1, 24),
+    r: size('Lamp', 0.35, 0.1, 2, 0.05),
+    sag: size('Slack', 0.5, 0, 6),
+  },
+  build(o, m) {
+    const at = (k: number): V3 => [(k - 0.5) * o.w, Math.max(0.02, o.a + (o.b - o.a) * k - 4 * o.sag * k * (1 - k)), o.back * k]; // prettier-ignore
+    const r = 0.05;
+    fine(m, 'metal', (t) => {
+      const line = Array.from({ length: 6 }, (_, i) => at(i / 5));
+      loft(t, line.map(([x, y, z]): V3[] => [[x, y - r, z - r], [x, y + r, z], [x, y - r, z + r]])); // prettier-ignore
+      const [p, q] = [line[0]!, line[5]!].map(([x, y, z]): V3[] => [[x, y - r, z - r], [x, y - r, z + r], [x, y + r, z]]); // prettier-ignore
+      cap(t, p!, [-1, 0, 0]);
+      cap(t, q!, [1, 0, 0]);
+    });
+    nearer(m, 'shop_bulbs', 'shop_glass', (t) => {
+      for (let i = 0; i < o.n; i++) {
+        const [x, y, z] = at((i + 0.5) / o.n);
+        const [p, q, s]: V3[] = [[x - o.r, y - o.r, z + o.r * 0.6], [x + o.r, y - o.r, z + o.r * 0.6], [x, y - o.r, z - o.r]] as [V3, V3, V3]; // prettier-ignore
+        loft(t, [[[x, y - o.r * 2.2, z]], [p!, q!, s!], [[x, y, z]]]);
+      }
+    });
+  },
+});

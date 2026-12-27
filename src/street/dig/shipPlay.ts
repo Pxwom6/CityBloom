@@ -34,6 +34,8 @@ const SOCK = {
   stack: 3,
   most: 24,
 };
+/** One sees it, and then one is told (s). */
+const PAUSE = 0.7;
 /** The wheel goes round so far (radians) in so long (s). */
 const TURN = { by: Math.PI * 4, long: 2.4 };
 
@@ -79,6 +81,8 @@ export class ShipPlay implements FindPlay {
   private turning = 0;
   private aboard = false;
   private readonly said = new Map<string, number>();
+  /** Words to come: one sees what has happened first, as they stand right before one's own head. */
+  private soon: { words: string; at: number } | null = null;
   private was: number;
   private show: ShipShow | null = null;
   private down: Down | null = null;
@@ -108,7 +112,12 @@ export class ShipPlay implements FindPlay {
   private say(name: string, list: readonly string[]): void {
     const n = this.said.get(name) ?? 0;
     this.said.set(name, n + 1);
-    this.street.say(list[n % list.length]!);
+    this.tell(list[n % list.length]!);
+  }
+
+  /** Said in a moment; whatever was still to be said is not any more. */
+  private tell(words: string): void {
+    this.soon = { words, at: this.clock + PAUSE };
   }
 
   frame(dt: number, o: Down): void {
@@ -137,6 +146,10 @@ export class ShipPlay implements FindPlay {
     this.point(show, dt);
     this.fly(dt);
     this.draw();
+    if (this.soon && this.clock >= this.soon.at) {
+      this.street.say(this.soon.words);
+      this.soon = null;
+    }
   }
 
   /** What one hears as she comes up, for whoever is down there. */
@@ -270,7 +283,7 @@ export class ShipPlay implements FindPlay {
     for (const w of his) w.till = this.clock + SOCK.worn;
     this.worn.push({ whom, till: this.clock + SOCK.worn });
     shipSound(this.street.sound(), 'flump', { gain: whom ? 0.7 : 1 });
-    if (!whom) this.street.say(DECK_WORDS.me[Math.min(his.length, 2)]!);
+    if (!whom) this.tell(DECK_WORDS.me[Math.min(his.length, 2)]!);
     else if (f.mine) this.say('friend', DECK_WORDS.friend);
   }
 

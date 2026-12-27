@@ -71,6 +71,43 @@ describe('getting in', () => {
     expect(ada.mates.along.whose(ada.friend(2)!)).toBe('in your car');
   });
 
+  it('two in one place make room, but nobody is moved from the car’s door, and nobody in it is moved at all', () => {
+    for (const p of town.pages) p.makesRoom();
+    // Whichever of the two came to the city first: one makes room to this side, the other to that.
+    for (const [driver, by] of [
+      [ada, sam],
+      [mia, sam],
+    ] as const) {
+      driver.drive('sedan');
+      const spots = [[0, 0.1], [0.3, 1], [-1, -1], [2, 0]] as const; // prettier-ignore
+      for (const [x, z] of spots) {
+        Object.assign(by.at, { x: driver.at.x + x, z: driver.at.z + z });
+        town.run(3);
+        expect(by.offer(), `${x}, ${z} from the middle of ${driver.id}’s car`).not.toBeNull();
+        const { x: x0, z: z0 } = by.at;
+        town.run(1);
+        expect(Math.hypot(by.at.x - x0, by.at.z - z0), 'and there they stand').toBeLessThan(0.01);
+      }
+      by.hopIn();
+      town.run(1);
+      // Somebody stands right where the car does.
+      const third = driver === ada ? mia : ada;
+      const { x, z } = driver.at;
+      Object.assign(third.at, { x: x + 0.2, z: z + 0.1 });
+      town.run(2, () => {
+        expect([driver.at.x, driver.at.z]).toEqual([x, z]);
+        // (To the centimetre, as the street's word has it.)
+        expect(Math.hypot(by.at.x - x, by.at.z - z)).toBeLessThan(0.01);
+      });
+      expect(here(by)).toMatchObject({ driver: driver.id, seat: 0 });
+      by.hopOut();
+      town.run(1);
+      expect(by.offer(), 'and in again').not.toBeNull();
+      driver.drive(null);
+      town.run(1);
+    }
+  });
+
   it('nobody has a name over them for whoever sits in the same car, and both have one for whoever stands by', () => {
     together();
     const names = (p: Page) =>

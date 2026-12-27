@@ -16,19 +16,16 @@ For the update after the one below, with its tip (feaecea3) in it. In it so far:
 - **`dodgems`** (abb84ecc; docs/plans/theme-park.md, "The dodgems"): driven with a thumb: a bump takes the top hat off somebody, nose
   to nose swaps the piles, and a hen picks the winner. Every page reckons all nine cars by itself from which way each thumb pushed.
   Now every ride of the park can be ridden; and a coaster has no leg where another ride stands under it.
-- **`lost-tap`** (00206e6c; docs/plans/lost-tap.md): no tap in a room is lost without a word: a finger on a toy is the toy's and not a
-  chair's or a friend's behind it, a tap beside a resting thumb counts, and what can't be says why.
+- **`lost-tap`** (6ac194eb; docs/plans/lost-tap.md): no tap in a room is lost without a word: a finger on a toy is the toy's and not a
+  chair's or a friend's behind it, a tap beside a resting thumb counts, what was under the finger as it came down is what is meant, and
+  what can't be says why. Two friends who come in at a door together stand still beside each other (`src/street/mates/apart.ts`).
 - **Where they meet**: whoever goes down second comes out beside a friend on foot (`Mates.near`), but not beside one who races, hides,
   drives or sits in somebody's car.
 - **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
   how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
-- **Checked on c4afbec6** (all but the last of `lost-tap`): types, lint and format; the whole unit suite (14,036); every file of the
-  park, `first-ride`, `two-in-a-car` and `street-mates` in Chromium and in WebKit (40 each); the same city in Node, Chromium and WebKit
-  (`npm run xbrowser` without Firefox). Before the dodgems, on 0eed49de: `inside` and `inside-words` in Chromium, and peer to peer in
-  WebKit `m30-rooms`, `m43-match` with two and four players and the phone pair of `m43-phone`.
-- **Still to come**: the last of `lost-tap` (its own browser test finds no spot by the chair to tap here; its helper mends that search),
-  and the rooms' browser files after it. Then the full round: the browser suite, the playthroughs, WebKit, and the balance runs (the
-  first ride changed the city's rules).
+- **Checked on c4afbec6** (before the last of `lost-tap`): the whole unit suite (14,036); every file of the park, `first-ride`,
+  `two-in-a-car` and `street-mates` in Chromium and in WebKit (40 each); the same city in Node, Chromium and WebKit. The checks of the
+  whole are running.
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:

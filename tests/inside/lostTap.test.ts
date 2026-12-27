@@ -268,6 +268,20 @@ describe('the rest of a room', () => {
     expect(Math.hypot(p.stage.walker!.x - x, p.stage.walker!.z - z)).toBeLessThan(0.05);
   });
 
+  it('every line is a new one, also after the last has run out', async () => {
+    const w = new Together();
+    const p = await w.enter('R003-3', 1, null);
+    w.run(1500);
+    const its = [...spots(3, p.toys[toyOf(p, 'gnome')]!.spots[0])].find((s) => under(p, s) >= 0)!;
+    const seen: number[] = [];
+    for (const wait of [300, 300, 9000, 300]) {
+      p.tap(...its);
+      seen.push(p.stage.state().by!.n);
+      w.run(wait);
+    }
+    expect(seen).toEqual([...new Set(seen)].sort((a, b) => a - b));
+  });
+
   it('while the next room is on its way nothing of the last one is taken along', async () => {
     const w = new Together();
     const p = await w.enter('R003-3', 1, null);
@@ -316,6 +330,61 @@ describe('the rest of a room', () => {
 });
 
 describe('fingers', () => {
+  it('mean what they were put on, though the picture goes on under them as the other thumb walks', async () => {
+    const w = new Together();
+    const p = await w.enter('R003-3', 1, null);
+    w.run(1500);
+    vi.stubGlobal('window', { addEventListener: () => {}, removeEventListener: () => {}, innerWidth: 874 });
+    const heard = new Map<string, (e: unknown) => void>();
+    const hands = new Hands(
+      {
+        addEventListener: (type: string, fn: (e: unknown) => void) => heard.set(type, fn),
+        ...{ removeEventListener: () => {}, setPointerCapture: () => {} },
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: SIDEWAYS.w, height: SIDEWAYS.h }),
+      } as unknown as HTMLElement,
+      p.stage,
+    );
+    const send = (type: string, [x, y]: Spot, t: number) =>
+      heard.get(`pointer${type}`)!({
+        ...{ pointerId: 2, clientX: x, clientY: y, timeStamp: t, isPrimary: false },
+        ...{ pointerType: 'touch', button: 0 },
+      });
+    const used = vi.spyOn(p.stage as unknown as { use(i: number, aloud?: boolean): void }, 'use');
+    const { stick } = p.stage.controls;
+    let [moved, tried] = [0, 0];
+    p.toys.forEach((t, i) => {
+      Object.assign(stick, { x: 0, y: 0, held: false });
+      stand(p, p.stage.opened!.ground.start);
+      w.run(400);
+      Object.assign(stick, { x: i % 2 ? 0.9 : -0.9, y: 0.4, held: true });
+      w.run(300);
+      const its = p.toys[i]!.spots.flatMap((box) => [...spots(6, box)]);
+      const { found } = p.stage.state(its);
+      const at = its.filter((_, k) => found[k] === i).at(-1);
+      if (!at) return;
+      tried++;
+      used.mockClear();
+      send('down', at, 0);
+      w.run(130);
+      if (p.stage.state([at]).found[0] !== i) moved++;
+      send('up', at, 130);
+      // (By foot some more may go as they walk over them: those are none of the finger's.)
+      expect(
+        used.mock.calls.filter(([, aloud]) => aloud !== false).map(([k]) => k),
+        t.name,
+      ).toEqual([i]);
+    });
+    expect(tried).toBeGreaterThan(8);
+    expect(moved, 'something else was under it when it was lifted').toBeGreaterThan(0);
+    // A finger that has rested there means what is under it now.
+    const last = [...spots(12)].find((s) => under(p, s) >= 0)!;
+    const tap = vi.spyOn(p.stage, 'tap');
+    send('down', last, 0);
+    send('up', last, 900);
+    expect(tap.mock.calls[0]![3]).toBeUndefined();
+    hands.stop();
+  });
+
   function glass(capture: () => void = () => {}) {
     const heard = new Map<string, (e: unknown) => void>();
     const el = {
@@ -328,7 +397,7 @@ describe('fingers', () => {
     const did = { taps: [] as Spot[], zoomed: 0, turned: 0 };
     const stick = { x: 0, y: 0, held: false };
     new Hands(el, {
-      ...{ leftHanded: false, tap: (x: number, y: number) => did.taps.push([x, y]) },
+      ...{ leftHanded: false, aim: () => null, tap: (x: number, y: number) => did.taps.push([x, y]) },
       controls: { stick, look: () => did.turned++, release: () => {} },
       view: { zoom: () => did.zoomed++ },
     } as unknown as RoomStage);

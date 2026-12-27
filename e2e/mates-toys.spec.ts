@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
 import { insets, ownersPhone } from './phone';
+import { walkTo } from './roomFeet';
 import { wordsAreClear } from './words';
 
 /**
@@ -51,6 +52,30 @@ const meet = async (...pages: Page[]) => {
   for (const p of pages)
     await expect.poll(async () => (await room(p)).friends[0]?.state ?? null, { timeout: 60_000 }).toBe('in');
 };
+/** Nobody goes anywhere any more: a finger's spot is looked for on one picture, and tapped on a later one. */
+const settled = async (...pages: Page[]) => {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const all = await Promise.all(pages.map(room));
+        const now = all
+          .flatMap(({ you, toys, friends }) => [
+            you.x,
+            you.z,
+            toys[0]!.x,
+            ...friends.flatMap((f) => [f.x, f.z]),
+          ])
+          .map((n) => n.toFixed(2))
+          .join();
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [200], message: 'they stand where they came in' },
+    )
+    .toBe(true);
+};
 /** The pedals of a room, or what stands for them: the toys that go by foot and stop by themselves. */
 const pedals = async (page: Page) =>
   (await room(page)).toys.flatMap((t, i) => (t.tread && t.kind === 'once' ? [i] : []));
@@ -59,41 +84,16 @@ const press = async (page: Page, i: number) => {
   const { toys, free } = await room(page);
   const t = toys[i]!;
   const steps = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
+  // (Whole ones, as a browser's taps are: at an edge a part of one is the difference between a toy and its neighbour.)
   const at = t.spots
-    .flatMap(([l, u, r, d]) => steps.flatMap((a) => steps.map((b) => [l + (r - l) * a, u + (d - u) * b])))
+    .flatMap(([l, u, r, d]) =>
+      steps.flatMap((a) => steps.map((b) => [l + (r - l) * a, u + (d - u) * b].map(Math.round))),
+    )
     .filter(([x, y]) => x! > free.x && x! < free.x + free.w && y! > free.y && y! < free.y + free.h);
   const found = await page.evaluate((at) => window.__game!.getInside(at)!.found, at as [number, number][]);
   const k = found.indexOf(i);
   expect(k, `${t.name}: no spot of it for a finger`).toBeGreaterThanOrEqual(0);
   await page.touchscreen.tap(at[k]![0]!, at[k]![1]!);
-};
-/** On their own feet, by the keys, to a spot on the floor. */
-const walkTo = async (page: Page, to: { x: number; z: number }, near = 0.18) => {
-  const held = new Set<string>();
-  const keys = async (want: string[]) => {
-    for (const k of [...held].filter((k) => !want.includes(k))) {
-      await page.keyboard.up(k);
-      held.delete(k);
-    }
-    for (const k of want.filter((k) => !held.has(k))) {
-      await page.keyboard.down(k);
-      held.add(k);
-    }
-  };
-  try {
-    await expect(async () => {
-      const { you } = await room(page);
-      const [dx, dz] = [to.x - you.x, to.z - you.z];
-      // (Up the picture is into the room; its left is +x.)
-      await keys([
-        ...(Math.abs(dz) > 0.12 ? [dz > 0 ? 'KeyW' : 'KeyS'] : []),
-        ...(Math.abs(dx) > 0.12 ? [dx > 0 ? 'KeyA' : 'KeyD'] : []),
-      ]);
-      expect(Math.hypot(dx, dz)).toBeLessThan(near);
-    }).toPass({ timeout: 40_000, intervals: [60] });
-  } finally {
-    await keys([]);
-  }
 };
 /** Both pages have it going, and began it at the same moment. */
 const same = async (pages: readonly Page[], i: number, what: string) => {
@@ -166,6 +166,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
       const at = door++;
       await Promise.all(both.map((p) => goIn(p, design, at)));
       await meet(...both);
+      await settled(...both);
       const its = await pedals(ada);
       const [left, right] = [its[0]!, its[1]!];
       expect(right, 'something for each of them').toBeDefined();
@@ -256,6 +257,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
     const at = door++;
     await Promise.all(both.map((p) => goIn(p, 'R112-2', at)));
     await meet(...both);
+    await settled(...both);
     const [left, right] = (await pedals(ada)) as [number, number];
     await Promise.all([press(ada, left), press(sam, right)]);
     await same(both, right, 'Sam’s half');

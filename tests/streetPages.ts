@@ -66,6 +66,8 @@ export class Page {
     const street = {
       ...{ self, parts, phase: 'on', car: null as OwnCar | null, guest: null as Lift | null },
       ...{ walker: self, indoors: { busy: true, phase: 'out', away: false } },
+      // (An open field: nothing to be stopped by.)
+      place: { walls: noop, posts: noop },
       say: (w: string) => void this.said.push(w),
       sounds: { play: (n: string) => void this.heard.push(n), horn: () => void this.heard.push('horn') },
       along: (lift: Lift) => {
@@ -112,6 +114,11 @@ export class Page {
   }
   friend(id: number) {
     return this.mates.friends.get(id) ?? null;
+  }
+
+  /** On their feet, or at the wheel, for good: from now on whoever is in the same place as a friend makes room. */
+  makesRoom(): void {
+    (this.street.indoors as unknown as { busy: boolean }).busy = false;
   }
 
   /** Into a car of their own (null: out of it). */

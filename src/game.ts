@@ -4900,7 +4900,7 @@ const SAVE_WAIT_MS = 10_000;
 const SAVE_TURNS = 3;
 
 /** A value kept in localStorage by a spec or a player's browser (null where storage is shut). */
-function localFlag(key: string): string | null {
+export function localFlag(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {

@@ -1,5 +1,5 @@
 import { atScreenEdge, hold, loneFinger } from '../touch';
-import type { RoomStage } from './stage';
+import type { Aim, RoomStage } from './stage';
 
 /**
  * Hands in a room: the street's own (`src/street/controls.ts`), so that whoever walks in goes on as they went. A finger
@@ -17,6 +17,8 @@ const DRAG = 1.2;
 const TURN = 0.0058;
 /** Two fingers put down so soon after one another (ms) are one hand's: a pinch, on whichever side they are. */
 const PAIR = 160;
+/** A finger lifted within this (ms) means what it was put on; after that, what has come to be under it. */
+const TAP = 500;
 
 interface Down {
   x: number;
@@ -24,8 +26,9 @@ interface Down {
   x0: number;
   y0: number;
   touch: boolean;
-  /** When it was put down (ms). */
+  /** When it was put down (ms), and what it was on then. */
   t: number;
+  aim: Aim | null;
   as: 'wait' | 'stick' | 'turn' | 'pinch' | 'done';
 }
 
@@ -108,7 +111,9 @@ export class Hands {
     }
     const touch = e.pointerType !== 'mouse';
     const [x, y] = [e.clientX, e.clientY];
-    this.down.set(e.pointerId, { x, y, x0: x, y0: y, touch, t: e.timeStamp, as: 'wait' });
+    const { left, top } = this.el.getBoundingClientRect();
+    const aim = this.stage.aim(x - left, y - top, touch);
+    this.down.set(e.pointerId, { x, y, x0: x, y0: y, touch, t: e.timeStamp, aim, as: 'wait' });
     hold(this.el, e.pointerId);
   }
 
@@ -164,7 +169,8 @@ export class Hands {
     if (d.as === 'stick') this.dropStick();
     else if (d.as === 'wait' && !cancelled) {
       const { left, top } = this.el.getBoundingClientRect();
-      this.stage.tap(e.clientX - left, e.clientY - top, d.touch);
+      const aim = (e.timeStamp - d.t < TAP && d.aim) || undefined;
+      this.stage.tap(e.clientX - left, e.clientY - top, d.touch, aim);
     } else if (d.as === 'pinch') for (const o of this.down.values()) if (o.as === 'pinch') o.as = 'done';
   }
 

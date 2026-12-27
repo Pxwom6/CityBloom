@@ -97,6 +97,8 @@ export interface RoomState {
   hand: string | null;
   /** The toy (its number) that a tap at each spot asked about would set going, or -1. */
   found: number[];
+  /** And what it means there besides: whoever is waved to or greeted, a seat, or where in the room it walks to. */
+  means: ({ toy: number } | { who: string } | { seat: number } | { floor: [x: number, z: number] | null })[];
   /** The toy that is really at each of those spots (nothing before it), or -1; and the toys that are in use. */
   under: number[];
   inUse: number[];
@@ -136,6 +138,11 @@ export interface RoomState {
 
 type Phase = 'coming' | 'bells' | 'open' | 'shut' | 'blind';
 type Hand = { toy: number } | { who: string } | { seat: number };
+/** What a finger is on as it comes down, and in which room: a toy, somebody (null: a friend), a free seat, or the floor. */
+export interface Aim {
+  room: Opened;
+  it: { toy: number } | { who: InRoom | null } | { seat: number } | { floor: [number, number] | null };
+}
 export interface Said {
   /** Over whom, or over which toy. */
   over: Hand;
@@ -827,21 +834,34 @@ export class RoomStage {
 
   // ---- hands
 
-  /** A tap or a click at a spot of the canvas: what is there answers, or the player walks to it. */
-  tap(x: number, y: number, touch: boolean): void {
+  /**
+   * What a finger that has just come down is on, for its tap: by the time it is lifted the picture may have gone on under
+   * it, as they walk with the other thumb, and what they saw when they put it there is what they meant.
+   */
+  aim(x: number, y: number, touch: boolean): Aim | null {
     const { view, crowd, opened } = this;
     // (While the next room is on its way the last one is no longer there to be tapped: "Knock, knock…")
-    if (this.phase !== 'open' || !view || !crowd || !opened) return;
+    if (this.phase !== 'open' || !view || !crowd || !opened) return null;
     const it = this.meant(x, y, touch);
-    if (it && 'toy' in it) return this.use(it.toy);
-    if (it && 'who' in it) {
-      const p = crowd.shown[it.who];
-      // (One of the friends: one waves to them.)
-      return p ? this.greet(p) : this.wave();
-    }
-    this.sitLater = it && this.steered ? { seat: it.seat, until: performance.now() + LATER } : null;
-    if (it) return this.steered ? undefined : this.goTo(opened.ground.places[it.seat]!.at, it.seat);
-    const at = view.floorAt(x, y);
+    if (it && 'who' in it) return { room: opened, it: { who: crowd.shown[it.who] ?? null } };
+    return { room: opened, it: it ?? { floor: view.floorAt(x, y) } };
+  }
+
+  /** A tap or a click at a spot of the canvas: what is there answers, or the player walks to it. */
+  tap(x: number, y: number, touch: boolean, aim = this.aim(x, y, touch)): void {
+    const { opened } = this;
+    if (this.phase !== 'open' || !opened) return;
+    // (Put down while another room was here: it is this one's now.)
+    if (aim?.room !== opened) aim = this.aim(x, y, touch);
+    if (!aim) return;
+    const { it } = aim;
+    if ('toy' in it) return this.use(it.toy);
+    // (One of the friends: one waves to them.)
+    if ('who' in it) return it.who ? this.greet(it.who) : this.wave();
+    const seat = 'seat' in it ? it.seat : null;
+    this.sitLater = seat !== null && this.steered ? { seat, until: performance.now() + LATER } : null;
+    if (seat !== null) return this.steered ? undefined : this.goTo(opened.ground.places[seat]!.at, seat);
+    const at = 'floor' in it ? it.floor : null;
     if (at) this.goTo([at[0], 0, at[1]], null);
   }
 
@@ -1160,6 +1180,12 @@ export class RoomStage {
       found: finger.map(([x, y]) => {
         const it = view && opened ? this.meant(x, y, true) : null;
         return it && 'toy' in it ? it.toy : -1;
+      }),
+      means: finger.map(([x, y]) => {
+        const it = this.aim(x, y, true)?.it ?? { floor: null };
+        if ('who' in it) return { who: it.who?.key ?? '' };
+        const to = 'floor' in it ? it.floor : null;
+        return to && !insidePlan(opened!.ground.walls, ...to) ? { floor: null } : it;
       }),
       under: finger.map(([x, y]) => {
         const hit = view?.under(x, y);

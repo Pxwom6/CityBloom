@@ -6,8 +6,8 @@ from the finger to the toy, name every way it can go lost without a word, and me
 moment later, or says why.
 
 **This was done by reading, and with the stage itself in a unit test** (`tests/inside/glass.ts`: the real `RoomStage`, camera,
-finger and toys, two pages with a line between them, no graphics chip). No browser has seen it yet: `e2e/lost-tap.spec.ts` is
-written and has not been run.
+finger and toys, two pages with a line between them, no graphics chip). Then the browsers had their turn (below), and showed
+two ways more.
 
 ## The see-saw
 
@@ -35,6 +35,23 @@ two standing so, can: `tests/inside/lostTap.test.ts`.)
 | The big button, as the toy goes out of reach | gone from under the finger, and the tap was the floor's | it stays 0.3 s longer |
 | Tapped as "Next door" is on its way | it went to the room that was going; what was in hand there came along into the next, where that number is another toy, or none; a chair sat one down on arrival | "Knock, knock…" is all there is to tap; nothing comes along |
 
+## What the browsers showed
+
+In WebKit Sam's tap on the see-saw did nothing once more, with the chair already mended. Following it in the units:
+
+- **Two who came in at the door at the same moment went on by themselves**, side by side, through the room and over the
+  see-saw, for up to ten seconds: each sees the other where they were a moment ago, so each had the other just behind them,
+  and both made room forwards. Within 50 ms of each other they went on for more than two seconds. The picture went with them, and what the
+  finger had been aimed at was no longer there. Now one makes room to this side and one to that (`makeRoom`,
+  `src/street/mates/apart.ts`; on foot only, the street's walkers as well): they stand still within a second.
+- **A tap meant what was under the finger as it was lifted.** While the other thumb walks the picture goes on under it, and
+  a tap takes 100 ms or so. Now it means what the finger was put on (`RoomStage.aim`; after half a second's rest, what is
+  under it by then).
+- **What is said could come to lie under the big button**: “Sit down” was there as the words were put beside it, and a
+  moment later a longer name. The place of the longest is always kept free (`words.ts`).
+- **The count of lines began again at 1** after a silence, so a test that waited for “one more” could wait for ever. It
+  goes on now.
+
 ## Not lost, or left as it is
 
 - **Words and names** never take a finger (`pointer-events: none`), nor does the plate with the room's name: it goes through.
@@ -55,11 +72,38 @@ two standing so, can: `tests/inside/lostTap.test.ts`.)
 
 ## Tests
 
-`tests/inside/lostTap.test.ts` (17) and 11 unit files near it: 937 pass; types and lint clean. Against the code as it was,
-15 of the 17 fail: 12 of them on the lost tap itself; the three for the walls only because that stage has no `meant` to ask
-(there a spot whose floor lies more than 1.75 m beyond the wall had no way to it, seen in a probe). That what was in hand came
-along into the next room was found by reading; the test shows that it no longer does.
+`tests/inside/lostTap.test.ts` (19), `tests/streetApart.test.ts` (5), `tests/inside/wordsKeep.test.ts` (2) and the unit
+files near them pass; types and lint clean. Against the code as it was, 15 of the first 17 of `lostTap` fail, and so do
+the new ones of the other two files; the three for the walls only because that stage has no `meant` to ask (there a spot
+whose floor lies more than 1.75 m beyond the wall had no way to it, seen in a probe). The last two of `lostTap` (the count
+of lines, and a tap beside a walking thumb) were not tried against it. That what was in hand came along into the next
+room was found by reading; the test shows that it no longer does.
 
-## To run when the iMac is free
+The room tells its tests (`getInside(spots)`) what a tap at each spot means: `found` a toy, `means` whatever it is.
 
-`e2e/lost-tap.spec.ts`, then `inside`, `inside-words`, `mates-inside`, `mates-toys` (Chromium and WebKit).
+**What the browser tests got wrong, not the game** (so that nobody looks for it twice): a spot is looked for on one picture
+and tapped on a later one, so nobody may be on their way then, and after every walk it must be looked for again; a browser
+taps whole pixels, and at an edge a part of one is the neighbour's; a seat's `x`, `y` are where its words hang, 9 px over
+where a tap counts from; a `touchEnd` names the finger that is lifted; and a line that gives way to the next has no place on
+the page for a frame, which is not the end of what is said.
+
+## In the browsers (the iMac, 27 December 2026)
+
+With everything in, on the iMac's graphics card:
+
+| Spec | WebKit | Chromium |
+|---|---|---|
+| `lost-tap` | 3 of 3 (and 1 of 4 before its own last mends) | 2 of 2 (and 2 of 3 before) |
+| `mates-toys` (28 toys for two) | 2 of 3: once the two pages began the castle's page 479 ms apart, and 450 is the limit | 2 of 2 |
+| `inside`, `inside-words`, `mates-inside`, `step-inside` | 16 of 16 | 16 of 16 |
+| `street-mates` | 2 of 2 | 2 of 2 |
+
+What failed in `lost-tap` before was the spec each time: no spot of the plank was near enough to the chair from where Sam
+stood (so he taps from four places now), or the spot on the wall was one from before he had walked.
+
+The see-saw, both at once, straight after they come in: 14 of 14 on both pages (WebKit). From `couldnt-start`'s list:
+storage missing, full, slow or shut, and a late worker, 18 of 18 open; the graphics taken away at steps 140 to 144, all
+open. (With storage shut the test build didn't open at first: it asked for a flag of its own unguarded, `main.ts`; the game
+itself never did.)
+
+**Weakest:** the 450 ms between two pages is a matter of how busy the computer is; it was over 30 jobs deep then.

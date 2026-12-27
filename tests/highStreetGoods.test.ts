@@ -1,4 +1,4 @@
-import { Color, ShaderLib } from 'three';
+import { Color, MeshLambertMaterial, ShaderLib } from 'three';
 import { describe, expect, it } from 'vitest';
 import { GOODS } from '../src/data/highStall';
 import { fairMaterial } from '../src/render/festivalLights';
@@ -145,6 +145,11 @@ describe('what the stalls of the High Street sell', () => {
     mat.onBeforeCompile(s as never, undefined as never);
     expect(s.vertexShader).toContain('vHangs = (modelMatrix * hangs).xyz');
     expect(s.fragmentShader).toContain('discard;');
+    // (Two that do different things stay two programs.)
+    const plain = new MeshLambertMaterial();
+    const own = new MeshLambertMaterial();
+    own.onBeforeCompile = (shader) => void (shader.vertexShader += '// its own');
+    expect(seeUnder(own).customProgramCacheKey()).not.toBe(seeUnder(plain).customProgramCacheKey());
     // (What it was before is still in there.)
     expect(s.fragmentShader).toContain('vLit * 0.350');
     const over = () => s.uniforms.uOver!.value;

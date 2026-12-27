@@ -263,7 +263,8 @@ export class Townsfolk {
         };
         this.known.set(w.id, k);
       }
-      const off = lookedAt(w, cam, eye);
+      // (Whoever isn't drawn, for they stand before the player, takes nobody's turn.)
+      const off = lookedAt(w, cam, eye) + (k.shown < 0.5 ? NEAR : 0);
       far.push(off);
       k.close = off < (k.close ? stays : comes);
       const d = Math.hypot(w.x - k.x, w.z - k.z);

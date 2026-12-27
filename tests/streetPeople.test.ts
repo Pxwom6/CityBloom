@@ -73,6 +73,19 @@ describe('people in the street', () => {
     expect(mesh('plain').count).toBe(18);
   });
 
+  it('whoever is taken out of the way of the camera is not one of the few', () => {
+    const { mesh, frame } = street(true);
+    const between = Array.from({ length: 6 }, (_, i) => passer(10 + i, -2.5 + i * 0.2, { z: 0.1 * (i % 2) }));
+    const others = Array.from({ length: 6 }, (_, i) => passer(20 + i, 1.5 + i * 0.4, { z: 2.2 }));
+    const cam = { x: -4, z: 0 };
+    const { close, plain } = frame([...between, ...others], 60, me, cam);
+    // (Six are drawn. One who was seventh for a moment comes in once somebody is further off by a step.)
+    expect(close + plain).toBe(6);
+    expect(close).toBeGreaterThanOrEqual(CLOSE_TO.phone.most - 1);
+    const at = mesh('rest').instanceMatrix.array;
+    for (let i = 0; i < close; i++) expect(at[i * 16 + 14]).toBeCloseTo(2.2, 1);
+  });
+
   it('a good computer draws a whole street of them from close to', () => {
     const { frame } = street(false);
     const crowd = Array.from({ length: 50 }, (_, i) => passer(i + 1, 2 + i * 0.7));

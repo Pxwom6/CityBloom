@@ -196,7 +196,8 @@ export class HighEffects {
     quality: Quality,
   ) {
     this.quality = quality;
-    seeUnder(this.paint.mat);
+    // (Tables that hop aside are painted with the other one, and their parasols are over the camera as well.)
+    for (const m of [this.paint.mat, this.tints]) seeUnder(m);
     this.group.name = 'high-street';
     this.group.add(this.crowd.group, this.pools.mesh, this.bulbs.mesh, this.lanterns.mesh);
   }

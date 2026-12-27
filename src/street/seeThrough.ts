@@ -104,15 +104,16 @@ export function seeThrough<M extends MeshLambertMaterial>(
   return m;
 }
 
-/** From so high over the player's feet to so high, and so far to the side of the line to them (m), what hangs there fades. */
-const HANGS = { from: 1.7, to: 3.4, aside: 1.7 };
+/** From so high over the player's feet to so high, so far to the side of the line to them and so far short of them (m) it fades. */
+const HANGS = { from: 1.7, to: 3.4, aside: 1.2, short: 0.9 };
 
 /**
  * For what stands along a street with a roof over it, an awning or a parasol: with the camera under one, all the upper half
- * of the picture would be cloth. As far as the player it fades there, in the same dots.
+ * of the picture would be cloth. Nearly as far as the player it fades there, in the same dots.
  */
 export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
-  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey];
+  // (Its key as it was: three.js takes it from the function that is about to be another.)
+  const [before, key] = [m.onBeforeCompile, m.customProgramCacheKey()];
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
     Object.assign(s.uniforms, cut);
@@ -144,12 +145,12 @@ export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
           vec2 way = uWho.xz - cameraPosition.xz;
           float far = max(length(way), 0.01);
           vec2 q = vHangs.xz - cameraPosition.xz;
-          float past = smoothstep(far - 0.3, far + 0.5, dot(q, way) / far);
-          float aside = smoothstep(${HANGS.aside.toFixed(1)}, ${(HANGS.aside + 0.6).toFixed(1)}, abs(q.x * way.y - q.y * way.x) / far);
+          float past = smoothstep(far - ${HANGS.short.toFixed(1)}, far - 0.1, dot(q, way) / far);
+          float aside = smoothstep(${HANGS.aside.toFixed(1)}, ${(HANGS.aside + 0.5).toFixed(1)}, abs(q.x * way.y - q.y * way.x) / far);
           if (max(past, aside) <= dots(gl_FragCoord.xy)) discard;
         }`,
       );
   };
-  m.customProgramCacheKey = () => `${key.call(m)}-under`;
+  m.customProgramCacheKey = () => `${key}-under`;
   return m;
 }

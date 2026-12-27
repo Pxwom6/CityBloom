@@ -32,6 +32,8 @@ const FIRST_OF_THEIR_KIND: Readonly<Record<string, string>> = {
   zookeeper: 'plaza',
   zoosnacks: 'plaza',
   dighall: 'conservatory',
+  digtram: 'conservatory',
+  digbones: 'conservatory',
 };
 
 export function readSkylines(root = '.'): Record<string, number> {

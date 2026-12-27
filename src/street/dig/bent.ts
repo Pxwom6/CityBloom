@@ -41,7 +41,7 @@ export abstract class Bent implements Lens {
   private readonly eye = new Vector3();
   private readonly look = new Quaternion();
   private set = false;
-  private readonly show: DigEffects['find'];
+  private readonly whose: DigEffects['find'];
 
   constructor(
     protected readonly street: StreetHost,
@@ -49,7 +49,7 @@ export abstract class Bent implements Lens {
     view: Lens['View'],
   ) {
     this.View = view;
-    this.show = effects.find;
+    this.whose = effects.find;
   }
 
   // ---------------------------------------------------------------- what each find does
@@ -89,6 +89,12 @@ export abstract class Bent implements Lens {
     return { out, all };
   }
 
+  /** What a finger does here, until the first one is out. */
+  get hint(): string | null {
+    const d = this.effects.pit?.dig;
+    return d && !this.count.out ? FIND_WORDS[d.find].doing.how : null;
+  }
+
   /** The next piece with earth on it; false: there is none. */
   next(): boolean {
     this.end();
@@ -125,7 +131,7 @@ export abstract class Bent implements Lens {
   frame(dt: number): void {
     const pit = this.effects.pit?.dig;
     // (Filled in, or dug on: there is another pit there now.)
-    if (!pit || this.effects.find !== this.show) return this.leave();
+    if (!pit || this.effects.find !== this.whose) return this.leave();
     if (this.held && !this.said && this.lean > 0.9) this.byItself(dt);
     // Somebody else had it out first: that is as good.
     if (!this.said && !this.over && pit.free & (1 << this.piece)) this.out();
@@ -167,7 +173,7 @@ export abstract class Bent implements Lens {
   }
 
   private toward(cam: PerspectiveCamera, ease: number): void {
-    const group = this.show?.group;
+    const group = this.whose?.group;
     const sight = this.sight(cam);
     if (!sight || !group) return;
     const { eye, at } = sight;
@@ -187,7 +193,7 @@ export abstract class Bent implements Lens {
 
   /** Where a finger points: from where, and which way, in the lot's own metres. */
   protected ray(x: number, y: number): { from: Vector3; way: Vector3 } | null {
-    const group = this.show?.group;
+    const group = this.whose?.group;
     if (!group) return null;
     const to = new Vector3(x, y, 0.5).unproject(this.camera);
     const from = this.camera.position.clone();

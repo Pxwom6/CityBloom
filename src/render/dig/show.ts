@@ -2,7 +2,7 @@ import { Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Vector3, type Pers
 import type { Quality } from '../../client/settings';
 import { prefersReducedMotion } from '../../client/settings';
 import type { ClientWorld } from '../../client/world';
-import { PIT_STATES } from '../../data/dig';
+import { PIT_STATES, type FindId } from '../../data/dig';
 import type { CivicData } from '../../sim/protocol';
 import type { ModelData } from '../assets/builder';
 import { buildingYaw } from '../buildings';
@@ -17,6 +17,7 @@ import { solidGeometry } from './bunch';
 import type { FindShow } from './find';
 import { KINDS } from './finds';
 import { cutLawn, Hole, toCity, toLot, type Seat } from './hole';
+import { Lamplight } from './lamplight';
 import { pathTo, type Path } from './path';
 import { cellsOf, floorAt, FLOORS, LAMPS, pitModel, RIM, SCAFFOLD } from './pit';
 import { Soup } from './soup';
@@ -27,6 +28,8 @@ const DIGGERS: Record<Quality, number> = { phone: 3, low: 3, medium: 5, high: 5 
 
 /** Shirts one sees from the edge of a pit. */
 const SHIRTS = ['#f08a2c', '#f3c62f', '#f08a2c', '#7ec04f', '#f3c62f'].map((c) => new Color(c));
+/** And what those have on who have only come to look. */
+const CLOTHES = ['#3f7fae', '#c9476b', '#f4efe2'].map((c) => new Color(c));
 
 export class DigEffects {
   readonly group = new Group();
@@ -37,11 +40,14 @@ export class DigEffects {
   private hole: Hole | null = null;
   private path: Path | null = null;
   private readonly models = new Map<string, ModelData>();
-  private readonly crowd = new Crowd(8, 0);
+  private readonly crowd = new Crowd(11, 0);
   private readonly flag = flagStuff();
   /** The lamps after dark, and the light they throw down there. */
   private readonly bulbs = new Bulbs();
   private readonly pools = new Pools();
+  private readonly shone = new Lamplight();
+  /** How much the lamps are on, 0 to 1: for whoever is down there. */
+  lamps = 0;
   private flagged: Flag | null = null;
   private asked = true;
   private camera: PerspectiveCamera | null = null;
@@ -58,17 +64,19 @@ export class DigEffects {
     private readonly parts: { terrain: TerrainRenderer; civics: CivicRenderer },
     public quality: Quality,
   ) {
-    parts.civics.pit = ({ find, state }) => {
-      // (The hole is the same whatever is in it, until its hall goes up.)
-      const key = state > PIT_STATES ? find : `${state}`;
-      let m = this.models.get(key);
-      if (!m) this.models.set(key, (m = pitModel(state, KINDS[find].bones)));
-      return m;
-    };
+    parts.civics.pit = (d) => this.model(d);
     parts.civics.redraw((def) => def === 'dig');
     parts.terrain.cut = (geo) => (this.hole ? cutLawn(geo, [this.hole]) : geo);
     this.flag.group.visible = false;
     this.group.add(this.flag.group, this.crowd.group, this.pools.mesh, this.bulbs.mesh);
+  }
+
+  private model({ find, state }: { find: FindId; state: number }): ModelData {
+    // (The hole is the same whatever is in it, until its hall goes up.)
+    const key = state > PIT_STATES ? find : `${state}`;
+    let m = this.models.get(key);
+    if (!m) this.models.set(key, (m = pitModel(state, KINDS[find].bones)));
+    return m;
   }
 
   /** The city's buildings have changed, or the flag stands somewhere else. */
@@ -102,6 +110,7 @@ export class DigEffects {
     this.hole = pit && at ? new Hole(at, pit.dig!.state) : null;
     world.ground.holes = this.hole ? [this.hole] : [];
     for (const h of [before, this.hole]) if (h) parts.terrain.refresh(h.box);
+    this.shone.mesh.removeFromParent();
     this.find?.dispose();
     this.find = null;
     this.light(pit, at);
@@ -112,6 +121,8 @@ export class DigEffects {
     group.rotation.y = at.yaw;
     group.updateMatrixWorld(true);
     this.group.add(group);
+    this.shone.shine(this.model(pit.dig!), LAMPS[Math.min(state, PIT_STATES) - 1]!);
+    group.add(this.shone.mesh);
   }
 
   private light(pit: CivicData | null, at: Seat | null): void {
@@ -141,6 +152,8 @@ export class DigEffects {
     this.find?.update(dt, f.camera);
     const dark = this.pit ? Math.max(0, Math.min(1, (f.night - 0.2) / 0.5)) : 0;
     this.find?.lit(dark);
+    this.lamps = dark;
+    this.shone.update(dark);
     this.bulbs.update(f.time, dark, true, f.pxPerMetre);
     this.pools.update(dark);
     this.people(f);
@@ -201,7 +214,7 @@ export class DigEffects {
       const put = (id: number, u: number, v: number, face: number, lean = 0, up = 0) => {
         const p = toCity(at, u, v);
         const y = at.y + (up || (floorAt(state, u, v) ?? RIM));
-        const shirt = SHIRTS[id % SHIRTS.length]!;
+        const shirt = id < 20 ? SHIRTS[id % SHIRTS.length]! : CLOTHES[id % CLOTHES.length]!;
         if (lean) crowd.add(p.x, y, p.z, at.yaw + face, shirt, 0, 1, lean);
         else crowd.stroll(id, p.x, y, p.z, at.yaw + face, shirt, 0, 1);
       };
@@ -216,14 +229,17 @@ export class DigEffects {
         const eye = toLot(at, f.camera.position.x, f.camera.position.z);
         const behind = Math.atan2(eye.z - g.z, eye.x - g.x) + Math.PI;
         const known = guest && this.room?.piece === piece ? this.room : null;
-        this.room = guest ? { piece, at: makeRoom(known?.at ?? null, behind, this.dt) } : null;
+        this.room = guest ? { piece, at: makeRoom(known?.at ?? null, behind, this.dt, g.wall) } : null;
         for (const s of [-1, 1]) {
           const id = s < 0 ? 0 : 1;
           if (this.room) {
             const a = this.room.at[id]!;
             const far = 1.9 * g.size;
             put(id, g.x + Math.cos(a) * far, g.z + Math.sin(a) * far, Math.atan2(Math.sin(a), -Math.cos(a)));
-          } else put(id, g.x + s * 0.95 * g.size, g.z - 0.75, AWAY + s * 0.75, 0.32 + 0.16 * Math.sin(t * 5 + s)); // prettier-ignore
+          } else {
+            const from = g.side ?? -1;
+            put(id, g.x + s * 0.95 * g.size, g.z + from * 0.75, -from * (AWAY + s * 0.75), 0.32 + 0.16 * Math.sin(t * 5 + s)); // prettier-ignore
+          }
         }
         // One goes to and fro on the way down.
         const [u, v0, v1] = [cellAt(state).u, cellAt(state).v0, cellAt(state).v1];
@@ -238,6 +254,11 @@ export class DigEffects {
           const w = (t * 0.045 + k * 0.7) % 2;
           put(k, -20 + 40 * (w < 1 ? w : 2 - w), k ? 18.9 : -18.9, w < 1 ? 0 : Math.PI, 0, SCAFFOLD.decks[k]! + 0.1); // prettier-ignore
         }
+      // And some have only come to look: one of them with a sandwich, right at the edge.
+      (LOOKERS[state - 1] ?? []).forEach(([u, v, face], k) => {
+        const leans = k ? 0 : 0.3 + 0.05 * Math.sin(t * 0.7);
+        put(20 + k, u, v, face, leans, RIM);
+      });
       // Whoever has nothing to do has a sandwich.
       const table = TABLE[Math.min(state, PIT_STATES) - 1]!;
       for (let k = g ? 3 : roof ? 2 : 0; k < n; k++) {
@@ -260,6 +281,7 @@ export class DigEffects {
 
   dispose(): void {
     this.grown();
+    this.shone.dispose();
     this.find?.dispose();
     this.hole = null;
     this.world.ground.holes = [];
@@ -268,13 +290,20 @@ export class DigEffects {
 
 /**
  * Where the two of them stand round a lump that a player has come to (radians, on the lot): beyond it as one looks at
- * it, one to either side, so that nobody is in the way of a brush. Whoever walks round it has them walk round too.
+ * it, one to either side, so that nobody is in the way of a brush. Whoever walks round it has them walk round too. Where
+ * nobody can stand behind it (`wall`) they are right beside it.
  */
-export function makeRoom(was: readonly number[] | null, behind: number, dt: number): readonly number[] {
+export function makeRoom(
+  was: readonly number[] | null,
+  behind: number,
+  dt: number,
+  wall = false,
+): readonly number[] {
+  const [near, far] = wall ? [1.6, 1.95] : [0.35, 0.95];
   return [-1, 1].map((s, k) => {
-    if (!was) return behind + s * 0.62;
+    if (!was) return behind + s * (wall ? 1.75 : 0.62);
     const off = Math.atan2(Math.sin(was[k]! - behind), Math.cos(was[k]! - behind));
-    const [lo, hi] = s < 0 ? [-0.95, -0.35] : [0.35, 0.95];
+    const [lo, hi] = s < 0 ? [-far, -near] : [near, far];
     const to = Math.max(lo, Math.min(hi, off));
     return was[k]! + Math.max(-dt, Math.min(dt, to - off));
   });
@@ -295,6 +324,12 @@ const TABLE = [
   { u: -4.6, v: -13.6 },
   { u: 2.5, v: -16.8 },
 ] as const;
+
+/** Who has come to look into the first two holes: where they stand (m), and which way they are turned (0: they look along x). */
+const LOOKERS = [
+  [[8.05, 12.3, Math.PI], [-4.1, 13.2, 0.1], [-4.2, 14.7, 0.25]],
+  [[-12.05, 8.4, 0], [-12.2, 10, 0.2], [4.6, 18.1, Math.PI / 2]],
+] as const; // prettier-ignore
 
 /** So many times its size the heap beside it grows, and no more. */
 const HEAP = 4;

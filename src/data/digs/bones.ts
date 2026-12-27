@@ -84,7 +84,7 @@ export const bones: FindWords = {
 /** By its ribs, once they are out: what the button says, and what is said of who plays. */
 export const RIB_WORDS = {
   label: 'Play',
-  note: 'Eight ribs, all in tune',
+  note: 'Eight ribs, nearly in tune',
   how: 'Tap the ribs',
   first: 'They work to music!',
   two: 'A duet!',

@@ -171,6 +171,11 @@ export class Friend {
     }
   }
 
+  /** By lamps after dark, on foot: how much those light them (0: as the night has them). */
+  lamplight(on: number): void {
+    if (!this.car) this.figure.glow(on);
+  }
+
   /** What they are seen in. */
   get look(): Look {
     return this.figure.look;

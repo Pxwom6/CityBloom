@@ -44,13 +44,24 @@ export interface FindShow {
   dispose(): void;
 }
 
+export interface Dug {
+  x: number;
+  z: number;
+  size: number;
+  side?: 1 | -1;
+  wall?: boolean;
+}
+
 /** A place on the lot, and the way one looks from it (radians: 0 is along x, a quarter turn is away from the road). */
 export type Spot = readonly [u: number, v: number, way: number];
 
 export interface FindKind {
   show(state: number, free: number, quality: Quality): FindShow;
-  /** Where the diggers stand round a piece (`size`: 1 is as big as a person). */
-  dugAt(state: number, piece: number): { x: number; z: number; size: number } | null;
+  /**
+   * Where the diggers are at a piece. `size`: 1 is as big as a person; `side`: the one they stand on (−1, the road's, unless
+   * said otherwise); `wall`: it is part of something nobody can stand behind.
+   */
+  dugAt(state: number, piece: number): Dug | null;
   /**
    * Where somebody who asks to go down is put: near enough to that piece to be at it (`near`), or, with nothing left to do,
    * before what has come out (null).

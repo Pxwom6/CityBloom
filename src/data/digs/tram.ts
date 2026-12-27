@@ -6,7 +6,7 @@ export const tram: FindWords = {
     {
       title: 'The first hole',
       digging: 'Whatever it is, it is brass, and somebody has polished it.',
-      done: 'Two lamps, back to back. One of them is on. It goes on further down.',
+      done: 'Two lamps, face to face. One of them is on. It goes on further down.',
     },
     {
       title: 'A bigger hole',

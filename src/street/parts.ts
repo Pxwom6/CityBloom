@@ -97,6 +97,8 @@ export interface StreetHost {
   enter(b: NearBuilding, door: number): void;
   /** Why nobody can go in at a building just now, in a few words, or null: come in. */
   shut(b: NearBuilding): string | null;
+  /** They stand by lamps after dark: how much those light them (0: as the night has them; on foot only). */
+  lamplight(on: number): void;
   /** What a building is called. */
   nameOf(b: NearBuilding): string;
   /** The design it wears, if it wears one. */

@@ -86,6 +86,7 @@ export const EARTH = {
   stripe: C('#e2643f'),
   bucket: C('#3f8fc4'),
   yellow: C('#f0b93a'),
+  green: C('#1f7a55'),
   dark: C('#3a3f45'),
   lamp: C('#fff2c4'),
   hat: C('#d8362a'),
@@ -520,6 +521,83 @@ export function beam(b: ModelBuilder, p: P, q: P, r: number, col: Color): void {
 }
 
 /** What stands about in a state, beside the hole. */
+/** What makes a small hole look like the beginning of something. */
+function begun(b: ModelBuilder, state: number): void {
+  b.detail(IN_FAR, () => {
+    // How far it is to go on, in chalk: whoever drew it was sure of it.
+    const next = cellsOf(state + 1).slice(1);
+    const [x0, x1] = [Math.min(...next.map((c) => c.x0)), Math.max(...next.map((c) => c.x1))];
+    const [z0, z1] = [Math.min(...next.map((c) => c.z0)), Math.max(...next.map((c) => c.z1))];
+    const free = (x: number, z: number) => [-0.5, 0.5].every((o) => floorAt(state, x + o, z) === null && floorAt(state, x, z + o) === null); // prettier-ignore
+    for (let x = x0; x < x1; x += 1.3)
+      for (const z of [z0, z1])
+        if (free(x + 0.4, z)) b.ground(x, x + 0.8, z - 0.09, z + 0.09, RIM + 0.01, EARTH.string);
+    for (let z = z0; z < z1; z += 1.3)
+      for (const x of [x0, x1])
+        if (free(x, z + 0.4)) b.ground(x - 0.09, x + 0.09, z, z + 0.8, RIM + 0.01, EARTH.string);
+    for (const x of [x0, x1])
+      for (const z of [z0, z1]) {
+        block(b, x, 0, z, 0.09, 1.1, 0.09, EARTH.pole);
+        b.box(x, x + 0.5, 0.75, 1.08, z - 0.02, z + 0.02, EARTH.red);
+      }
+    // Where everybody has walked to it from the road.
+    const { x0: r0, x1: r1, z0: way } = cellsOf(state)[0]!;
+    const mid = (r0 + r1) / 2;
+    for (let z = -DIG.d / 2, k = 0; z < way; z += 2.4, k++) {
+      const [w, off] = [0.75 + 0.2 * Math.sin(k * 2.1), 0.22 * Math.sin(k * 1.3)];
+      b.ground(mid + off - w, mid + off + w, z, Math.min(way, z + 2.4), RIM - 0.02, EARTH.rim);
+    }
+    const first = state === 1;
+    hut(b, first ? -7.6 : -3.6, first ? -4.2 : -13.6);
+    cart(b, first ? 4.2 : 0.6, first ? -7.6 : -9.6);
+  });
+  // A sandwich, in the hand of whoever has come to look (`show.ts`).
+  if (state === 1)
+    b.detail(NEAR_ONLY, () => {
+      b.box(7.42, 7.62, 1.06, 1.1, 12.2, 12.42, EARTH.string);
+      b.box(7.42, 7.62, 1.1, 1.13, 12.18, 12.44, EARTH.green);
+      b.box(7.42, 7.62, 1.13, 1.17, 12.2, 12.42, EARTH.string);
+    });
+}
+
+/** The watchman's hut, in stripes, and his kettle on the fire before it. Nobody has seen the watchman. */
+function hut(b: ModelBuilder, x: number, z: number): void {
+  const [w, h, n] = [0.95, 2.1, 5];
+  for (let k = 0; k < n; k++) {
+    const [y0, y1] = [(k / n) * h, ((k + 1) / n) * h];
+    b.box(x - w, x + w, y0, y1, z - w, z + w, k % 2 ? EARTH.tent : EARTH.stripe);
+  }
+  b.box(x - 0.5, x + 0.5, 0, 1.75, z - w - 0.03, z - w, EARTH.dark);
+  const top: P = [x, h + 0.75, z];
+  const at = (i: number): P => [x + [-1, 1, 1, -1][i % 4]! * (w + 0.18), h - 0.02, z + [-1, -1, 1, 1][i % 4]! * (w + 0.18)]; // prettier-ignore
+  for (let i = 0; i < 4; i++) {
+    const n: P = [[0, 0.8, -0.6], [0.6, 0.8, 0], [0, 0.8, 0.6], [-0.6, 0.8, 0]][i] as P; // prettier-ignore
+    face(b, [at(i), at(i + 1), top, top], n, i % 2 ? EARTH.tent : EARTH.stripe);
+  }
+  b.frustum(x + 0.4, z - 2.1, 0.3, 0.22, 0, 0.42, EARTH.steel, 7, false);
+  b.cylinder(x + 0.4, z - 2.1, 0.2, 0.42, 0.72, EARTH.bucket, 7);
+}
+
+/** A hand cart of planks for the way down, its shafts on the grass and a lantern on a stick. */
+function cart(b: ModelBuilder, x: number, z: number): void {
+  b.box(x - 1.4, x + 1.4, 0.72, 0.84, z - 0.7, z + 0.7, EARTH.red);
+  for (const s of [-1, 1]) {
+    b.box(x - 1.4, x + 1.4, 0.84, 1.08, z + s * 0.7 - 0.05, z + s * 0.7 + 0.05, EARTH.red);
+    beam(b, [x - 1.4, 0.74, z + s * 0.5], [x - 2.9, 0.12, z + s * 0.42], 0.04, EARTH.pole);
+    // Its wheels: eight flats, a hub.
+    const [cx, cy, zo] = [x + 0.25, 0.55, z + s * 0.86];
+    const at = (k: number): P => [cx + Math.cos((k * Math.PI) / 4) * 0.55, cy + Math.sin((k * Math.PI) / 4) * 0.55, zo]; // prettier-ignore
+    for (let k = 0; k < 8; k++)
+      for (const side of [-1, 1]) face(b, [[cx, cy, zo], at(k), at(k + 1), at(k + 1)], [0, 0, side], EARTH.dark); // prettier-ignore
+    b.box(cx - 0.12, cx + 0.12, cy - 0.12, cy + 0.12, zo - 0.05, zo + 0.05, EARTH.yellow);
+  }
+  for (let k = 0; k < 4; k++)
+    b.box(x - 1.7 + k * 0.12, x + 1.9 - k * 0.1, 0.86 + k * 0.1, 0.94 + k * 0.1, z - 0.5 + (k % 2) * 0.1, z + 0.36 + (k % 2) * 0.1, k % 2 ? EARTH.plank : EARTH.pole); // prettier-ignore
+  block(b, x + 1.3, 0.84, z - 0.55, 0.05, 1.3, 0.05, EARTH.pole);
+  b.box(x + 1.16, x + 1.44, 2, 2.34, z - 0.69, z - 0.41, EARTH.lamp);
+  b.box(x + 1.12, x + 1.48, 2.34, 2.42, z - 0.73, z - 0.37, EARTH.dark);
+}
+
 function things(b: ModelBuilder, state: number): void {
   const cells = cellsOf(state);
   const ramp = cells[0]!;
@@ -528,6 +606,7 @@ function things(b: ModelBuilder, state: number): void {
     treads(b, ramp);
     odds(b, state);
   });
+  if (state < 3) begun(b, state);
   const lamps = () => LAMPS[Math.min(state, PIT_STATES) - 1]!.forEach(([x, z]) => light(b, x, z));
   if (state === 1) {
     heap(b, 13.5, 11, 3.4, 4, 1.5, 11);

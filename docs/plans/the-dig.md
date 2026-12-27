@@ -123,7 +123,8 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   little if nobody holds on, and lets go with a plop. A friend by the same heap has a hand on the rope, and it comes nearly twice as fast.
 - *Afterwards, and for two:* one walks up the plank. The cannon fires **one sock at a time**: at the nearest friend, who then wears it, up to three
   one on another, or into the washing basket. The wheel turns left. The parrot has a list.
-- *The hall:* the ship on the lawn, her bow in the air, before a sea sawn out of board that rocks; palms, parasols, an anchor and her washing.
+- *The hall:* the ship on the lawn, her bow in the air, before a sea sawn out of board that rocks; palms, parasols, an anchor and her washing,
+  and lamps on a string from mast to mast at night.
   *Inside:* turn her wheel, and **the whole room leans**: the soup slides down the table, a barrel rolls past the windows, the oranges
   after it, and the lanterns hang straight down all the while. A sock cannon that always hits the flamingo; a map that is only the other way up;
   a mole in goggles at the porthole. *For two:* the captain's chest has two keys, too far apart for one; in it are a bucket, a spade and a
@@ -220,6 +221,9 @@ the thing in that room that answers a tap, and has a half for each of two.
 
 The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the army is about one part in a hundred. On foot the two nearest have every
 button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.
+
+The ship, against the same pit without her: one call and 440 to 3,540 triangles more from 90 m, by state, 3,130 all out (1,480 from 200 m); on foot
+two calls and 3,770. Her hall is 6,960 triangles near, 3,780 from further off and 820 on the skyline; her room 22,300.
 
 ## The order
 

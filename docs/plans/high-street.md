@@ -132,7 +132,8 @@ page of a room and whoever walks there has the same street), `models.ts` and `cl
 - Across the street from the middle: a way kept clear for an engine, tables and stalls by the kerb, the pavement, and the poles
   at the back of it. What one step brings stays where it is with the next.
 - **An engine comes**: bollards and the fountain go down into the street, tables hop aside with whoever sits at them, the
-  dog's listeners step to the kerb, strollers too. When it has gone everything comes back. It is what one shows a friend.
+  dog's listeners step to the kerb, and strollers step away from it, to whichever side of it they are on. It drives on to the street's next corner
+  and turns there: an engine that turns round between the tables sweeps them all. When it has gone everything comes back. It is what one shows a friend.
 - Strings of lights and lanterns by night, from above one after another from one end to the other; on foot they are low until somebody
   walks under them. Less motion: no swaying, no hopping, flags hang.
 - Fairs and match stalls keep off it (`freeStreetOf`), and it has no street lamps or benches but its own.
@@ -149,6 +150,9 @@ the one button there is for that; nothing has a menu. One walks off, or jumps, a
   one sees it get less. **With a friend on the other chair it is one sundae as high as they are, and two spoons.** Who had how many is said at the end.
 - **The fountain**: in one goes, up to the middle. "Splash" hits the nearest friend within 4.5 m. When a siren comes everybody is put out before it
   goes down.
+- **What lies on a stall** (`src/render/high/goods.ts`): the four things its buttons name, in the order of the buttons and right above them: pancakes with butter,
+  soup with a loaf, a jug with a slice on its rim, cocoa with something white swimming in it, a pineapple. They shine a little of themselves (`LIT`), because it is
+  dark under an awning at noon, and what is handed over is the thing itself. 286 to 387 triangles a stall, and only from close to (11 m on a phone).
 - **A stall**: a customer comes up and says what they want without saying it ("Something with a lid.", "I never water anything."); four big buttons.
   A wrong one gets a funny look and another try. **With a friend there, one hears what is said and can only point; the
   other hears "Mmf mm mmmf?", sees the pointing, and has the things.** They change about after every second customer. *Pointing
@@ -176,8 +180,21 @@ Measured on a phone's quality (`hunt-tmp`'s pictures, a street of 192 m with eve
 
 Whatever stands still is one mesh (`Standing`) that draws each thing thin until one is near it (15 m on a phone); tables, bollards and the fountain are
 drawn by themselves only while an engine makes them move; nobody has arms from far off. At most 54 people (150 on a good computer), each kind with its share: round
-the dog, behind the stalls, at the tables, and whoever is left strolls. On foot whoever is within 11 m of the player (26 on a good computer) is drawn by
-the street, round and with a face: that is 2,200 triangles a head, as in the parks, and the parks' own cap of 40 holds for them all. Nothing is drawn beyond 2.6 km, and nobody beyond 820 m.
+the dog, behind the stalls, at the tables, and whoever is left strolls. Nothing is drawn beyond 2.6 km, and nobody beyond 820 m.
+
+**The people** were what a phone felt: 23 to 33 round ones at 2,200 triangles, five times the street itself. There is one crowd now, for passers-by, zoo,
+park, dig and High Street alike (`Townsfolk`, `src/street/people.ts`):
+
+| | Each | On a phone | On a good computer |
+| --- | --- | --- | --- |
+| Round, with a face that has eyes, hands and a neck | 1,680 triangles (was 2,224) | the nearest 6, within 9 m | the nearest 60, within 40 m |
+| The same body, plainer (`src/street/plain.ts`): as tall and as wide, square eyes, it walks, sits and waves | 328 | everybody else who is handed over: 40 within 26 m | whoever is left |
+| The city's boxes | 40 to 70 | from there on | from there on |
+
+By the dog, 33 people: 73,400 triangles before, 18,900 now. At the most, 40 of them: 89,000 before, 21,300 now. Everybody else in the street up to 85 m off costs a
+seventh as well, in the whole of "Step inside". For one draw call more. **Counted, not yet seen: its shader hasn't run in a browser**
+(the same sums, done by hand and drawn without one, stand beside the round body and match it).
+
 A meal, a splash and the ring are a call each while they are there. The first download gets some words and a button; the looks come with the first High Street,
 and what there is to do there with the first walk.
 
@@ -202,5 +219,6 @@ and go down for an engine.
 1. The rules, measured. Done.
 2. What the page knows, how it looks, its card. Done.
 3. On foot. Done.
-4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. Done, but that what came through by day was a dustcart, and by night a police car with its blue light: a fire engine there has yet to be seen.
-5. What the town gains. Weighed (above): small, so the figures in `HIGH.gain` stay.
+4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. Done, but that what came through by day was a dustcart, and by night a police car with its blue light: a fire engine there has yet to be seen in a browser. Without one it comes through in `tests/highStreetEngine.test.ts`, to a house on each piece, on a wide street and a narrow one: at first it ran over strollers.
+5. One crowd, goods with a shape, an engine that runs nobody over, a browser test (`e2e/high-street.spec.ts`). Written; the last hasn't run.
+6. What the town gains. Weighed (above): small, so the figures in `HIGH.gain` stay.

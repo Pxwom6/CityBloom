@@ -138,6 +138,8 @@ export class HighEffects {
   /** Seats kept for the players, by table and seat (`2 * table + seat`), and those that somebody of the town sits in. */
   readonly taken = new Set<number>();
   readonly sitting = new Set<number>();
+  /** What stands on the player's own table, and who has had how much of it (for the test API). */
+  meal: { name: string; left: number; mine: number; theirs: number } | null = null;
   /** Stalls served by a player: nobody else stands behind them. */
   readonly served = new Set<number>();
   /** How far down the fountain is (0: up). */

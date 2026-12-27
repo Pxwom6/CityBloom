@@ -1,8 +1,8 @@
-import { Color, type BufferGeometry, type InstancedMesh } from 'three';
+import { Color, ShaderLib, type BufferGeometry, type InstancedMesh, type MeshLambertMaterial } from 'three';
 import { describe, expect, it } from 'vitest';
 import { Blobs } from '../src/street/blobs';
 import { CLOSE_TO, Townsfolk } from '../src/street/people';
-import { plainGeometry } from '../src/street/plain';
+import { plainGeometry, PlainFolk } from '../src/street/plain';
 import { BODY, personParts } from '../src/street/toys';
 
 /** Everybody else out on foot, seen from the street: from close to as they are, and plainer further off. */
@@ -129,5 +129,25 @@ describe('people in the street', () => {
       frame([passer(3, Math.min(x, 12))]);
       expect(folk.greet(0, 0)).toBeGreaterThan(0);
     }
+  });
+
+  it('the plainer ones are posed and painted by the graphics card, in the places three.js has for it', () => {
+    const mat = new PlainFolk(4).mesh.material as MeshLambertMaterial;
+    const { vertexShader, fragmentShader } = ShaderLib.lambert;
+    const s = { uniforms: {}, vertexShader, fragmentShader };
+    mat.onBeforeCompile(s as never, undefined as never);
+    const main = s.vertexShader.slice(s.vertexShader.indexOf('void main()'));
+    // (Its colour first, then its normal with the pose, then its place.)
+    const order = [
+      'vColor = vec4(color, 1.0)',
+      'plainPose(plainAt, objectNormal)',
+      'vec3 transformed = plainAt',
+    ];
+    const at = order.map((w) => main.indexOf(w));
+    expect(Math.min(...at)).toBeGreaterThan(0);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    for (const chunk of ['color_vertex', 'beginnormal_vertex', 'begin_vertex'])
+      expect(main).not.toContain(`#include <${chunk}>`);
+    expect(s.vertexShader.split('{').length).toBe(s.vertexShader.split('}').length);
   });
 });

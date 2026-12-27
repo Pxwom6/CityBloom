@@ -13,17 +13,21 @@ On `next-update-4` (993a78f8), for the update after the mayor's house (docs/plan
 - **On foot** (e0108e82): `src/street/high/` (late part `highDown`, stub `src/street/highPart.ts`): lanterns, tables, fountain, stall, band, benches, noon.
   `StreetHost.settle(Stay)` is new: somebody stays put, sitting or standing, until they walk off. Test API `getHighStreet()` (`drawn`, `counter`).
 - **Drawn in one call** (`src/render/high/standing.ts`, `thin.ts`): whatever stands still is one mesh, thin from far off; what an engine makes move leaves it
-  while it moves. A phone draws 7,300 to 8,400 triangles of it from the map (it was 41,600) and about 12,000 on foot, and whoever is within 11 m of the player
-  round and with a face besides (`Crowd.stroll(…, sits)`, `CloseBy.sits`: 2,200 triangles a head, the parks' cap of 40 for all).
+  while it moves. A phone draws 7,300 to 8,400 triangles of it from the map (it was 41,600) and about 12,000 on foot, before the goods had a shape.
+- **One crowd** (`src/street/people.ts`, `src/street/plain.ts`): on foot, on a phone, the nearest six people within 9 m are round and have a face (1,680 triangles), everybody else has a plainer
+  body (328, one draw call), for passers-by, zoo, park and dig as well. By the dog 18,900 triangles instead of 73,400 (counted).
+- **Goods with a shape** on its stalls (`src/render/high/goods.ts`), lit a little by themselves (`fairMaterial(lights)`, `LIT`); meals of slices, rings and scoops.
+- **An engine** comes down it, on a wide street and a narrow one, at 1× and 3×, and nothing and nobody is in its way (`tests/highStreetEngine.test.ts`): strollers step away from it
+  (they had stepped under it), and nobody turns round between the tables (`onward` in `src/sim/systems/vehicles.ts`).
 - **What a town gains** (`src/sim/systems/highGains.ts`, `HIGH.gain`), weighed in 23 small towns over nine months: people +0.4 % (give or take 0.5), mood +1.6 points
   in 100, about $470 a month. Six balance cities without one are to the bit what they were.
 - Tests: `tests/highStreet*.test.ts` (rules, gains, page, looks, on foot, fuzz with `SEED= RUNS= STEPS=`), `bulldozeTool`, `tests/lockstep/highSection.ts`;
   probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
 - **Looked at** in headless Chromium on the iMac's graphics, by day and night, from the map and on foot, sideways and upright: the card and its five steps, a dustcart and a police car with its blue light coming through (no fire engine yet),
   the fountain, a table, a stall, the band; and two friends at one table, one stall and the band.
-- **Not run yet**: the unit suite whole, the cross-browser test, WebKit, an e2e spec of its own in `e2e/` (the pictures' scripts aren't one), how loud its noises are, a real phone.
-- **To polish**: what lies on the stalls is plain boxes and balls, and dark under the awning; the cake on a table is discs with air between them; from right under
-  it the clock is out of the picture at noon; the one bench tried stood beside a stall, and the stall was offered instead.
+- **Not run yet**: `e2e/high-street.spec.ts` (the card; a table and a stall alone; two friends' sundae and stall), the plainer body's shader and the goods in any browser, the unit suite whole, the
+  cross-browser test, WebKit, how loud its noises are, a real phone.
+- **To polish**: from right under it the clock is out of the picture at noon; the one bench tried stood beside a stall, and the stall was offered instead.
 
 ## Something under the hill (branch `the-dig`, 27 December 2026): five finds stand, each from the flag to the room
 On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):

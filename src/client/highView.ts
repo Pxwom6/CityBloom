@@ -30,6 +30,8 @@ export interface HighView {
     busker: { x: number; y: number; z: number } | null;
     clock: { x: number; y: number; z: number } | null;
   } | null;
+  /** On the player's own table, down there: what there is, how much of it, and who has had how much. */
+  meal: { name: string; left: number; mine: number; theirs: number } | null;
   /** Behind the counter of a stall, down there: what is said over it, and what the player may do. */
   counter: Pick<Serving, 'role' | 'phase' | 'asked' | 'said' | 'n' | 'sold' | 'slips'> | null;
 }
@@ -68,6 +70,7 @@ export function highView(game: Game): HighView {
           clock: at(e.plan.clock),
         }
       : null,
+    meal: e?.meal ?? null,
     counter: serving && {
       ...{ role: serving.role, phase: serving.phase, asked: serving.asked, said: serving.said },
       ...{ n: serving.n, sold: serving.sold, slips: serving.slips },

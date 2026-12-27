@@ -108,6 +108,7 @@ export class Tables implements Play {
     const { at, street } = this;
     const t = at && h.plan.tables[at.table];
     if (!at || !t) {
+      h.fx.meal = null;
       this.group.visible = false;
       return;
     }
@@ -121,6 +122,8 @@ export class Tables implements Play {
     this.age += dt;
     if (this.wait >= 0 && (this.wait -= dt) < 0) this.serve();
     this.draw(t, out);
+    const { meal } = this;
+    h.fx.meal = meal && { name: meal.what.name, left: meal.left, mine: meal.mine, theirs: meal.theirs };
   }
 
   /** Somebody has sat down opposite, or got up again. */

@@ -4724,8 +4724,15 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *Each kind of people has its share of the phone's 54*: a long market had them all behind its stalls, and nobody sat, listened or strolled.
 - *Cars are off a street the moment it is paved*, also in a city that is paused: they stood about among the tables until somebody pressed play.
 - *One sits in the fountain with one's back to the rim*, feet to the fish: the other way round one's legs went through the stone.
-- *Whoever is within 11 m of the player has a face*, on a phone: the boxes that do from the map stood round the dog like furniture. Closer than that would show
-  them changing; further off costs 2,200 triangles a head for faces nobody can see.
+- *One crowd in the street, not one each for passers-by, zoo, park and High Street*: the nearest six have a round body and a face, on a phone, whoever sent them, and
+  all the others the same body made plainer. By number and not by distance alone, because round a dog with an accordion everybody is near.
+- *The plainer body has the round one's outline and square eyes*, not a box's: the change from one to the other at 9 m should be hard to see, and a face without eyes isn't funny.
+- *Seven would be one too many*: whoever is one of the six stays one until two others are nearer, so two people who overtake each other don't flicker.
+- *Whoever meets an engine steps away from it*, not to the nearer kerb: at the kerb of a wide street is the engine's own lane, and that is where they went.
+- *Nobody turns round on the High Street*: engines and dustcarts drive on to the next corner, and turn only in a street that leads nowhere. Eight metres of engine across a street of
+  tables hit a stall and up to three people. The way home gets a little longer.
+- *What lies on a stall is what its buttons sell, in their order*: one looks down and has what the customer means under one's thumb.
+- *It shines a little by itself*: an awning's shade is honest and hides everything one is there for.
 - *Behind a counter the friends' number goes*: it lay over what the customer says, and the friend stands beside one.
 - *The street's name keeps out of its middle on the map*: there is the fountain.
 - *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars

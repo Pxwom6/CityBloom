@@ -3,8 +3,8 @@
 A town of 3,000 has money lying about, and no middle (`first-ride.md`, the end). So its mayor points at a street, and it
 becomes the High Street, in five steps paid for one at a time. From the second on no car drives along it. Branch
 `high-street`, for a later update. **The rules stand and are measured. How it looks, its card and what one does there on
-foot are written and wait for their first run; what the town gains by it is still to come.** Why each thing is as it is stands in
-*slanted* letters.
+foot are written and wait for their first run; what the town gains by it is written too, and hasn't been weighed.** Why each thing is as it
+is stands in *slanted* letters.
 
 ## The five steps
 
@@ -21,9 +21,10 @@ The first step is worth having by itself, and costs nobody their way to work.* G
 
 ## What it is for
 
-- **The town**: little. Shops along it have a fifth more customers and their land is worth a bit more, homes within a
-  short walk are a bit more cheerful, a few visitors a day come to look. A festival, a market and a match crowd go there. *If it paid well,
-  everybody would have to have one, and in the same week.*
+- **The town**: little (`src/sim/systems/highGains.ts`, figures in `HIGH.gain`). With all five steps its shops have a fifth more customers, land up to 130 m
+  away is worth up to 0.07 more (a beach: 0.09), homes within a short walk are up to 4 points in a hundred more cheerful (a park: 10), and 120 people a
+  day come only to look, who leave some $360 a month. The first step brings a quarter of that, and so does the whole street while the cars are back on it. *If it
+  paid well, everybody would have to have one, and in the same week.*
 - **The player**: the first big thing that isn't a building on a plot of its own. It is their street, by the name it had.
 - **Two friends**: serve behind one stall together, one takes the order and one hands it over; a busker's band sounds right
   only with two or more in it; and in a friend's city there is another street, with another thing in its clock (the
@@ -186,4 +187,5 @@ and go down for an engine.
 2. What the page knows, how it looks, its card. Written, not run.
 3. On foot. Written, not run.
 4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured.
-5. What the town gains, last, when it can be weighed: a fifth more customers, land worth a bit more, a bit more cheer near by, a few visitors.
+5. What the town gains. Written, not weighed: the 23 small towns once more, nine months with and without, and Town20k for a year. If more than about two people
+   in a hundred come for it, the figures in `HIGH.gain` come down.

@@ -16,7 +16,9 @@ From `the-dig-2` (ad055732), for a later update (docs/plans/high-street.md, with
   `highStreetShow`, `highStreetDown`, `bulldozeTool` (these haven't); probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
 - **Waits for a free iMac**, in this order: types and lint; those tests and their neighbours (festivals, match day, dig, street, road style, words, first
   download); how long `highChoices` takes in a big city; the unit suite whole; the cross-browser test; then browsers: pictures by day and night on a phone held sideways,
-  an engine coming through, two friends at a stall, the cost in calls and triangles, how loud its noises are. **Not yet**: what the town gains.
+  an engine coming through, two friends at a stall, the cost in calls and triangles, how loud its noises are.
+- **What the town gains** (`src/sim/systems/highGains.ts`, `HIGH.gain`, `tests/highStreetGains.test.ts`) is written and not weighed: `highstreet.ts --months 9` over the
+  small towns again before it goes anywhere. Nothing in a town without one changes.
 
 ## Something under the hill (branches `the-dig` and, with all of it, `the-dig-2`, 27 December 2026): five finds stand, each from the flag to the room
 From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):

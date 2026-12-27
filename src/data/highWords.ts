@@ -50,6 +50,9 @@ export const HIGH_WORDS = {
   /** On the card of a street that would do. */
   pick: 'A street to stroll along, one step at a time. Flags first; from the second step on the cars go round.',
   all: 'That is all of it. The clock strikes at noon.',
+  /** What the town has of it. */
+  brings: (visitors: number, shops: string) =>
+    `${visitors} people a day come only to look, and its shops have ${shops} more customers.`,
   /** It is paid for, but a road behind it has gone: cars are back until there is another. */
   open: 'The cars are back: they have no other way round. Build a road behind it, and they go.',
   none: 'No street here would do yet. It takes three shops, and another way round for the cars.',

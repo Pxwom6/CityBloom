@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
-import { HIGH } from '../data/highStreet';
+import { HIGH, highShare } from '../data/highStreet';
 import { HIGH_WORDS, STEP_WORDS } from '../data/highWords';
+import { percent } from '../data/percent';
 import type { Game } from '../game';
 import type { HighChoices } from '../sim/systems/highStreet';
 import { plural } from '../sim/words';
@@ -101,6 +102,7 @@ function Own({ game, step }: { game: Game; step: number }) {
     (s) => s.high === 2 && !game.world.closedToCars().has(s.id),
   );
   const next = STEP_WORDS[step];
+  const share = highShare(step, step >= HIGH.closed && !back);
   return (
     <section class="high" data-testid="high-section">
       <div class="high-steps" role="img" aria-label={`${step} of ${STEP_WORDS.length} steps`}>
@@ -115,6 +117,9 @@ function Own({ game, step }: { game: Game; step: number }) {
           {HIGH_WORDS.open}
         </div>
       )}
+      <p class="sub" data-testid="high-brings">
+        {HIGH_WORDS.brings(Math.round(HIGH.gain.visitors * share), percent(HIGH.gain.shops * share))}
+      </p>
       {next ? (
         <>
           <h3>{next.name}</h3>

@@ -28,6 +28,7 @@ import { scenarioShipped } from './scenario';
 import { militaryStaffing, type MilitaryStaff } from './war';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
+import { highCustomers } from './highGains';
 import { carCosts } from './highWays';
 import { civicKerb, kerbOf, roundTheCorner, walkFrom } from './kerbs';
 
@@ -423,11 +424,14 @@ export class MatchRound {
       boats: this.boats,
       stopUse: this.stopUse,
     });
+    // (Along the High Street more people come in who only meant to stroll.)
+    const strolls = highCustomers(sim);
     if (this.order.length || sim.regionFlows.shoppersIn > 0)
       for (const list of this.shopsAt.values()) {
         for (const sh of list) {
           const capacity = sh.b.cap * COMMUTE.customersPerJob;
           sh.b.shop = capacity > 0 ? (this.customers.get(sh.b.id) ?? 0) / capacity : 0;
+          if (strolls) sh.b.shop = Math.min(1, sh.b.shop * strolls(sh.b.block));
         }
       }
     const { boats } = this;

@@ -33,10 +33,31 @@ export const HIGH = {
   bus: 60,
   /** Whoever lives, works or shops there leaves the car round the corner, so far from it (m). */
   park: 14,
+  /** What the town has of it, once all of it is there (`src/sim/systems/highGains.ts`); of fewer steps less (`share`). */
+  gain: {
+    /** By steps paid for. */
+    share: [0, 0.25, 0.55, 0.75, 0.9, 1],
+    /** Its shops have so much more custom. */
+    shops: 0.2,
+    /** Homes up to `full` from it (m) are so much more cheerful, and beyond `reach` no more at all. */
+    mood: 0.04,
+    full: 60,
+    reach: 260,
+    /** The same of what land is worth. */
+    value: 0.07,
+    valueFull: 30,
+    valueReach: 130,
+    /** People a day who come only to look. */
+    visitors: 120,
+  },
   /** The share of it that comes back when it is given back to the cars, as with whatever is bulldozed. */
   back: 0.25,
 } as const;
 export const HIGH_STEPS = HIGH.costs.length;
+
+/** How much of what it is good for a town has: with the cars back on it, as much as with flags alone. */
+export const highShare = (step: number, shut: boolean): number =>
+  HIGH.gain.share[shut ? step : Math.min(step, HIGH.closed - 1)] ?? 0;
 
 /** A piece of a road, as far as this goes: 1, it is the High Street, and cars drive there; 2, it is closed to them. */
 export type HighMark = 1 | 2;

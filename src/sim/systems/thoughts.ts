@@ -125,6 +125,13 @@ const LINES: [RegExp, Line[]][] = [
     /beach nearby/i,
     [() => 'Straight to the beach after school.', () => 'Sand in the hall, and nobody minds.'],
   ],
+  [
+    /high street nearby/i,
+    [
+      () => 'Down to the High Street and back, every evening.',
+      () => 'I only went out for bread. That was hours ago.',
+    ],
+  ],
   [/short commute/i, [(b) => `${commuteWords(b)} to work. Perfect.`, () => 'I can walk to work!']],
   [/school nearby/i, [() => 'The kids love their new school.']],
   [/shops nearby/i, [() => 'Everything we need is a short walk away.']],

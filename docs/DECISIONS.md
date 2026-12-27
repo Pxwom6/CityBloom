@@ -4647,3 +4647,5 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *A friend's drum sounds on the next beat*: word of it takes a tenth of a second or two, and on the beat late is wrong and a beat later is right.
 - *Whoever sits in the fountain is put out as the siren comes*, before it goes down: nobody is ever under the street.
 - *The bulldozer asks before a piece of the High Street goes, by mouse as well*: five steps of it were paid for, and a click is quick.
+- *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
+  are back it is worth what flags are worth, or the way round would be nobody's business.

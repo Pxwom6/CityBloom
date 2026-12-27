@@ -11,6 +11,7 @@
 import { encodeValue, canonicalStringify } from './serialize';
 import { FIND_IDS } from '../data/dig';
 import { fnv1a } from './hash';
+import { highPieces } from './systems/highWays';
 import type { Sim } from './sim';
 import type { SimState } from './state';
 import { RNG_STREAMS } from './state';
@@ -149,6 +150,10 @@ export function checksum(sim: Sim): string {
     m.int(pk.opened ?? -1);
   }
   if (s.fair) m.int(s.fair === 'here' ? 1 : 2);
+  if (s.highStreet) {
+    m.int(s.highStreet.step);
+    for (const id of highPieces(s)) m.int(id);
+  }
   // The zoo, only in a city that has one.
   if (s.zoo) {
     m.int(s.zoo.open * 64 + s.zoo.kinds);

@@ -8,6 +8,7 @@ import type { Terrain } from '../terrain/terrain';
 import { profileAt } from './grading';
 import { restyleName } from './streetNames';
 import { DMath } from '../dmath';
+import type { HighMark } from '../../data/highStreet';
 
 export interface RoadNode {
   id: number;
@@ -44,6 +45,8 @@ export interface RoadSegment {
   oneway?: 1 | -1;
   /** Tram track laid along it (M20): streets, avenues and boulevards only. */
   tram?: true;
+  /** The High Street (docs/plans/high-street.md): 1, a street with cars still; 2, closed to them. */
+  high?: HighMark;
   /** Snow lying on it (M22), 0–1; absent when clear. Slows traffic until it melts or is ploughed. */
   snow?: number;
 }
@@ -528,6 +531,7 @@ export class Network {
       second.oneway = seg.oneway;
     }
     if (seg.tram) first.tram = second.tram = true;
+    if (seg.high) first.high = second.high = seg.high;
     this.hooks.segmentSplit?.(seg, first, second);
 
     for (const { side, block } of transfers) {
@@ -587,6 +591,7 @@ export class Network {
       deck?: number[];
       oneway?: 1 | -1;
       tram?: true;
+      high?: HighMark;
     };
     node: number;
     first: number;
@@ -622,6 +627,7 @@ export class Network {
     if (o.deck) merged.deck = o.deck.slice();
     if (o.oneway) merged.oneway = o.oneway;
     if (o.tram) merged.tram = true;
+    if (o.high) merged.high = o.high;
     this.removeNodeIfOrphan(rec.node);
     const moved = new Map<number, { block: number; col: number } | null>();
     for (const side of ['left', 'right'] as const) {

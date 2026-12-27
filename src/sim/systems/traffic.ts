@@ -100,12 +100,19 @@ export function junctionKind(sim: Sim, nodeId: number): JunctionKind {
 export function junctionCapacity(sim: Sim, nodeId: number): number {
   const kind = junctionKind(sim, nodeId);
   if (kind === 'none') return Infinity;
+  // (No car comes out of a High Street. Where only two roads are left for them it is a crossing: people walk over it.)
+  const shut = sim.graph().high?.shut;
   let approaches = 0;
-  for (const sid of sim.net.segmentsAt(nodeId)) if (!isRailSeg(sim, sid)) approaches += segCapacity(sim, sid);
+  let arms = 0;
+  for (const sid of sim.net.segmentsAt(nodeId))
+    if (!isRailSeg(sim, sid) && !shut?.has(sid)) {
+      approaches += segCapacity(sim, sid);
+      arms++;
+    }
   const share =
     kind === 'roundabout'
       ? JUNCTION.roundaboutShare
-      : kind === 'crossing'
+      : kind === 'crossing' || (shut?.size && arms < 3)
         ? JUNCTION.crossingShare
         : JUNCTION.plainShare;
   return (approaches / 2) * share;
@@ -231,7 +238,10 @@ export function applyVolumes(sim: Sim, next: Map<number, number>): void {
   const a = TRAFFIC.msa;
   const out = new Map<number, number>();
   const ids = [...sim.state.net.segments.keys()].sort((x, y) => x - y);
+  const shut = sim.graph().high?.shut;
   for (const id of ids) {
+    // (Closed to cars it is empty that day, and doesn't take a week over it.)
+    if (shut?.has(id)) continue;
     const v = vol.get(id) ?? 0;
     const nv = v + a * ((next.get(id) ?? 0) - v);
     if (nv >= 0.5) out.set(id, Math.round(nv * 10) / 10);
@@ -265,13 +275,14 @@ export function shownRoute(
     const s = sim.state.net.segments.get(seg);
     if (!s || !g.index.has(s.a) || !g.index.has(s.b)) return null;
   }
+  const shut = g.high?.shut;
   return routeBetween(
     g,
     sim.net,
     from,
     to,
     (seg) => segSpeed(sim, seg),
-    (k) => (stands(sim, g, k) ? g.cost[k]! : Infinity),
+    (k) => (stands(sim, g, k) && !shut?.has(g.seg[k]!) ? g.cost[k]! : Infinity),
     Infinity,
     false,
   );

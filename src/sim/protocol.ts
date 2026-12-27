@@ -390,6 +390,8 @@ export interface SegmentData {
   oneway?: 1 | -1;
   /** Tram track (M20). */
   tram?: true;
+  /** The High Street, see RoadSegment.high. */
+  high?: 1 | 2;
 }
 export interface BlockData {
   id: number;

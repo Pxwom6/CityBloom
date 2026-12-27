@@ -9,6 +9,7 @@ import {
   roadHalfWidth,
   type RoadTypeId,
 } from '../../data/roads';
+import { STROLLS } from '../../data/highStreet';
 import { GRID_CELL, GRID_RES, SHORE_HEIGHT } from '../../data/world';
 import { fail, ok, type BulldozeTarget, type CommandResult } from '../commands';
 import { CIVIC_HEIGHTS } from '../../models/heights';
@@ -207,6 +208,7 @@ export function upgradeRoad(sim: Sim, segId: number, road: RoadTypeId, dryRun: b
     );
   const locked = roadLocked(sim, road);
   if (locked) return fail(locked);
+  if (seg.high && !STROLLS.has(road)) return fail('The High Street keeps its pavements');
   if (seg.tram && !ROAD_TYPES[road].tram)
     return fail('Take up the tram track first: trams run only on streets, avenues and boulevards');
   const curve = sim.net.curve(segId);
@@ -709,6 +711,7 @@ export function setOneWay(sim: Sim, segId: number, dir: 0 | 1 | -1, dryRun: bool
   if (dir !== 0 && dir !== 1 && dir !== -1) return fail('Invalid direction');
   if (dir === 0 && ROAD_TYPES[seg.type].oneWay) return fail('A ramp is always one-way');
   if (isRail(seg.type)) return fail('Railways have a track each way');
+  if (seg.high === 2 && dir) return fail('No car drives along the High Street, either way');
   if ((seg.oneway ?? 0) === dir)
     return fail(dir ? 'This road already runs that way' : 'This road is already two-way');
   if (dryRun) return ok(0);
@@ -735,6 +738,7 @@ export function setTram(sim: Sim, segId: number, on: boolean, dryRun: boolean): 
     delete seg.tram;
   } else {
     if (seg.tram) return fail('This road already has tram track', { at });
+    if (seg.high) return fail('No tram runs down the High Street: take it past the end', { at });
     if (!ROAD_TYPES[seg.type].tram) return fail('Tram track goes on streets, avenues and boulevards', { at });
     if (!sim.isUnlocked(TRAM.unlockPopulation))
       return fail(`Trams unlock at ${formatInt(TRAM.unlockPopulation)} residents`, { at });
@@ -821,6 +825,9 @@ export function placeRoundabout(
       ? net.segmentsAt(site.node).some((id) => isRail(net.segment(id).type))
       : isRail(net.segment(site.seg).type);
   if (onRail) return fail("A roundabout can't go on a railway or a level crossing");
+  const high = (id: number) => !!net.segment(id).high;
+  if ('node' in site ? net.segmentsAt(site.node).filter(high).length > 1 : high(site.seg))
+    return fail("A roundabout can't go in the middle of the High Street");
   const centre = 'node' in site ? net.node(site.node) : { x: site.x, z: site.z };
   if ('node' in site && net.node(site.node).roundabout) return fail('There is already a roundabout here');
   // The roads that will meet the ring, each measured out to what stops it.

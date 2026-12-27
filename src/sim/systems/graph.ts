@@ -1,5 +1,7 @@
+import { paceOf } from '../../data/highStreet';
 import { ROAD_TYPES, isRail } from '../../data/roads';
 import type { Network } from '../world/network';
+import { highWays, type HighWays } from './highWays';
 
 /**
  * Compact adjacency (CSR) of the road network with free-flow travel times, rebuilt whenever the
@@ -24,6 +26,10 @@ export class RoadGraph {
   /** Edges by the node they arrive at (CSR, built only when there are one-way roads). */
   rstart = new Int32Array(1);
   redge = new Int32Array(0);
+  /** The High Street closed to cars, or null in a town without one (`highWays.ts`). */
+  readonly high: HighWays | null = null;
+  /** `cost` to those on foot, whom it doesn't slow down. None without a High Street: theirs is `cost` then. */
+  readonly onFoot: Float64Array | null = null;
 
   /**
    * `blocked` segments (damaged or flooded roads) are left out: nothing can drive along them. The
@@ -34,6 +40,8 @@ export class RoadGraph {
     net: Network,
     blocked?: ReadonlySet<number>,
     readonly kind: 'road' | 'rail' | 'tram' = 'road',
+    /** The way into town, by node id: where a car must be able to come from and get home to (`highWays`). */
+    hub?: number,
   ) {
     const nodes = [...net.st.nodes.keys()].sort((a, b) => a - b);
     nodes.forEach((id, i) => {
@@ -59,10 +67,12 @@ export class RoadGraph {
     this.seg = new Int32Array(m);
     this.cost = new Float64Array(m);
     this.length = new Float64Array(m);
+    const closed = kind === 'road' && segs.some((s) => s.high === 2);
+    if (closed) this.onFoot = new Float64Array(m);
     const fill = new Int32Array(n);
     for (const s of segs) {
       const len = net.curve(s.id).length;
-      const sec = len / (ROAD_TYPES[s.type].speed / 3.6);
+      const sec = len / (paceOf(s) / 3.6);
       this.segSeconds.set(s.id, sec);
       const a = this.index.get(s.a)!;
       const b = this.index.get(s.b)!;
@@ -78,6 +88,7 @@ export class RoadGraph {
         // `length`) still run both ways, and so does connectivity.
         const wrongWay = (s.oneway === 1 && u === b) || (s.oneway === -1 && u === a);
         this.cost[k] = wrongWay ? Infinity : sec;
+        if (this.onFoot) this.onFoot[k] = wrongWay ? Infinity : len / (ROAD_TYPES[s.type].speed / 3.6);
         this.length[k] = len;
       }
       if (s.oneway) this.hasOneWay = true;
@@ -102,6 +113,7 @@ export class RoadGraph {
       }
       comp++;
     }
+    if (closed) this.high = highWays(net, this, hub);
   }
 
   /**

@@ -407,6 +407,7 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'buildRailLink',
   'setLook',
   'zooPen',
+  'highStreet',
 ]);
 
 function dispatch(p: Player, cmd: Command, by: number): CommandResult {
@@ -904,6 +905,11 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     }
     case 'digOn':
       return { type, civic: digIn(s)?.id ?? civic() };
+    case 'highStreet': {
+      const has = s.highStreet?.step ?? 0;
+      const step = r.chance(0.85) ? has + 1 : r.int(7);
+      return { type, step, ...(step === 1 || r.chance(0.1) ? { seg: seg() } : {}) };
+    }
     case 'digBrush':
       return { type, civic: digIn(s)?.id ?? civic(), piece: r.int(9) };
     case 'disaster':

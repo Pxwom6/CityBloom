@@ -1,5 +1,6 @@
 import { snowFactor } from '../../data/climate';
-import { ROAD_TYPES, isRail } from '../../data/roads';
+import { HIGH, paceOf } from '../../data/highStreet';
+import { isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
 import type { Curve, Vec2 } from '../geom';
 import type { Sim } from '../sim';
@@ -33,7 +34,7 @@ export interface Vehicle {
 export function segSpeed(sim: Sim, segId: number): number {
   const seg = sim.state.net.segments.get(segId);
   if (!seg) return 10;
-  return ((ROAD_TYPES[seg.type].speed / 3.6) * sim.congestionFactor(segId)) / snowFactor(seg.snow);
+  return ((paceOf(seg) / 3.6) * sim.congestionFactor(segId)) / snowFactor(seg.snow);
 }
 
 /**
@@ -58,14 +59,17 @@ export function route(
   kind?: VehicleKind,
 ): Leg[] | null {
   const costs = sim.congestedCosts();
+  const g = sim.graph();
+  // (Along the High Street go those who are called there, or whom it saves time on a call: `HIGH.round`.)
+  const shut = kind && ON_CALL.has(kind) ? undefined : g.high?.shut;
   const way = (backs: boolean) =>
     routeBetween(
-      sim.graph(),
+      g,
       sim.net,
       from,
       to,
       (id) => segSpeed(sim, id),
-      (k) => costs[k]!,
+      shut?.size ? (k) => (shut.has(g.seg[k]!) ? costs[k]! * HIGH.round : costs[k]!) : (k) => costs[k]!,
       Infinity,
       backs,
     );

@@ -78,6 +78,8 @@ export type Command =
   /** Something under the hill: dig on (the next state, or the hall over it), and a piece brushed free by hand. */
   | { type: 'digOn'; civic: number }
   | { type: 'digBrush'; civic: number; piece: number }
+  /** The High Street: its next step; the first says where (a piece of the street), 0 gives it back to the cars. */
+  | { type: 'highStreet'; step: number; seg?: number }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -525,6 +527,7 @@ const COMMAND_KINDS = {
   zooPen: true,
   digOn: true,
   digBrush: true,
+  highStreet: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,

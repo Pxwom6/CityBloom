@@ -29,6 +29,7 @@ import type { RegionState } from './systems/region';
 import type { WarState } from './systems/war';
 import type { Festivals } from './systems/festivals';
 import type { ZooState } from './systems/zoo';
+import type { HighStreet } from './systems/highStreet';
 import type { ShoreState } from './systems/waterLeisure';
 import type { Silly } from './systems/silly';
 import type { ParkState } from './systems/themePark';
@@ -232,6 +233,8 @@ export interface SimState {
    * such key: no gate yet, or a park from before there was a present, which gets none (nor does the next one there).
    */
   fair?: 'here' | 'gone';
+  /** The High Street (docs/plans/high-street.md); a town that has picked none has no such key. */
+  highStreet?: HighStreet;
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
   /** What the whole city is dressed up with (`setDress`, src/data/dress.ts); no key: nothing. */

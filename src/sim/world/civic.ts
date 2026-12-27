@@ -35,6 +35,7 @@ import { pumpWouldGive } from '../systems/utilities';
 import { ZOO } from '../../data/zoo';
 import { isZoo, joinedPieces, touches } from './zooPlan';
 import { digLock, newDig, type Dig } from '../systems/dig';
+import { needsRoad } from '../systems/highStreet';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -349,11 +350,28 @@ export function findAccess(
   c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
   standing = false,
 ): { seg: number; s: number } | null {
+  // (Nothing with engines or lorries of its own opens on the High Street. What stands there already keeps the road it has.)
+  if (sim.state.highStreet && needsRoad(CIVIC.get(c.def)!)) {
+    const at = roadAt(sim, c, standing, true);
+    if (at || !standing) return at;
+  }
+  return roadAt(sim, c, standing, false);
+}
+
+function roadAt(
+  sim: Sim,
+  c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
+  standing: boolean,
+  /** Never the High Street. */
+  shy: boolean,
+): { seg: number; s: number } | null {
   const f = frontPoint(c);
   // Stations face their railway (M20); everything else faces a road.
   const rail = CIVIC.get(c.def)?.track === 'rail';
   const faces = (id: number) =>
-    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
+    rail
+      ? isRail(sim.net.segment(id).type)
+      : ROAD_TYPES[sim.net.segment(id).type].access && !(shy && sim.net.segment(id).high);
   // (Something under the hill may lie behind the houses, a path away: `digSpot`.)
   const path = CIVIC.get(c.def)?.dig ? DIG.path : 0;
   const reach = (id: number) => sim.net.halfWidth(id) + Math.max(4, path);
@@ -567,7 +585,15 @@ export function checkPlacement(
     def.zoo && def.zoo.part !== 'gate' ? joinsZoo(sim, { def: defId, x, z, angle, side }, ignoreCivic) : null;
   if (zoo?.reason) return { ...res, reason: zoo.reason };
   if (!zoo && !res.access)
-    return { ...res, reason: def.track === 'rail' ? 'Must face a railway' : 'Must face a road' };
+    return {
+      ...res,
+      reason:
+        def.track === 'rail'
+          ? 'Must face a railway'
+          : roadAt(sim, { x, z, angle, side, def: defId }, false, false)
+            ? 'Nobody drives out onto the High Street: put it on another road'
+            : 'Must face a road',
+    };
   // Trains call at its platform, or its siding: not at the foot of a viaduct, far below them.
   const track =
     def.track === 'rail'

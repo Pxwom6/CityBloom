@@ -1,4 +1,5 @@
 import { JUNCTION, RAIL, TRAFFIC, TRAM, TRANSIT } from '../../data/balance';
+import { HIGH } from '../../data/highStreet';
 import { ROAD_TYPES } from '../../data/roads';
 import { fail, ok, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
@@ -85,7 +86,7 @@ function snapToRoad(
 ): { seg: number; s: number; x: number; z: number } | null {
   const hit = sim.net.nearestSegment({ x, z }, SNAP, (id) => {
     const seg = sim.net.segment(id);
-    return tram ? !!seg.tram : ROAD_TYPES[seg.type].access;
+    return tram ? !!seg.tram : ROAD_TYPES[seg.type].access && !seg.high;
   });
   return hit ? { seg: hit.seg, s: hit.s, x: hit.x, z: hit.z } : null;
 }
@@ -121,6 +122,9 @@ function clearOfJunctions(sim: Sim, at: StopAt, tram: boolean): StopAt {
 export function placeStop(sim: Sim, x: number, z: number, dryRun: boolean, tram = false): CommandResult {
   const s = sim.state;
   const hit = snapToRoad(sim, x, z, tram);
+  const near = sim.net.nearestSegment({ x, z }, SNAP);
+  if (!tram && near && sim.net.segment(near.seg).high)
+    return fail('Buses go round the High Street: put the stop at its end', { at: { x, z } });
   if (!hit)
     return fail(tram ? 'Tram stops go on a road with tram track' : 'Bus stops go beside a road', {
       at: { x, z },
@@ -239,7 +243,9 @@ function loopLines(sim: Sim, mode: 'bus' | 'tram'): BusLine[] {
   // (A challenge from before City Life keeps the lines its runs were recorded with.)
   const asRecorded = !!lifeForbids(sim);
   // Buses pick their way round the rush-hour traffic; trams follow the track.
-  const cost = tram ? undefined : (k: number) => peak[k]!;
+  // (And round the High Street.)
+  const shut = g.high?.shut;
+  const cost = tram ? undefined : (k: number) => (shut?.has(g.seg[k]!) ? peak[k]! * HIGH.bus : peak[k]!);
   const route = (a: { seg: number; s: number }, b: { seg: number; s: number }) =>
     routeBetween(g, sim.net, a, b, speed, cost, Infinity, asRecorded);
   // A stop with no way back from it (one-way streets) is left out, as one with no way to it is: the loop couldn't be

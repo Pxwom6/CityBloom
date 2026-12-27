@@ -19,7 +19,8 @@ import { formatInt } from '../dmath';
 import type { Sim } from '../sim';
 import type { ForceData, MilitaryDetails } from '../protocol';
 import { HOURS_PER_DAY, TICKS_PER_MONTH } from '../time';
-import { accessOf, BState, type Building } from '../world/buildings';
+import { BState, type Building } from '../world/buildings';
+import { civicKerb, kerbOf } from './kerbs';
 import { ZONE_I } from '../../data/zones';
 import { RAIDS } from '../../data/battle';
 import { civicOnline, civicUpkeep, lowerName, type Civic } from '../world/civic';
@@ -807,11 +808,7 @@ const dijkstra = new Dijkstra();
 
 /** The road node a civic building's access point is nearest. */
 function accessNode(sim: Sim, g: RoadGraph, c: Civic): number | undefined {
-  if (!c.access) return undefined;
-  const seg = sim.state.net.segments.get(c.access.seg);
-  if (!seg) return undefined;
-  const len = sim.net.curve(seg.id).length;
-  return g.index.get(c.access.s <= len / 2 ? seg.a : seg.b);
+  return c.access ? civicKerb(sim, g, c.access)?.node : undefined;
 }
 
 /** Who works for the military this round (M34): posts taken per home, and their travel seconds. */
@@ -898,7 +895,7 @@ export function militaryStaffing(
             jobs -= take;
             const n = take * TRAFFIC.tripsPerWorker * car;
             loads.set(u, (loads.get(u) ?? 0) + n);
-            flows.addSegment(accessOf(sim, e.b)?.seg ?? -1, n);
+            flows.addSegment(kerbOf(sim, g, e.b)?.seg ?? -1, n);
           }
         return jobs > 0;
       },

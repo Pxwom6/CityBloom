@@ -198,7 +198,7 @@ export function planStraighten(
   for (let k = 0; k < arm.chain.length; k++) {
     const id = arm.chain[k]!;
     const seg = net.segment(id);
-    if (seg.deck || seg.tram || seg.oneway) return null;
+    if (seg.deck || seg.tram || seg.oneway || seg.high) return null;
     const curve = net.curve(id);
     const len = curve.length;
     const fromA = seg.a === from;

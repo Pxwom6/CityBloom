@@ -28,6 +28,8 @@ import { scenarioShipped } from './scenario';
 import { militaryStaffing, type MilitaryStaff } from './war';
 import { REGION } from '../../data/region';
 import { radiationWork } from './fallout';
+import { carCosts } from './highWays';
+import { civicKerb, kerbOf, roundTheCorner, walkFrom } from './kerbs';
 
 /** Where a building joins the graph: nearest end node and the travel seconds to it. */
 export interface Attachment {
@@ -35,7 +37,16 @@ export interface Attachment {
   offset: number; // seconds
 }
 
+/** (Those on a street closed to cars leave theirs at the nearest corner, and walk.) */
 export function attachmentOf(sim: Sim, g: RoadGraph, b: Building): Attachment | null {
+  const acc = g.high && accessOf(sim, b);
+  const kerb = acc && roundTheCorner(sim, g, acc);
+  if (kerb) return { node: kerb.node, offset: walkFrom(kerb) + COMMUTE.accessSeconds };
+  return joinOf(sim, g, b);
+}
+
+/** The same whatever the street is closed to: where its pipes and cables come in. */
+export function joinOf(sim: Sim, g: RoadGraph, b: Building): Attachment | null {
   const acc = accessOf(sim, b);
   if (!acc) return null;
   const seg = sim.state.net.segments.get(acc.seg);
@@ -114,9 +125,10 @@ export class MatchRound {
   constructor(private readonly sim: Sim) {
     const s = sim.state;
     const roads = sim.graph();
-    const driving = congestedEdgeCosts(sim, roads, 1);
+    const rush = congestedEdgeCosts(sim, roads, 1);
     // Buses: stops near each junction, riders per line this round.
-    this.lines = sim.linesForRound(driving);
+    this.lines = sim.linesForRound(rush);
+    const driving = carCosts(roads, rush);
     this.boats = Crossings.of(sim, roads, driving, this.lines);
     const g = (this.g = this.boats?.g ?? roads);
     this.costs = this.boats?.costs ?? driving;
@@ -255,7 +267,7 @@ export class MatchRound {
           });
         if (cars <= 0) return;
         load(leg.to, cars);
-        if (i === legs.length - 1) flows.addSegment(accessOf(sim, b)?.seg ?? -1, cars);
+        if (i === legs.length - 1) flows.addSegment(kerbOf(sim, g, b)?.seg ?? -1, cars);
         trips.offer(cars, () => crossTrip(sim, g, boats!, way.via, legs, i, home(), b, purpose));
       });
     };
@@ -297,7 +309,7 @@ export class MatchRound {
             }
             const n = take * TRAFFIC.tripsPerWorker * car * (1 - share);
             load(u, n);
-            flows.addSegment(accessOf(sim, j.b)?.seg ?? -1, n);
+            flows.addSegment(kerbOf(sim, g, j.b)?.seg ?? -1, n);
             trips.offer(n, () => trip(sim, g, home(), j.b, u, 'work'));
           }
         }
@@ -319,7 +331,7 @@ export class MatchRound {
             }
             const n = take * TRAFFIC.shopTripsPerResident * car;
             load(u, n);
-            flows.addSegment(accessOf(sim, sh.b)?.seg ?? -1, n);
+            flows.addSegment(kerbOf(sim, g, sh.b)?.seg ?? -1, n);
             trips.offer(n, () => trip(sim, g, home(), sh.b, u, 'shop'));
           }
         }
@@ -380,7 +392,7 @@ export class MatchRound {
             : avgCommute;
       e.b.shop = shopShare;
       // Trips on the home's own street.
-      const acc = accessOf(sim, e.b);
+      const acc = kerbOf(sim, g, e.b);
       if (acc)
         flows.addSegment(
           acc.seg,
@@ -563,7 +575,7 @@ function runFreight(
           trips.offer(take * pcu, () => {
             if (!via) return trip(sim, g, from, c.b, u, 'freight');
             // (Seen on its way from the pier it lands at.)
-            const legs = legsThroughTree(sim, g, dijkstra, boats!.pierAt(via, 1), u, accessOf(sim, c.b));
+            const legs = legsThroughTree(sim, g, dijkstra, boats!.pierAt(via, 1), u, kerbOf(sim, g, c.b));
             return legs.length
               ? { from: from.id, to: c.b.id, purpose: 'freight', legs, weight: 1, ferry: 'off' }
               : null;
@@ -575,7 +587,7 @@ function runFreight(
       true,
     );
     flows.accumulate(dijkstra);
-    for (const m of list) flows.addSegment(accessOf(sim, m.b)?.seg ?? -1, m.out * pcu);
+    for (const m of list) flows.addSegment(kerbOf(sim, g, m.b)?.seg ?? -1, m.out * pcu);
     if (left > 0) exports.set(node, { amount: left, b: from });
   }
   // Exports and imports use one tree grown from the highway connection.
@@ -593,18 +605,21 @@ function runFreight(
     cars?: boolean;
   }[] = [];
   const load = (node: number, amount: number, b: Building, purpose: 'export' | 'import') =>
-    loads.push({ node, amount, id: b.id, acc: accessOf(sim, b), purpose });
+    loads.push({ node, amount, id: b.id, acc: kerbOf(sim, g, b), purpose });
   for (const [node, e] of exports) load(node, e.amount, e.b, 'export');
   for (const [node, list] of need) for (const c of list) if (c.open > 0) load(node, c.open, c.b, 'import');
   // A match day (M17), a festival (City Life): the crowd drives in from the highway to it.
   for (const crowd of [matchDayNow(sim), festivalCrowd(sim)]) {
-    const acc = crowd?.civic.access;
-    const seg = acc && sim.state.net.segments.get(acc.seg);
-    if (!crowd || !acc || !seg) continue;
-    const len = sim.net.curve(seg.id).length;
-    const node = g.index.get(acc.s <= len / 2 ? seg.a : seg.b);
-    if (node !== undefined)
-      loads.push({ node, amount: crowd.trips, id: crowd.civic.id, acc, purpose: 'event', cars: true });
+    const acc = crowd?.civic.access && civicKerb(sim, g, crowd.civic.access);
+    if (crowd && acc)
+      loads.push({
+        node: acc.node,
+        amount: crowd.trips,
+        id: crowd.civic.id,
+        acc,
+        purpose: 'event',
+        cars: true,
+      });
   }
   sim.railFreight = new Map();
   // (Lorries for a port or a goods station stay on their own side of the water.)
@@ -797,12 +812,9 @@ function railFreight(
     true,
   );
   for (const { c: t, trucks, handling } of terminals) {
-    const acc = t.access!;
-    const seg = sim.state.net.segments.get(acc.seg);
-    if (!seg) continue;
-    const len = sim.net.curve(acc.seg).length;
-    const node = g.index.get(acc.s <= len / 2 ? seg.a : seg.b);
-    if (node === undefined) continue;
+    const acc = civicKerb(sim, g, t.access!);
+    if (!acc) continue;
+    const { node } = acc;
     let left = trucks;
     const at = new Float64Array(g.size).fill(Infinity);
     dijkstra.run(
@@ -866,9 +878,9 @@ function crossTrip(
   // The crossings in order from the start, so that stretch `i` lies between two of them.
   const crossings: Via[] = [];
   for (let v: Via | null = via; v; v = v.before) crossings.unshift(v);
-  const from = i ? boats.pierAt(crossings[i - 1]!, 1) : accessOf(sim, a);
+  const from = i ? boats.pierAt(crossings[i - 1]!, 1) : kerbOf(sim, g, a);
   const last = i === legs.length - 1;
-  const to = last ? accessOf(sim, b) : boats.pierAt(crossings[i]!, 0);
+  const to = last ? kerbOf(sim, g, b) : boats.pierAt(crossings[i]!, 0);
   const way = legsThroughTree(sim, g, dijkstra, from, legs[i]!.to, to);
   if (!way.length) return null;
   return { from: a.id, to: b.id, purpose, legs: way, weight: 1, ferry: last ? 'off' : 'to' };
@@ -883,7 +895,7 @@ function trip(
   u: number,
   purpose: 'work' | 'shop' | 'freight',
 ): TripSample | null {
-  const legs = legsThroughTree(sim, g, dijkstra, accessOf(sim, a), u, accessOf(sim, b));
+  const legs = legsThroughTree(sim, g, dijkstra, kerbOf(sim, g, a), u, kerbOf(sim, g, b));
   return legs.length ? { from: a.id, to: b.id, purpose, legs, weight: 1 } : null;
 }
 

@@ -84,6 +84,7 @@ export class ShipPlay implements FindPlay {
   /** Words to come: one sees what has happened first, as they stand right before one's own head. */
   private soon: { words: string; at: number } | null = null;
   private was: number;
+  private sprang: number;
   private show: ShipShow | null = null;
   private down: Down | null = null;
 
@@ -92,6 +93,7 @@ export class ShipPlay implements FindPlay {
     effects: DigEffects,
   ) {
     this.was = effects.find instanceof ShipShow ? effects.find.rising : Infinity;
+    this.sprang = effects.find instanceof ShipShow ? effects.find.sprang : Infinity;
     this.socks = new InstancedMesh(geometry(looseSock()), this.material, SOCK.most);
     this.socks.count = 0;
     this.socks.frustumCulled = false;
@@ -154,6 +156,8 @@ export class ShipPlay implements FindPlay {
 
   /** What one hears as she comes up, for whoever is down there. */
   private rises(show: ShipShow): void {
+    if (this.sprang < 0 && show.sprang >= 0) for (const [after, how] of [[0, 0.3], [0.2, 0.9]] as const) shipSound(this.street.sound(), 'mast', { after, how }); // prettier-ignore
+    this.sprang = show.sprang;
     const [a, b] = [this.was, show.rising];
     this.was = b;
     if (a >= POPS || b <= a) return;

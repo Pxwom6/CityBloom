@@ -16,6 +16,7 @@ import type { Down, Mate } from '../src/street/dig/find';
 import { Hauling } from '../src/street/dig/shipHaul';
 import { BASKET, PART, ShipPlay, targetOf } from '../src/street/dig/shipPlay';
 import type { StreetHost } from '../src/street/parts';
+import { outOfReach } from './inside/upright';
 
 /** The pirate ship under the hill (docs/plans/the-dig.md): her ropes, how she comes up, her deck, her cannon and her hall. */
 
@@ -119,6 +120,26 @@ describe('how she comes up', () => {
     // No jump on the way: a sixtieth of a second is never more than a hand's breadth.
     for (let t = 0; t < POPS + 0.2; t += 1 / 60)
       expect(Math.abs(lieAt(t + 1 / 60).deck - lieAt(t).deck), `at ${t.toFixed(2)} s`).toBeLessThan(0.28);
+  });
+
+  it('has a pole that shoots up over the lawn as soon as nothing holds it, flag and all', () => {
+    const her = show(1, 0);
+    const flag = () => her.where('flag')?.elements[13] ?? -Infinity;
+    const run = (secs: number) => {
+      for (let t = 0; t < secs; t += 1 / 30) her.update(1 / 30, new PerspectiveCamera());
+    };
+    her.set(3);
+    run(3);
+    expect(her.lie).toEqual(LAIN);
+    her.set(7);
+    run(3);
+    expect(flag()).toBeGreaterThan(1.5);
+    // (And there it stays: in the next hole it stands as it stood in this one.)
+    const next = show(2, 0);
+    next.update(1 / 30, new PerspectiveCamera());
+    expect(next.where('flag')!.elements[13]!).toBeCloseTo(flag(), 3);
+    her.dispose();
+    next.dispose();
   });
 
   it('waits for the last thing that holds her', () => {
@@ -281,6 +302,14 @@ describe('the room under her deck', () => {
     expect(most()).toBeGreaterThan(4);
     for (let k = 0; k < 300; k++) go.step(1 / 30);
     expect(most()).toBeLessThan(0.2);
+  });
+
+  it('has nothing out of a finger’s reach on a phone held upright, and most of it in sight of the door', () => {
+    const { toys, first, never } = outOfReach('digship');
+    expect(never).toEqual([]);
+    expect(toys - first.length, first.join(', ')).toBeGreaterThanOrEqual(toys - 2);
+    expect(first).not.toContain('the porthole');
+    expect(first).not.toContain('the ship’s bell');
   });
 
   it('has a chest that opens for two keys, and not for one', () => {

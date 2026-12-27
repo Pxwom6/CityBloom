@@ -6,7 +6,7 @@ export const ship: FindWords = {
     {
       title: 'The first hole',
       digging: 'Whatever it is, it is made of wood, and it goes straight down.',
-      done: 'It has a barrel round it, and a flag. The diggers have saluted, to be safe.',
+      done: 'Up it shot, with a barrel round it and a flag on top. The diggers have saluted, to be safe.',
     },
     {
       title: 'A bigger hole',
@@ -30,7 +30,7 @@ export const ship: FindWords = {
     },
   ],
   done: [
-    'The first hole is dug. A pole sticks out of it, with a barrel and a flag.',
+    'The first hole is dug. A pole shot up out of it, with a barrel and a flag.',
     'The dig has found a washing line: two socks, one small sock, and somebody’s bloomers.',
     'It has a wheel. And a deck chair, a cannon and a flamingo.',
     'It’s a pirate ship! She came up like a cork, sails and all.',

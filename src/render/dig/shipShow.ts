@@ -8,7 +8,7 @@ import { warmed } from './lamplight';
 import { DEEPEST, floorAt, RIM } from './pit';
 import { BOW, half, MAST, PAINT, shipBits, STERN } from './shipBody';
 import { ALL, Bits, FAR, FOOT, hose, MID, NEAR, type Bit } from './shipKit';
-import { berth, FLIES, heapAt, homeOf, LAIN, lieAt, LINE, onItsWay, onLine, PIECES, pieceOf, POPS, seenFrom, stuckOf, tieOf, type Lie, type ShipBit } from './shipPieces'; // prettier-ignore
+import { berth, FLIES, heapAt, homeOf, LAIN, lieAt, LINE, onItsWay, onLine, PIECES, pieceOf, POPS, seenFrom, sprungAt, stuckOf, tieOf, type Lie, type ShipBit } from './shipPieces'; // prettier-ignore
 import { shipSolid } from './shipSolid';
 import { Soup, type P } from './soup';
 import { thingBits } from './shipThings';
@@ -173,6 +173,8 @@ export class ShipShow implements FindShow {
   private readonly held = new Set<number>();
   /** Seconds since she began to come up; below nought: she hasn't. */
   private up: number;
+  /** Seconds since her pole shot up out of the first hole (Infinity: long ago); below nought: it hasn't. */
+  sprang: number;
   private clock = 0;
   private stirred = 0;
   private shone = 0;
@@ -221,6 +223,7 @@ export class ShipShow implements FindShow {
     this.out = pieces.map((_, k) => (free & (1 << k) ? Infinity : null));
     this.fallen = pieces.map((_, k) => (free & (1 << k) ? 7 : 0));
     this.up = this.all ? Infinity : -1;
+    this.sprang = state > 1 || this.out.every((o) => o !== null) ? Infinity : -1;
     this.clods = new Clods(cost.clods, (x, z) => floorAt(state, x, z) ?? RIM);
     if (seen >= 3) this.solid = shipSolid(this.lie);
     this.group.add(this.bits.mesh, this.clods.mesh);
@@ -241,7 +244,7 @@ export class ShipShow implements FindShow {
     return this.up;
   }
   get lie(): Lie {
-    return lieAt(this.up);
+    return lieAt(this.up, sprungAt(this.sprang));
   }
 
   get triangles(): number {
@@ -363,6 +366,7 @@ export class ShipShow implements FindShow {
     });
     this.stale = this.shifted = true;
     if (this.all && this.up < 0) this.up = -FLIES - 0.4;
+    if (this.sprang < 0 && this.out.every((o) => o !== null)) this.sprang = -FLIES - 0.5;
   }
 
   /** Her wheel is turned on by so much (radians). */
@@ -386,6 +390,10 @@ export class ShipShow implements FindShow {
       this.out[k] = o > FLIES + 0.4 ? Infinity : o + dt;
       moving = true;
     });
+    if (this.sprang !== Infinity && this.out.every((o) => o !== null)) {
+      this.sprang = this.sprang > 1.2 ? Infinity : this.sprang + dt;
+      moving = true;
+    }
     if (this.all && this.up !== Infinity) {
       const was = this.up;
       this.up += dt;

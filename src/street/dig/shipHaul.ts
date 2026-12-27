@@ -73,6 +73,15 @@ export class Hauling extends Bent {
       };
     }
     if (this.piece < 0 || (this.over && !this.said)) return null;
+    if (show.sprang > -0.5 && show.state === 1) {
+      // Up it goes: one looks up after it, from over the lawn.
+      const { heap } = show.tied(0);
+      const off = cam.aspect < 1 ? 1.35 : 1;
+      return {
+        eye: new Vector3(heap.x + 3 * off, 1.9, heap.z - 8 * off),
+        at: new Vector3(heap.x, 1.1, heap.z),
+      };
+    }
     const { at, heap, from, high } = show.tied(this.piece);
     // (Sideways the picture is low: the heap fills it. Upright it is narrow, and one stands back a little.)
     const off = VIEW.off + (cam.aspect < 1 ? 0.7 : 0) + high * 0.35;

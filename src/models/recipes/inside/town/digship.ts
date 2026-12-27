@@ -215,7 +215,8 @@ export const cannon = piece({
     m.place([cx + 1.35, 0, cz], 'play', 'stand', 90);
     const mouth: V3 = [cx - 0.85, 1.02, cz];
     // Where it lands: on the flamingo's beak.
-    const nose: V3 = [-4.72, 2.02, -0.85];
+    const [fx, fz] = [-4.25, -0.75];
+    const nose: V3 = [fx + 0.93, 2.02, fz];
     m.toy(
       {
         name: 'the sock cannon',
@@ -280,7 +281,6 @@ export const cannon = piece({
     );
 
     // Who gets it: the figurehead. He was blown up in 1720, and has been since.
-    const [fx, fz] = [-5.65, -0.85];
     m.solidRound(fx, fz, 0.95, 1.4);
     m.toy(
       {
@@ -976,19 +976,19 @@ const room: RoomRecipe = {
     { p: 'in_digship_deck', at: [0, 0, 0] },
     { p: 'in_digship_cannon', at: [0, 0, 0] },
     { p: 'in_digship_parrot', at: [1.85, 0, 2.95] },
-    { p: 'in_digship_galley', at: [-5, 0, 3.05], deg: 38 },
-    { p: 'in_digship_luggage', at: [-3.15, 0, 4.25], deg: 6 },
+    { p: 'in_digship_galley', at: [-3.05, 0, 3.6], deg: 8 },
+    { p: 'in_digship_luggage', at: [-5.3, 0, 3], deg: 42 },
     { p: 'in_digship_hammock', at: [4.95, 0, 3.05], deg: -4 },
     ...ribs(1, -3.4, -1.55, 1.3, 3.35),
     ...ribs(2, 0),
     ...ribs(3, -4.4, -1.3, 1.3, 4.4),
-    ...ribs(4, 0),
     ...ribs(5, -3.35, -1.65, 1.35, 3.4),
     { p: 'in_digship_chest', at: [-3.6, 0, -3.1], deg: 8 },
     { p: 'in_digship_beach', at: [3.9, 0, -3.7] },
     { p: 'in_digship_chair', at: [4.75, 0, -3.6], deg: 150 },
     { p: 'in_digship_map', wall: [5, -0.15, 1.85] },
-    { p: 'in_digship_below', wall: [2, 0.95, 2.6] },
+    // (Where a phone held upright sees it from the door.)
+    { p: 'in_digship_below', wall: [4, 0, 2.75] },
     { p: 'in_doormat', at: [0, 0, -4.2], o: { w: 1.4, skin: 'poppy' } },
   ],
 };

@@ -38,6 +38,14 @@ export interface Lie {
 export const LAIN: Lie = { deck: 0.5, heel: 0.1, pitch: 0.03, mid: 0, top: 0, mizzen: 0, main: 0, course: 0, lateen: 0, size: 1, line: 0 }; // prettier-ignore
 const UP: Lie = { deck: 2.3, heel: 0.11, pitch: 0.05, mid: 1, top: 1, mizzen: 1, main: 1, course: 1, lateen: 1, size: 1.16, line: 1 }; // prettier-ignore
 
+/**
+ * As soon as nothing holds her pole any more it shoots up out of the first hole, flag, barrel and all: one sees it from all
+ * over the map, and still nobody knows what it is. So far up (of what she has in all), and in so long (s).
+ */
+const SPRINGS = { up: 0.46, long: 0.7 };
+/** So long after its last piece landed: how far her pole is up as she lies (0 to 1). */
+export const sprungAt = (t: number): number => SPRINGS.up * past(part(t, 0, SPRINGS.long), 2.2);
+
 /** How long it takes from the last thing out until she stands there with everything up (s). */
 export const POPS = 5.2;
 
@@ -46,9 +54,12 @@ const smooth = (k: number): number => k * k * (3 - 2 * k);
 /** There, a little past it, and back. */
 const past = (k: number, by = 1.6): number => (k <= 0 ? 0 : 1 + (by + 1) * (k - 1) ** 3 + by * (k - 1) ** 2);
 
-/** So long after the last thing came out (s): she shivers, comes up like a cork, and everything folded unfolds. */
-export function lieAt(t: number): Lie {
-  if (t <= 0) return LAIN;
+/**
+ * So long after the last thing came out (s): she shivers, comes up like a cork, and everything folded unfolds. `pole`: how
+ * far that was up before.
+ */
+export function lieAt(t: number, pole = 0): Lie {
+  if (t <= 0) return pole ? { ...LAIN, top: pole } : LAIN;
   if (t >= POPS) return UP;
   const shiver = part(t, 0, 0.9) * (t < 0.9 ? 1 : 0);
   const rise = part(t, 0.9, 1.1);
@@ -61,7 +72,7 @@ export function lieAt(t: number): Lie {
     heel: mix(LAIN.heel, UP.heel, smooth(rise)) + wave,
     pitch: mix(LAIN.pitch, UP.pitch, past(rise)) + wave * 0.3,
     mid: past(part(t, 2, 0.45)),
-    top: past(part(t, 2.4, 0.55)),
+    top: mix(pole, 1, past(part(t, 2.4, 0.55))),
     mizzen: past(part(t, 2.25, 0.5)),
     main: past(part(t, 3.05, 0.7), 1),
     course: past(part(t, 3.45, 0.6), 1),

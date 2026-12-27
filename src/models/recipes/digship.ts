@@ -68,7 +68,8 @@ const recipe: Recipe = {
     { p: 'block', at: [0, 0, -2], o: { w: 5.5, d: 5, h: 4 } },
     { p: 'awning', at: [0, 3.5, -4.5], o: { w: 5.5, out: 1.75, drop: 0.75, stripes: 7 } },
     { p: 'door', at: [0, 0.1, -4.5], o: { w: 2.5, h: 2.75, top: 'round', glass: 'light', leaves: 2 } },
-    { p: 'digship_wheel', at: [0, 5.75, -3.25], o: { r: 1.5, turns: true, skin: 'wall_alt' } },
+    // (Her wheel, on her rail over it.)
+    { p: 'digship_wheel', at: [0, 6.5, -2.25], o: { r: 1.5, turns: true, skin: 'wall_alt' } },
 
     // The sea, as promised.
     {

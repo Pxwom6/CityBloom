@@ -18,6 +18,10 @@ From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/t
 - For tests and pictures any find can be had: `{ type: 'cheat', cheat: 'dig', find, state, free }`.
 - Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`). Tests: `tests/dig*.test.ts`,
   `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` (six of six in Chromium and in WebKit on the iMac).
+- **Run whole on the iMac, 27 December, 14:28**: the unit suite, 14,010 of 14,022 (1 skipped, 11 failed). Nine of the eleven were real and are mended, each run
+  again and green (stand-in games in tests that knew of no dig, Learn's towns at saves 35, what is for two must start by a step); `tests/park/haunted` and
+  `tests/park/teacups` only ran out of time on a full machine and pass alone. The suite hasn't been run whole since. The cross-browser test is green in
+  Chromium and WebKit; Firefox's engine isn't on the iMac (`xbrowser.yml` has it).
 
 ## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
 From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):

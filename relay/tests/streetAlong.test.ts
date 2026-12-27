@@ -104,6 +104,8 @@ describe('who hears of it', () => {
   it('hears no more of the job once they are out of the car and on the dodgems, and everybody hears of those', () => {
     const { clock, of, say } = desk();
     const job = { t: 'st', s: at(0), j: [0, 1] };
+    // (The third stands by, or would be told only now and then.)
+    say(3, { t: 'st', s: at(0) });
     say(1, job);
     say(2, rides(1));
     for (const id of [1, 2, 3]) of(id);

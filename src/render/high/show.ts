@@ -58,8 +58,8 @@ export const isFree = (table: number): boolean => table % 3 === 1;
 const WHO = { ring: 1000, sells: 2000, sits: 3000 };
 /** On foot nobody further off than this (m) is drawn. */
 const AWAY = 85;
-/** Its strings keep every flag, and the clock its numbers, for so much longer. */
-const KEEPS = { strings: 3.2, clock: 3 };
+/** Its strings keep every flag, the clock its numbers and the tables their chairs for so much longer. */
+const KEEPS = { strings: 3.2, clock: 3, tables: 1.5 };
 /** Seen from this far, by how far the camera is: all of it, its people, their arms, and the small things that move (m). */
 const FAR = { all: 2_600, people: 820, arms: 75, small: 170 };
 /** Something comes through: how near it is as each of them gets out of its way (m). */
@@ -301,7 +301,7 @@ export class HighEffects {
       }
       if (plan.busker) things.put(models.buskerBox(), thin.buskerBox(), plan.busker, plan.busker.yaw);
       const shades = models.SHADES.map((_, i) => [models.table(i), thin.table(i)] as const);
-      which.tables = plan.tables.map((t) => things.put(...shades[t.shade]!, t, t.yaw));
+      which.tables = plan.tables.map((t) => things.put(...shades[t.shade]!, t, t.yaw, 1, KEEPS.tables));
       this.tables = new Many(models.tableGeometry(), this.tints, plan.tables.length, 'high-tables');
       this.group.add(this.tables.mesh);
       this.aside = new Float32Array(plan.tables.length).fill(-1);
@@ -544,8 +544,10 @@ export class HighEffects {
         const own = hash2(i, 3, 17);
         const w = beat + own * 6.28;
         const dances = !still && own < 0.6;
+        // (Two or three jump for it; the others go up and down in their shoes.)
+        const up = dances ? Math.abs(Math.sin(w)) * (own < 0.12 ? 0.14 : 0.045) : 0;
         const [x, y, z] = [p.x + (p.aside.x - p.x) * gone, p.y + (p.aside.y - p.y) * gone, p.z + (p.aside.z - p.z) * gone]; // prettier-ignore
-        this.person(WHO.ring + i, x, y, z, p.yaw + (dances ? Math.sin(w * 0.5) * 0.3 : 0), shirt(i + 400), dances ? Math.abs(Math.sin(w)) * 0.12 : 0, size(i + 400), dances ? Math.sin(w) * 0.07 : 0); // prettier-ignore
+        this.person(WHO.ring + i, x, y, z, p.yaw + (dances ? Math.sin(w * 0.5) * 0.3 : 0), shirt(i + 400), up, size(i + 400), dances ? Math.sin(w) * 0.07 : 0); // prettier-ignore
       }
     }
     share(SHARE.stalls);

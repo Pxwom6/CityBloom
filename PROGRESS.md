@@ -1,6 +1,6 @@
 # PROGRESS
 
-## The High Street (branch `high-street`, 27 December 2026): the rules stand and are measured; the page, its looks and what one does there are written and have never run
+## The High Street (branch `high-street`, 27 December 2026): it stands, has been played by a finger and by two friends, and waits for its polish
 From `the-dig-2` (ad055732), for a later update (docs/plans/high-street.md, with what a closed street does to a town):
 - **One street a town, five steps** (`highStreet {step, seg?}`, step 0 gives it back): from the second on it is closed to cars. Which street, prices
   and undo in `src/sim/systems/highStreet.ts`, what closing does to the roads in `highWays.ts`, where a car is left at a house in `kerbs.ts`,
@@ -12,13 +12,18 @@ From `the-dig-2` (ad055732), for a later update (docs/plans/high-street.md, with
   `src/client/high.ts` (`game.high`); the `highStreets` query says why not and which streets would do.
 - **On foot** (e0108e82): `src/street/high/` (late part `highDown`, stub `src/street/highPart.ts`): lanterns, tables, fountain, stall, band, benches, noon.
   `StreetHost.settle(Stay)` is new: somebody stays put, sitting or standing, until they walk off. Test API `getHighStreet()` (`drawn`, `counter`).
-- Tests: `tests/highStreet.test.ts`, `highStreetFuzz.test.ts` (`SEED= RUNS= STEPS=`), `tests/lockstep/highSection.ts` (these ran), `highStreetPage`,
-  `highStreetShow`, `highStreetDown`, `bulldozeTool` (these haven't); probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
-- **Waits for a free iMac**, in this order: types and lint; those tests and their neighbours (festivals, match day, dig, street, road style, words, first
-  download); how long `highChoices` takes in a big city; the unit suite whole; the cross-browser test; then browsers: pictures by day and night on a phone held sideways,
-  an engine coming through, two friends at a stall, the cost in calls and triangles, how loud its noises are.
-- **What the town gains** (`src/sim/systems/highGains.ts`, `HIGH.gain`, `tests/highStreetGains.test.ts`) is written and not weighed: `highstreet.ts --months 9` over the
-  small towns again before it goes anywhere. Nothing in a town without one changes.
+- **Drawn in one call** (`src/render/high/standing.ts`, `thin.ts`): whatever stands still is one mesh, thin from far off; what an engine makes move leaves it
+  while it moves. A phone draws 7,300 to 8,400 triangles of it from the map (it was 41,600) and about 11,500 on foot, and whoever is within 11 m of the player
+  round and with a face besides (`Crowd.stroll(…, sits)`, `CloseBy.sits`: 2,200 triangles a head, the parks' cap of 40 for all).
+- **What a town gains** (`src/sim/systems/highGains.ts`, `HIGH.gain`), weighed in 23 small towns over nine months: people +0.4 % (give or take 0.5), mood +1.6 points
+  in 100, about $470 a month. Six balance cities without one are to the bit what they were.
+- Tests: `tests/highStreet*.test.ts` (rules, gains, page, looks, on foot, fuzz with `SEED= RUNS= STEPS=`), `bulldozeTool`, `tests/lockstep/highSection.ts`;
+  probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
+- **Looked at** in headless Chromium on the iMac's graphics, by day and night, from the map and on foot, sideways and upright: the card and its five steps, an engine coming through,
+  the fountain, a table, a stall, the band; and two friends at one table, one stall and the band.
+- **Not run yet**: the unit suite whole, the cross-browser test, WebKit, an e2e spec of its own in `e2e/` (the pictures' scripts aren't one), how loud its noises are, a real phone.
+- **To polish**: what lies on the stalls is plain boxes and balls, and dark under the awning; the cake on a table is discs with air between them; from right under
+  it the clock is out of the picture at noon; the one bench tried stood beside a stall, and the stall was offered instead.
 
 ## Something under the hill (branches `the-dig` and, with all of it, `the-dig-2`, 27 December 2026): five finds stand, each from the flag to the room
 From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):

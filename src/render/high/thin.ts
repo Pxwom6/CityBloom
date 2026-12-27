@@ -27,7 +27,7 @@ export const pole = (h: number): Made =>
 export const table = (shade: number): Made =>
   made((m) => {
     const c = SHADES[shade]!;
-    post(m, 0, 0, 0.07, 0, 2.3, INK.cream);
+    post(m, 0, 0, 0.07, 0, 2.3, c);
     m.frustum(0, 0, 0.42, 0.42, 0.66, 0.76, INK.cream, 4, false);
     const at = (i: number) => {
       const a = (i / 8) * Math.PI * 2;

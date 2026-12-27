@@ -4647,5 +4647,12 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *A friend's drum sounds on the next beat*: word of it takes a tenth of a second or two, and on the beat late is wrong and a beat later is right.
 - *Whoever sits in the fountain is put out as the siren comes*, before it goes down: nobody is ever under the street.
 - *The bulldozer asks before a piece of the High Street goes, by mouse as well*: five steps of it were paid for, and a click is quick.
+- *The townsfolk leave every third table free*: the nearest chairs are the first to be taken, and then there was never one for two friends.
+- *Each kind of people has its share of the phone's 54*: a long market had them all behind its stalls, and nobody sat, listened or strolled.
+- *Cars are off a street the moment it is paved*, also in a city that is paused: they stood about among the tables until somebody pressed play.
+- *One sits in the fountain with one's back to the rim*, feet to the fish: the other way round one's legs went through the stone.
+- *Whoever is within 11 m of the player has a face*, on a phone: the boxes that do from the map stood round the dog like furniture. Closer than that would show
+  them changing; further off costs 2,200 triangles a head for faces nobody can see.
+- *The street's name keeps out of its middle on the map*: there is the fountain.
 - *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
   are back it is worth what flags are worth, or the way round would be nobody's business.

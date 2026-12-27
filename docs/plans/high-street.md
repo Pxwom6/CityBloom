@@ -95,6 +95,12 @@ mostly less than that.
 -0.1 % (give or take 0.3), mood the same, mood of whoever lives on the street the same, to work 5 % longer (0 to 22 %). In these every plant gave five times its power and water, as if a mayor had kept up; left to themselves they
 had 0.5 % fewer people (give or take 0.6). A street with two shops would do here.
 
+**With what it brings** (`HIGH.gain`, all five steps, the same 23 towns and nine months, all power and water there): people +0.4 % (give or take 0.5) where
+closing alone gives -0.1 %, mood +1.6 points in 100 in the town and +2.8 on the street, land +1.2 points, about $470 a month. That is small, and was meant to
+be. Six mayors' cities of six years (careful, greedy, neglectful, two seeds) with no High Street in them are to the bit what they were before there was such a thing.
+
+**How long the page waits** for which streets would do: 4 to 27 ms in Town20k and the demo town (27,426) on a busy iMac.
+
 **One thing to know.** One town, whose only power plant was at its limit already, had longer power cuts with the street closed, and one person
 in eight left (the "money" lesson, six games out of six). Its works had grown a level more than with the street open and drew more power, and
 in these games nobody builds a second plant. With power enough the same town is as big either way (2,513 and 2,506).
@@ -160,10 +166,20 @@ In a city founded without "Step inside" none of this is offered, as nothing of t
 
 ## What a phone pays
 
-*Reckoned, not measured yet.* From above: some ten draw calls and 15,000 triangles for a street of 120 m, 33,000 for the longest there can be, and
-at most 54 people (150 on a good computer) in one of those calls. It draws nothing beyond 2.6 km, no tables beyond 1.4, no people beyond 800 m. On foot people near by are the
-street's own and count under its cap; a meal, a splash and the ring are a call each while they are there. The first download gets some words and a button; the looks come
-with the first High Street, and what there is to do there with the first walk.
+Measured on a phone's quality (`hunt-tmp`'s pictures, a street of 192 m with everything on it, 1,500 residents round it):
+
+| | As first built | Now |
+| --- | --- | --- |
+| From the map by day | 41,600 triangles, 11 calls | 7,300 to 7,700, 4 to 7 |
+| From the map by night | 41,600, 13 | 8,400, 9 |
+| On foot, along it | 41,700, 18 | FOOT |
+
+Whatever stands still is one mesh (`Standing`) that draws each thing thin until one is near it (15 m on a phone); tables, bollards and the fountain are
+drawn by themselves only while an engine makes them move; nobody has arms from far off. At most 54 people (150 on a good computer), each kind with its share: round
+the dog, behind the stalls, at the tables, and whoever is left strolls. On foot whoever is within 11 m of the player (26 on a good computer) is drawn by
+the street, round and with a face: that is 2,200 triangles a head, as in the parks, and the parks' own cap of 40 holds for them all. Nothing is drawn beyond 2.6 km, and nobody beyond 820 m.
+A meal, a splash and the ring are a call each while they are there. The first download gets some words and a button; the looks come with the first High Street,
+and what there is to do there with the first walk.
 
 ## What the page knows of a closed street
 
@@ -184,8 +200,7 @@ and go down for an engine.
 ## In what order
 
 1. The rules, measured. Done.
-2. What the page knows, how it looks, its card. Written, not run.
-3. On foot. Written, not run.
-4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured.
-5. What the town gains. Written, not weighed: the 23 small towns once more, nine months with and without, and Town20k for a year. If more than about two people
-   in a hundred come for it, the figures in `HIGH.gain` come down.
+2. What the page knows, how it looks, its card. Done.
+3. On foot. Done.
+4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. LOOKED
+5. What the town gains. Weighed (above): small, so the figures in `HIGH.gain` stay.

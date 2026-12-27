@@ -7,7 +7,7 @@ import { Army } from '../src/render/dig/army';
 import { brushed, GENERAL, GNOMES, HOBBIES, tall } from '../src/render/dig/gnomes';
 import { toCity, toLot } from '../src/render/dig/hole';
 import { DEEPEST, floorAt } from '../src/render/dig/pit';
-import type { DigEffects } from '../src/render/dig/show';
+import { makeRoom, type DigEffects } from '../src/render/dig/show';
 import { nextPiece, standBy } from '../src/render/dig/where';
 import type { CivicData } from '../src/sim/protocol';
 import { Brushing, crumbsOf } from '../src/street/dig/brushing';
@@ -66,6 +66,29 @@ function bent(state: number, view: keyof typeof VIEWS, free = 0) {
   };
   return { lens, army, pit, sent, wait, camera, street };
 }
+
+describe('the diggers, when somebody comes with a brush', () => {
+  const past = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+  it('stand beyond it as one looks at it, and walk round as one does', () => {
+    let at = makeRoom(null, 0.4, 0);
+    for (const a of at) expect(past(a, 0.4)).toBeLessThan(1);
+    // Once round it, the view on the other side each time: never in front of it for long, and never at a run.
+    for (let k = 0; k < 900; k++) {
+      const behind = 0.4 + (k / 900) * Math.PI * 2;
+      const next = makeRoom(at, behind, 1 / 30);
+      next.forEach((a, i) => {
+        expect(past(a, at[i]!)).toBeLessThan(1 / 30 + 1e-9);
+        expect(past(a, behind)).toBeLessThan(1.1);
+      });
+      expect(past(next[0]!, next[1]!)).toBeGreaterThan(0.6);
+      at = next;
+    }
+    // Turned about in a moment, they are out of the way again within three seconds.
+    for (let k = 0; k < 90; k++) at = makeRoom(at, 0.4 + Math.PI, 1 / 30);
+    for (const a of at) expect(past(a, 0.4 + Math.PI)).toBeLessThan(1);
+  });
+});
 
 describe('a brush in the hand', () => {
   it('has crumbs enough to rub at every piece, and no more than a phone can draw', () => {

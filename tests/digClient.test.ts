@@ -115,6 +115,19 @@ describe('the flag', () => {
     expect(query).toHaveBeenCalledTimes(2);
   });
 
+  it('is up again at once when the hole is taken back, in a city that stands still, and not told of again', async () => {
+    const { dig, game, world, query, go } = page([A]);
+    await go(1);
+    world.civics.set(3, { x: 100, z: 200, def: 'dig', dig: {} });
+    await go(0);
+    expect(dig.spot).toBeNull();
+    world.civics.clear();
+    await go(0);
+    expect(dig.spot).toBe(A);
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(game.notice).toHaveBeenCalledTimes(1);
+  });
+
   it('is not told of again when the same city is opened another day', async () => {
     const first = page([A]);
     await first.go(1);

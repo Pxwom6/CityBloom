@@ -55,7 +55,7 @@ thought.").
 | | |
 | --- | --- |
 | **A road or a zone across the pit** | Refused or asked about like any building in the way. |
-| **Bulldozed** | It asks first. The hole is filled in, no money comes back ("Nobody buys a hole"), and what is down there stays down there: the flag is back next morning, and digging begins from the start. |
+| **Bulldozed** | It asks first. The hole is filled in, no money comes back ("Nobody buys a hole"), and what is down there stays down there: the flag is up again at once, and digging begins from the start. |
 | **Undo** | Takes back the digging and the money, as long as nothing has come out of the ground since (a minute and a half at 1×, less as it goes on). After that: "That building has changed since." |
 | **Moved** | "You can't move a hole. We tried." The hall can be moved, like any building. |
 | **Rain, a flood, a quake** | It waits until it is dry and mended. |

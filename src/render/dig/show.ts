@@ -25,8 +25,8 @@ import type { LifeFrame } from '../life';
 import type { TerrainRenderer } from '../terrain';
 import { Army, type ArmyCost } from './army';
 import { brushed, GNOMES } from './gnomes';
-import { cutLawn, Hole, toCity, type Seat } from './hole';
-import { pathTo } from './path';
+import { cutLawn, Hole, toCity, toLot, type Seat } from './hole';
+import { pathTo, type Path } from './path';
 import { cellsOf, DEEPEST, floorAt, FLOORS, LAMPS, pitModel, RIM, SCAFFOLD } from './pit';
 import { Soup } from './soup';
 
@@ -66,7 +66,7 @@ export class DigEffects {
   army: Army | null = null;
   at: Seat | null = null;
   private hole: Hole | null = null;
-  private path: Mesh | null = null;
+  private path: Path | null = null;
   private readonly models = new Map<number, ModelData>();
   private readonly crowd = new Crowd(8, 0);
   private readonly flag = flagStuff();
@@ -78,6 +78,9 @@ export class DigEffects {
   private camera: PerspectiveCamera | null = null;
   private time = 0;
   private tick = 0;
+  /** Seconds since the last frame; and where two diggers stand who make room for a player: round which gnome. */
+  private dt = 0;
+  private room: { gnome: number; at: readonly number[] } | null = null;
   /** Seconds the diggers have been at it: it stands still in a paused city. */
   private clock = 0;
 
@@ -109,14 +112,11 @@ export class DigEffects {
     const at = pit && { x: pit.x, y: pit.y, z: pit.z, yaw: buildingYaw(pit) };
     const was = this.at;
     const same = at && was && at.x === was.x && at.y === was.y && at.z === was.z && at.yaw === was.yaw;
-    if (this.path) {
-      this.group.remove(this.path);
-      this.path.geometry.dispose();
-      (this.path.material as MeshLambertMaterial).dispose();
-    }
+    this.grown();
     const c = pit ?? [...this.world.civics.values()].find((o) => o.dig);
     this.path = c ? pathTo(this.world, c) : null;
-    if (this.path) this.group.add(this.path);
+    if (this.path) this.group.add(this.path.mesh);
+    this.world.ground.bare = this.path?.on ?? null;
     if (!same || pit?.dig!.state !== this.pit?.dig!.state) this.dug(pit, at);
     else this.army?.set(pit!.dig!.free);
     this.pit = pit;
@@ -153,7 +153,7 @@ export class DigEffects {
     this.bulbs.hang(lamps.map(([x, z]) => ({ ...toCity(at!, x, z), y: at!.y + 3.12, c: glow, r: 1.5 })));
     this.pools.lay(
       lamps.map(([x, z]) => {
-        const p = toCity(at!, x + (mx - x) * 0.55, z + (mz - z) * 0.55);
+        const p = toCity(at!, x + (mx - x) * 0.42, z + (mz - z) * 0.42);
         return { ...p, y: at!.y + c1 + 0.12, c: warm, r: state > 2 ? 17 : 9 };
       }),
     );
@@ -164,6 +164,7 @@ export class DigEffects {
     if (this.asked) this.again();
     const dt = Math.min(0.1, Math.max(0, f.time - this.time));
     this.time = f.time;
+    this.dt = dt;
     if (f.tick !== this.tick) this.clock += dt;
     this.tick = f.tick;
     this.army?.update(dt, f.camera);
@@ -242,10 +243,17 @@ export class DigEffects {
         // Two of them bent over it, one on each side; for a player with a brush they make room, and look on.
         const p = toCity(at, g.x, g.z);
         const guest = closeBy.on && Math.hypot(p.x - closeBy.x, p.z - closeBy.z) < 14;
+        const eye = toLot(at, f.camera.position.x, f.camera.position.z);
+        const behind = Math.atan2(eye.z - g.z, eye.x - g.x) + Math.PI;
+        const known = guest && this.room?.gnome === e.gnome ? this.room : null;
+        this.room = guest ? { gnome: e.gnome, at: makeRoom(known?.at ?? null, behind, this.dt) } : null;
         for (const s of [-1, 1]) {
           const id = s < 0 ? 0 : 1;
-          if (guest) put(id, g.x + s * 1.7, g.z + 1.5, Math.atan2(1.5, -s * 1.7));
-          else put(id, g.x + s * 0.95 * g.size, g.z - 0.75, AWAY + s * 0.75, 0.32 + 0.16 * Math.sin(t * 5 + s)); // prettier-ignore
+          if (this.room) {
+            const a = this.room.at[id]!;
+            const far = 1.9 * g.size;
+            put(id, g.x + Math.cos(a) * far, g.z + Math.sin(a) * far, Math.atan2(Math.sin(a), -Math.cos(a)));
+          } else put(id, g.x + s * 0.95 * g.size, g.z - 0.75, AWAY + s * 0.75, 0.32 + 0.16 * Math.sin(t * 5 + s)); // prettier-ignore
         }
         // One goes to and fro on the way down.
         const [u, v0, v1] = [cellAt(state).u, cellAt(state).v0, cellAt(state).v1];
@@ -270,11 +278,36 @@ export class DigEffects {
     crowd.end(this.clock);
   }
 
+  /** No path any more. */
+  private grown(): void {
+    const { path } = this;
+    if (!path) return;
+    this.group.remove(path.mesh);
+    path.mesh.geometry.dispose();
+    (path.mesh.material as MeshLambertMaterial).dispose();
+    this.path = this.world.ground.bare = null;
+  }
+
   dispose(): void {
+    this.grown();
     this.army?.dispose();
     this.hole = null;
     this.world.ground.holes = [];
   }
+}
+
+/**
+ * Where the two of them stand round a lump that a player has come to (radians, on the lot): beyond it as one looks at
+ * it, one to either side, so that nobody is in the way of a brush. Whoever walks round it has them walk round too.
+ */
+export function makeRoom(was: readonly number[] | null, behind: number, dt: number): readonly number[] {
+  return [-1, 1].map((s, k) => {
+    if (!was) return behind + s * 0.62;
+    const off = Math.atan2(Math.sin(was[k]! - behind), Math.cos(was[k]! - behind));
+    const [lo, hi] = s < 0 ? [-0.95, -0.35] : [0.35, 0.95];
+    const to = Math.max(lo, Math.min(hi, off));
+    return was[k]! + Math.max(-dt, Math.min(dt, to - off));
+  });
 }
 
 /** Which piece the diggers are at: the last there is (`digHour`). */

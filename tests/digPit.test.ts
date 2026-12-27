@@ -1,7 +1,11 @@
-import { BufferAttribute, BufferGeometry, Color } from 'three';
+import { Box3, BufferAttribute, BufferGeometry, Color } from 'three';
 import { describe, expect, it } from 'vitest';
+import { DrawnGround } from '../src/client/drawnGround';
+import type { ClientWorld } from '../src/client/world';
 import { DIG, FINDS, PIT_STATES } from '../src/data/dig';
+import { HEIGHT_RES } from '../src/data/world';
 import { SURF_CAR } from '../src/render/assets/builder';
+import { buildingYaw } from '../src/render/buildings';
 import {
   brushed,
   crust,
@@ -18,8 +22,10 @@ import {
   tall,
 } from '../src/render/dig/gnomes';
 import { cutLawn, Hole, toCity, toLot } from '../src/render/dig/hole';
+import { pathTo } from '../src/render/dig/path';
 import { cellsOf, DEEPEST, FLOORS, floorAt, pitModel, RIM } from '../src/render/dig/pit';
 import { Soup } from '../src/render/dig/soup';
+import type { CivicData } from '../src/sim/protocol';
 import type { Place } from '../src/street/place';
 import { Standing } from '../src/street/place';
 import { ShutIn } from '../src/street/shutIn';
@@ -151,6 +157,51 @@ describe('the hole', () => {
       expect(go(u, way.z1 + 0.6), `back in ${s}`).toBeLessThan(0.3);
       expect(go(u, -DIG.d / 2 + 0.2), `up out of ${s}`).toBeLessThan(0.3);
       expect(w.y).toBeGreaterThan(-0.1);
+    }
+  });
+});
+
+describe('the path to one behind the houses', () => {
+  /** A street along z = 300, five metres to its kerb, and a dig whose front is so far from it. */
+  const lies = (far: number, def = 'dig', state = 2) => {
+    const ground = new DrawnGround(new Float32Array(HEIGHT_RES * HEIGHT_RES).fill(5), () => 5);
+    const world = {
+      ground,
+      netState: { segments: new Map([[4, { type: 'street' }]]) },
+      net: {
+        nearestSegment: (p: { x: number; z: number }) => ({ seg: 4, x: p.x, z: 300, d: Math.abs(p.z - 300) }),
+        halfWidth: () => 5,
+      },
+    } as unknown as ClientWorld;
+    const at = { x: 400, y: 5, z: 300 + far + DIG.d / 2, angle: 0 };
+    // (Its front is to the road.)
+    const side = [1, -1].find((side) => Math.cos(buildingYaw({ ...at, side })) > 0.99)!;
+    return pathTo(world, {
+      ...at,
+      side,
+      id: 9,
+      def,
+      dig: { find: 'gnomes', state, free: 0 },
+    } as unknown as CivicData);
+  };
+
+  it('is there when the road is not beside it, from the kerb to the way down, and nothing grows on it', () => {
+    expect(lies(9)).toBeNull();
+    for (const def of ['dig', 'dighall']) {
+      const path = lies(60, def)!;
+      const box = new Box3().setFromBufferAttribute(
+        path.mesh.geometry.getAttribute('position') as BufferAttribute,
+      );
+      expect(box.min.z).toBeLessThan(306);
+      expect(box.max.z).toBeGreaterThan(355);
+      expect(box.max.x - box.min.x).toBeLessThan(def === 'dig' ? 18 : 6);
+      expect(path.on(400, 290)).toBe(false);
+      // Somewhere across it at every step of the way there is path, and four metres off there is none.
+      for (let z = 308; z < 356; z += 4) {
+        const at = Array.from({ length: 121 }, (_, k) => 385 + k * 0.25).filter((x) => path.on(x, z));
+        expect(at.length, `${def} at ${z}`).toBeGreaterThan(5);
+        expect(at.at(-1)! - at[0]!).toBeLessThan(4);
+      }
     }
   });
 });

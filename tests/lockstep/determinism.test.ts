@@ -97,9 +97,14 @@ describe('the cross-browser determinism script', () => {
   // Something under the hill: a flag on most land there is, a pit dug by hand and by the diggers, and its hall.
   it('the dig section finds a place, digs in it, takes a state back and puts a hall over it', () => {
     const lines = run().dig;
-    const flags = lines.slice(0, 4);
+    const zoned = lines.filter((l) => /^\w+, zoned /.test(l));
+    const flags = lines.filter((l) => /^(coast|lakes|highlands|river) /.test(l));
+    expect(flags).toHaveLength(4);
     expect(flags.filter((l) => !l.endsWith('null')).length, flags.join()).toBeGreaterThan(2);
-    expect(lines[3]).toMatch(/^river \{/);
+    expect(flags[3]).toMatch(/^river \{/);
+    // (With every lot wanted for something it stands on one of them, or behind.)
+    expect(zoned).toHaveLength(3);
+    for (const l of zoned) expect(l).toMatch(/"on":"(lot|field)"\}$/);
     expect(lines.filter((l) => / dig .*"state":2/.test(l))).toHaveLength(3);
     expect(lines.at(-2)).toMatch(/ dighall \{"find":"gnomes","state":5,"free":0\}/);
     const [loaded, kept] = lines.at(-1)!.split(' ');

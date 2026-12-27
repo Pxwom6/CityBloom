@@ -41,6 +41,8 @@ export class DrawnGround implements Ground {
   private readonly between = new Map<number, number>();
   /** Where it is cut open: none, in most cities. */
   holes: readonly GroundHole[] = [];
+  /** Trodden bare there: no grass grows on it. Nowhere, in most cities. */
+  bare: ((x: number, z: number) => boolean) | null = null;
 
   constructor(
     private heights: Float32Array,

@@ -4,6 +4,7 @@ import { digTown } from './digTown';
 import { fingers, insets, nothingCovered, ownersPhone } from './phone';
 import { net, player } from './rides';
 import { openTown } from './smallTown';
+import { settings } from './ui';
 
 /**
  * Something under the hill (docs/plans/the-dig.md), played: a finger on the flag, the first hole paid for, down into it,
@@ -59,7 +60,8 @@ for (const orient of ['landscape', 'portrait'] as const) {
     }) => {
       test.setTimeout(500_000);
       const errs = watchErrors(page);
-      await openTown(page, digTown());
+      // (With no sheet open: held sideways the Build one lies over the middle of the map.)
+      await openTown(page, digTown(), false);
       const at = await flag(page);
       const finger = await fingers(page);
       await finger.tap(at);
@@ -79,8 +81,15 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect(act).toHaveText(/Brush/, { timeout: 60_000 });
       await finger.tap(await middle(page, 'street-offer'));
       await expect(page.getByTestId('brush-said')).toHaveText('Rub the earth off');
-      await expect(page.getByTestId('street-pad')).toHaveCount(0);
       const w = page.viewportSize()!.width;
+      // (The whole picture is the brush's: nobody walks off by rubbing where the stick was.)
+      const under = await page.evaluate(() =>
+        [0.2, 0.5, 0.8].map((x) => {
+          const e = document.elementFromPoint(innerWidth * x, innerHeight * 0.62);
+          return e?.closest('[data-testid]')?.getAttribute('data-testid');
+        }),
+      );
+      expect(under).toEqual(['brush-pad', 'brush-pad', 'brush-pad']);
       const stroke = (y: number, back: boolean) =>
         finger.drag(back ? [{ x: w * 0.8, y }, { x: w * 0.2, y }] : [{ x: w * 0.2, y }, { x: w * 0.8, y }], 8); // prettier-ignore
       for (let k = 1; k <= 3; k++) {
@@ -115,7 +124,7 @@ test('by a mouse and by the space bar, and Escape gets up before it leaves the s
   await page.getByTestId('dig-down').click();
   await expect.poll(async () => (await down(page))?.phase, { timeout: 120_000 }).toBe('on');
   await expect(page.getByTestId('street-offer')).toHaveText(/Brush/, { timeout: 60_000 });
-  await page.keyboard.press('e');
+  await page.keyboard.press('g');
   await expect(page.getByTestId('brush')).toBeVisible();
   await page.keyboard.down('Space');
   await expect.poll(async () => (await seen(page)).brush?.out ?? 0, { timeout: 60_000 }).toBeGreaterThan(0);
@@ -148,6 +157,8 @@ test('two friends: what one of them brushes free is free for both', async ({ bro
   const { invite } = (await net(ada))!;
   const sam = await player(browser, 'Sam', 3, true);
   errs.push(watchErrors(sam));
+  // (He has walked before: a newcomer's thumbs are shown the way first, and the buttons come after.)
+  await settings(sam, { streetCard: true });
   await sam.goto(`./?join=${invite}`);
   await playing(sam);
   await expect.poll(async () => (await seen(sam)).pit?.dig.state, { timeout: 60_000 }).toBe(1);

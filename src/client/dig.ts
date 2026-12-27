@@ -43,6 +43,8 @@ export class DigClient {
     const { world } = game;
     if (this.pit) {
       void DIG_PART.load();
+      // (Taken back, or filled in: what is down there is still down there, and the flag is up again at once.)
+      this.due = 0;
       return this.stand(null);
     }
     if (game.mode !== 'play' || game.readOnly || !isOpen(world, DIG.from)) return this.stand(null);

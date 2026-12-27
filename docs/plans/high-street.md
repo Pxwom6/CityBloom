@@ -31,7 +31,7 @@ The first step is worth having by itself, and costs nobody their way to work.* G
 ## A street closed to cars
 
 This was the risk, and is what has been built: `src/sim/systems/highStreet.ts` (which street, its steps),
-`highWays.ts` (what closing it does), figures in `src/data/highStreet.ts`.
+`highWays.ts` (what closing it does to the roads), `kerbs.ts` (where a car is left), figures in `src/data/highStreet.ts`.
 
 **Which street.** The piece somebody points at, and what goes on from it by the same name, 60 to 260 m in all: a street, avenue or
 boulevard on the ground, joined to the highway, with three shops on it. Every "no" says why, and most say what to do:
@@ -53,7 +53,7 @@ boulevard on the ground, joined to the highway, with three shops on it. Every "n
 - **Buses** go round, and no stop can be put on it.
 - **Fire engines, ambulances, patrol cars and dustcarts drive in**, to every door, as fast as ever; the tables hop aside.
   *Kept out, there would be houses that nobody comes to. At a walk, as first built, whoever lived there was as good as
-  further from the fire station and the clinic, and in 23 small towns they were gloomier for it, about two in a hundred; so
+  further from the fire station and the clinic, and in 23 small towns their mood was about two points in a hundred lower for it; so
   the walk went.* A dustcart doesn't take it for a short cut; an engine on a call may.
 - **Children and dogs** walk along it as fast as ever.
 
@@ -62,7 +62,7 @@ behind it, turns an arrow, or a flood takes it, cars drive along the High Street
 round, and then it closes by itself. *A rule that forbade each of those would have had to forbid a flood.*
 
 **Undo, bulldozer, friends.** Every step can be undone and redone. A piece bulldozed is gone from it, all of them and the
-town has none. A road built across leaves two halves of it. Two friends who press at the same moment pay once ("That is
+town has none. A road built across, or a piece gone from the middle, leaves two halves of it, each with corners of its own. Two friends who press at the same moment pay once ("That is
 paid for already"), and a step can't be undone from under the next one that a friend has paid for. Big projects is the permission.
 None in challenges, in scenarios while they are played, in matches or on a map. Saves 38, protocol 19 (37 and 18 are the
 mayor's house's: whichever goes out first renumbers the other); a town without one saves, hashes and plays as before.
@@ -71,7 +71,38 @@ mayor's house's: whichever goes out first renumbers the other); a town without o
 
 `npx tsx scripts/dev/highstreet.ts <saves> --all` closes each street that could be one, on its own.
 
-RESULTS
+Every street that could be one, closed on its own, and the town's journeys worked out afresh with everybody going round:
+
+| | A river town, 2,178 (`v21-river`) | Town20k, 21,134 | Legacy without rail, 24,780 |
+| --- | --- | --- | --- |
+| Streets that could be one | 2 | 3 | 53 |
+| Houses cut off, without an engine, a dustcart or cover | 0 | 0 | 0 |
+| People out of work for it, cars left on the street | 0 | 0 | 0 |
+| To work, on average | 99 s, +4 to +15 | 175 s, +2 to +9 | 761 s, -3 to +26, +6 on average |
+| A lorry to anywhere | 78 s, +1 to +16 | 134 s, -18 to +6 | 917 s, -18 to +7 |
+| A lorry to that street | +18 to +55 s | +1 to +60 s | +6 to +68 s |
+| An engine to that street | the same | the same | the same |
+| Buses, once round | none there | none there | 948 s, +2 to +73 |
+| A year played on, residents (open, closed) | 2,228, 2,263 | 21,630, 21,551 | 25,044, 25,082 |
+
+A big town swings by itself: Town20k, measured four times over with nothing closed, had 165 to 203 s to work. What a closed street adds is
+mostly less than that.
+
+**Nine months in 23 small towns** (1,500 to 3,100 residents; the same town open and closed, `Saves/legacy`, lessons, scenarios): people
+-0.1 % (give or take 0.3), mood the same, mood of whoever lives on the street the same, to work 5 % longer (0 to 22 %). In these every plant gave five times its power and water, as if a mayor had kept up; left to themselves they
+had 0.5 % fewer people (give or take 0.6). A street with two shops would do here.
+
+**One thing to know.** One town, whose only power plant was at its limit already, had longer power cuts with the street closed, and one person
+in eight left (the "money" lesson, six games out of six). Its works had grown a level more than with the street open and drew more power, and
+in these games nobody builds a second plant. With power enough the same town is as big either way (2,513 and 2,506).
+
+**Where the rule says no.** Closed all the same, the streets it refuses for the way round made the way to work 10 to 190 % longer. It hardly
+says so in a town under 15,000; in Town20k it says so of 39 pieces of street in 88. There a mayor widens the road behind first, as the "no" says
+(in the demo town that was two avenue pieces and $3,211). Of 15 saved towns with the 3,000 residents it takes, 14 have a street for it;
+the other has no street with three shops on it.
+
+**Is it worth it?** Yes. The fallback was a street that only looks like one, with the cars still on it. It isn't needed: nobody can be cut off
+by it, nobody has to look after it, and people hardly drive further.
 
 ## What a phone pays
 

@@ -1,5 +1,17 @@
 # PROGRESS
 
+## The High Street (branch `high-street`, 27 December 2026): the rules stand, nothing is drawn yet
+From `the-dig-2` (ad055732), for a later update (docs/plans/high-street.md, with what a closed street does to a town):
+- **One street a town, five steps** (`highStreet {step, seg?}`, step 0 gives it back): from the second on it is closed to cars. Which street, prices
+  and undo in `src/sim/systems/highStreet.ts`, what closing does to the roads in `highWays.ts`, where a car is left at a house in `kerbs.ts`,
+  figures in `src/data/highStreet.ts`. Permission `projects`; none in challenges, scenarios while they are played, matches and maps.
+- **Saves 38, protocol 19** (36/17 are the dig's, 37/18 the mayor's house's; the migrations to 37 and 38 change nothing).
+- Tests: `tests/highStreet.test.ts`, `highStreetFuzz.test.ts` (`SEED= RUNS= STEPS=`), `tests/lockstep/highSection.ts`; probe
+  `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
+- **Measured** in three saved towns and, nine months on, in 23 small ones: nobody cut off, nobody out of work, about 5 % longer to work.
+- **Not yet**: the page (drawing, cars, driving oneself, jobs and the inspector don't know a closed street; the plan lists the files), the button, what
+  the town gains, the looks. **Waits for a free iMac**: the unit suite whole, and the cross-browser test in all three.
+
 ## Something under the hill (branches `the-dig` and, with all of it, `the-dig-2`, 27 December 2026): five finds stand, each from the flag to the room
 From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):
 - **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,

@@ -115,21 +115,23 @@ export function highWays(net: Roads, g: RoadGraph, hub?: number): HighWays | nul
   const good = ends.filter((u) => come?.has(u) && reached(g, u, [home!], shut).size);
   // Outwards from the corners along the street, on foot.
   const walks = new Map<number, { node: number; walk: number }>();
-  for (const u of good.length ? good : ends) walks.set(g.ids[u]!, { node: u, walk: 0 });
   const pieces = [...shut].sort((a, b) => a - b).map((id) => net.st.segments.get(id)!);
-  for (let again = true; again;) {
-    again = false;
-    for (const p of pieces) {
-      const long = net.curve(p.id).length;
-      for (const [x, y] of [
-        [p.a, p.b],
-        [p.b, p.a],
-      ] as const) {
-        // prettier-ignore
-        const from = walks.get(x);
-        if (!from || from.walk + long >= (walks.get(y)?.walk ?? Infinity) - 1e-6) continue;
-        walks.set(y, { node: from.node, walk: from.walk + long });
-        again = true;
+  // (Then the same for a half of it that has only the others: cut off from the highway, its people still drive about.)
+  for (const some of [good, ends]) {
+    for (const u of some) if (!walks.has(g.ids[u]!)) walks.set(g.ids[u]!, { node: u, walk: 0 });
+    for (let again = true; again;) {
+      again = false;
+      for (const p of pieces) {
+        const long = net.curve(p.id).length;
+        for (const [x, y] of [
+          [p.a, p.b],
+          [p.b, p.a],
+        ] as const) {
+          const from = walks.get(x);
+          if (!from || from.walk + long >= (walks.get(y)?.walk ?? Infinity) - 1e-6) continue;
+          walks.set(y, { node: from.node, walk: from.walk + long });
+          again = true;
+        }
       }
     }
   }

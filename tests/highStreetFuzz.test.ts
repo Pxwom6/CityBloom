@@ -80,7 +80,8 @@ function traffic(sim: Sim): void {
   for (const v of sim.state.traffic.values()) expect(Number.isFinite(v)).toBe(true);
   for (const id of shut) expect(sim.state.traffic.get(id) ?? 0).toBe(0);
   for (const t of sim.tripSamples)
-    for (const l of [...t.legs, ...(t.back ?? [])]) expect(shut.has(l.seg)).toBe(false);
+    for (const l of [...t.legs, ...(t.back ?? [])])
+      expect(shut.has(l.seg), `${JSON.stringify(t)} over ${[...shut].join()}`).toBe(false);
   for (const l of sim.lines()) expect(Number.isFinite(l.loopTime)).toBe(true);
   for (const b of sim.state.buildings.values())
     for (const v of [b.commute, b.shop, b.employed, b.pop]) expect(Number.isFinite(v)).toBe(true);
@@ -148,6 +149,7 @@ const towns: Record<string, () => Uint8Array> = {
 };
 /** Runs that once found something: a corner one can drive to and never leave. */
 const FOUND: Record<string, [string, number][]> = {
+  'the tests’ own town': [['the tests’ own town-dusk25', 140]],
   Ashton: [['Ashton-long10', 140]],
   'the coast, 34': [['the coast, 34-long23', 140]],
 };

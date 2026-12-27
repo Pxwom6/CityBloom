@@ -4615,3 +4615,21 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   its hiss couldn't be heard on a phone.
 - *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
 - *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.
+
+## The High Street (docs/plans/high-street.md)
+
+- *Engines and dustcarts drive into a closed street*: kept out, there would be houses that nobody comes to. They go as fast as ever: at a walk,
+  as first built, whoever lived there was as good as further from the fire station and the clinic, and was gloomier for it in 23 small towns.
+- *Closed only as long as there is a way round, and worked out afresh with every road*: a rule against each thing that could take the way round
+  away would have had to forbid a flood. So nobody can be trapped, and there is nothing to mend.
+- *The street says no before it is paid for when the way round would jam or is a long one*: in Town20k some streets made the way to work three
+  times as long. The "no" names the road to widen, because that is what a mayor can do about it.
+- *A car is left at the nearest corner one can also drive home from*, not the nearest: with an arrow behind it, one could get there and never leave.
+- *What a street would do is worked out from the roads as they are, never from the page's kept costs*: a friend whose page has looked at the traffic
+  map and one whose hasn't would otherwise come to two answers.
+- *The step is one number for the whole town, and undone only while nothing came after it*: a friend who has paid for the market can't have the
+  street opened to cars from under it, and two who press at once pay once.
+- *Stops, trams and stations aren't moved for the player*: it would move the houses' way to work without a word.
+- *One a town, from 3,000 residents, with three shops*: with four, one more of fifteen saved towns had no street for it.
+- *Given back, a quarter comes back*, as with whatever is bulldozed.
+- *A town without one saves, hashes and plays to the bit as before* (the peace, war and challenge goldens haven't moved).

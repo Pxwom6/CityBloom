@@ -172,7 +172,7 @@ Measured on a phone's quality (`hunt-tmp`'s pictures, a street of 192 m with eve
 | --- | --- | --- |
 | From the map by day | 41,600 triangles, 11 calls | 7,300 to 7,700, 4 to 7 |
 | From the map by night | 41,600, 13 | 8,400, 9 |
-| On foot, along it | 41,700, 18 | FOOT |
+| On foot, along it | 41,700, 18 | 11,900 to 12,200, 4 to 6, and 23 to 33 round people the street draws, the city's own among them |
 
 Whatever stands still is one mesh (`Standing`) that draws each thing thin until one is near it (15 m on a phone); tables, bollards and the fountain are
 drawn by themselves only while an engine makes them move; nobody has arms from far off. At most 54 people (150 on a good computer), each kind with its share: round
@@ -202,5 +202,5 @@ and go down for an engine.
 1. The rules, measured. Done.
 2. What the page knows, how it looks, its card. Done.
 3. On foot. Done.
-4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. LOOKED
+4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. Done, but that what came through by day was a dustcart, and by night a police car with its blue light: a fire engine there has yet to be seen.
 5. What the town gains. Weighed (above): small, so the figures in `HIGH.gain` stay.

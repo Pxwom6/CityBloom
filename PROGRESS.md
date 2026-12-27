@@ -13,13 +13,13 @@ From `the-dig-2` (ad055732), for a later update (docs/plans/high-street.md, with
 - **On foot** (e0108e82): `src/street/high/` (late part `highDown`, stub `src/street/highPart.ts`): lanterns, tables, fountain, stall, band, benches, noon.
   `StreetHost.settle(Stay)` is new: somebody stays put, sitting or standing, until they walk off. Test API `getHighStreet()` (`drawn`, `counter`).
 - **Drawn in one call** (`src/render/high/standing.ts`, `thin.ts`): whatever stands still is one mesh, thin from far off; what an engine makes move leaves it
-  while it moves. A phone draws 7,300 to 8,400 triangles of it from the map (it was 41,600) and about 11,500 on foot, and whoever is within 11 m of the player
+  while it moves. A phone draws 7,300 to 8,400 triangles of it from the map (it was 41,600) and about 12,000 on foot, and whoever is within 11 m of the player
   round and with a face besides (`Crowd.stroll(…, sits)`, `CloseBy.sits`: 2,200 triangles a head, the parks' cap of 40 for all).
 - **What a town gains** (`src/sim/systems/highGains.ts`, `HIGH.gain`), weighed in 23 small towns over nine months: people +0.4 % (give or take 0.5), mood +1.6 points
   in 100, about $470 a month. Six balance cities without one are to the bit what they were.
 - Tests: `tests/highStreet*.test.ts` (rules, gains, page, looks, on foot, fuzz with `SEED= RUNS= STEPS=`), `bulldozeTool`, `tests/lockstep/highSection.ts`;
   probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
-- **Looked at** in headless Chromium on the iMac's graphics, by day and night, from the map and on foot, sideways and upright: the card and its five steps, an engine coming through,
+- **Looked at** in headless Chromium on the iMac's graphics, by day and night, from the map and on foot, sideways and upright: the card and its five steps, a dustcart and a police car with its blue light coming through (no fire engine yet),
   the fountain, a table, a stall, the band; and two friends at one table, one stall and the band.
 - **Not run yet**: the unit suite whole, the cross-browser test, WebKit, an e2e spec of its own in `e2e/` (the pictures' scripts aren't one), how loud its noises are, a real phone.
 - **To polish**: what lies on the stalls is plain boxes and balls, and dark under the awning; the cake on a table is discs with air between them; from right under

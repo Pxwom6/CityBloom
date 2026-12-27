@@ -50,6 +50,10 @@
   text-wrap: balance;
   animation: stall-said 200ms ease-out;
 }
+/* (Who else is there stands beside one, and their number lay over what the customer says.) */
+.street-view:has(.stall-view) ~ .mates-over .mates-chip {
+  display: none;
+}
 .stall-hint {
   padding: 0.25rem 0.8rem;
   border-radius: var(--radius-pill);

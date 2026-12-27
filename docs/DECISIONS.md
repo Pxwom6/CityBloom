@@ -4653,6 +4653,7 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *One sits in the fountain with one's back to the rim*, feet to the fish: the other way round one's legs went through the stone.
 - *Whoever is within 11 m of the player has a face*, on a phone: the boxes that do from the map stood round the dog like furniture. Closer than that would show
   them changing; further off costs 2,200 triangles a head for faces nobody can see.
+- *Behind a counter the friends' number goes*: it lay over what the customer says, and the friend stands beside one.
 - *The street's name keeps out of its middle on the map*: there is the fountain.
 - *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
   are back it is worth what flags are worth, or the way round would be nobody's business.

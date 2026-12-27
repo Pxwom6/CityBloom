@@ -1,8 +1,10 @@
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { PIT_STATES, type FindId } from '../../data/dig';
 import { FIND_WORDS } from '../../data/digs/all';
 import { pitWords } from '../../data/digWords';
 import type { DigEffects } from '../../render/dig/show';
-import { nextPiece, piecesOf } from '../../render/dig/where';
+import { nextPiece, piecesOf, standBy } from '../../render/dig/where';
+import { digPrice, dugOut } from '../../sim/systems/dig';
 import type { Lens, StreetHost } from '../parts';
 
 /**
@@ -13,6 +15,15 @@ import type { Lens, StreetHost } from '../parts';
 
 /** The view leans in for so long (s); and what it says when a piece is out stands for so long before the next. */
 const LEAN = { in: 0.4, out: 0.3, rest: 1.7 };
+
+/**
+ * All of a hole is out: so long after the last word (s) there is the next one to be ordered from down there. The thumb that
+ * has just pressed "Next" in the same place has gone by then.
+ */
+const DIG_ON = 0.6;
+
+/** What a player has had out themselves, by the game they did it in: whoever has done it once is told no more how. */
+const KNOWN = new WeakMap<object, Set<FindId>>();
 
 /** Where the view would like to be, and what it looks at, in the lot's own metres. */
 export interface Sight {
@@ -42,6 +53,8 @@ export abstract class Bent implements Lens {
   private readonly look = new Quaternion();
   private set = false;
   private readonly whose: DigEffects['find'];
+  /** They have said to dig on: once there is the next hole they stand before what is in it. */
+  private onward = false;
   /** From where to where one looks, in the lot's own metres. */
   line: DigEffects['line'] = null;
 
@@ -94,7 +107,31 @@ export abstract class Bent implements Lens {
   /** What a finger does here, until they have had one out: whatever the diggers have done is no lesson. */
   get hint(): string | null {
     const d = this.effects.pit?.dig;
-    return d && !this.freed ? FIND_WORDS[d.find].doing.how : null;
+    if (!d || this.freed || KNOWN.get(this.street.game)?.has(d.find)) return null;
+    return FIND_WORDS[d.find].doing.how;
+  }
+
+  /** What the next hole costs, once this one is empty and the city can pay for it; null: there is none to be had here. */
+  get further(): number | null {
+    const d = this.effects.pit?.dig;
+    if (!d || !this.over || this.leaving || this.outFor < DIG_ON || !this.count.all) return null;
+    if (d.state >= PIT_STATES || !dugOut(d)) return null;
+    const { stats, options } = this.street.game.world;
+    const cost = digPrice(d);
+    return cost !== null && (options.sandbox || stats.treasury >= cost) ? cost : null;
+  }
+
+  /** On with it, from down there: the floor goes down under them, and they are told what there is to be seen of it now. */
+  async digOn(): Promise<void> {
+    const { street, effects } = this;
+    const pit = effects.pit;
+    if (!pit?.dig || this.further === null) return;
+    const { find, state } = pit.dig;
+    this.onward = true;
+    const r = await street.game.dispatch({ type: 'digOn', civic: pit.id });
+    this.onward &&= r.ok;
+    if (r.ok) street.sounds.play('wellDone');
+    street.say(r.ok ? pitWords(find, state + 1).digging : r.reason);
   }
 
   /** The next piece with earth on it; false: there is none. */
@@ -120,6 +157,8 @@ export abstract class Bent implements Lens {
     const pit = effects.pit;
     if (!pit?.dig || this.said) return;
     this.freed |= 1 << this.piece;
+    const known = KNOWN.get(street.game) ?? new Set();
+    KNOWN.set(street.game, known.add(pit.dig.find));
     effects.find?.set(pit.dig.free | this.freed);
     this.said = this.words() ?? 'It’s out!';
     street.sounds.play('liftDing', { pitch: 1.3, gain: 0.8 });
@@ -133,12 +172,17 @@ export abstract class Bent implements Lens {
   frame(dt: number): void {
     const pit = this.effects.pit?.dig;
     // (Filled in, or dug on: there is another pit there now.)
-    if (!pit || this.effects.find !== this.whose) return this.leave();
+    if (!pit || this.effects.find !== this.whose) {
+      if (this.onward && pit && this.effects.find) this.street.setDown(standBy(this.effects.pit!));
+      this.onward = false;
+      return this.leave();
+    }
     if (this.held && !this.said && this.lean > 0.9) this.byItself(dt);
     // Somebody else had it out first: that is as good.
     if (!this.said && !this.over && pit.free & (1 << this.piece)) this.out();
     if (!this.said || this.leaving) return;
     this.outFor += dt;
+    if (this.over && this.outFor >= DIG_ON && this.outFor - dt < DIG_ON) this.street.game.drawNow();
     if (!this.over && this.outFor > LEAN.rest) {
       this.next();
       this.street.game.drawNow();

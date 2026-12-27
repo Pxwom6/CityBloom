@@ -686,7 +686,7 @@ export class GameRenderer {
       const y = cam.y + dir.y * t;
       const z = cam.z + dir.z * t;
       const c = this.world.civicAt(x, z);
-      if (c && y <= c.y + (this.civics.heights.get(c.id) ?? 8) + 0.5) return { kind: 'civic', id: c.id };
+      if (c && y <= c.y + this.civics.topAt(c, x, z) + 0.5) return { kind: 'civic', id: c.id };
       const b = this.world.buildingAt(x, z, -0.5);
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5)
         return { kind: 'building', id: b.id };

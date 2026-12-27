@@ -3,6 +3,7 @@ import { RIB_WORDS } from '../../data/digs/bones';
 import { BonesShow, pieceAt } from '../../render/dig/bones';
 import { RIBS, ribAt } from '../../render/dig/bonesShape';
 import { DEEPEST, FLOORS, floorAt } from '../../render/dig/pit';
+import type { P } from '../../render/dig/soup';
 import type { DigEffects } from '../../render/dig/show';
 import type { Lens, Offer, StreetHost } from '../parts';
 import { Bent, type Sight } from './bent';
@@ -178,6 +179,24 @@ class Band implements FindPlay {
   }
 }
 
+/**
+ * Sideways the ribs go up through the left half of the picture, from the low notes to the high ones, and the right half is
+ * the band's: the digger with its brush at the top, the small one and the smaller one before it. From over the band's side
+ * of its back; a wider picture is nearer to it and lower (searched for by hand and by sums: tests/digBones.test.ts).
+ */
+function beside(aspect: number): Sight {
+  const wide = Math.min(1, Math.max(0, (aspect - 1.5) / 0.66));
+  const mix = (a: P, b: P) => a.map((v, k) => v + (b[k]! - v) * wide) as [number, number, number];
+  const at = new Vector3(...mix([0.3, 1.3, 0.8], [-2, -0.8, 0.8]));
+  const eye = new Vector3(...mix([8.6, 16.2, -0.2], [4.7, 13.1, 1.5]));
+  eye
+    .sub(at)
+    .multiplyScalar(Math.max(1, 1.45 / aspect))
+    .add(at);
+  for (const v of [eye, at]) v.y += DEEPEST;
+  return { eye, at };
+}
+
 /** Bent over its ribs, from above: from its hips up on a phone held upright, from left to right on anything wider. */
 export class Playing extends Bent {
   private last: number | null = null;
@@ -205,11 +224,12 @@ export class Playing extends Bent {
     return this.played ? null : RIB_WORDS.how;
   }
 
-  protected sight(cam: { fov: number }): Sight {
+  protected sight(): Sight {
+    if (this.aspect >= 1) return beside(this.aspect);
+    // Held upright: over the ribs from behind, low to high up the picture, and over them those who work to it.
     const [a, b] = [RIBS[0]!.at, RIBS[RIBS.length - 1]!.at];
     const mid = new Vector3((a[0] + b[0]) / 2, 2 + DEEPEST, (a[2] + b[2]) / 2);
     const way = new Vector3(b[0] - a[0], 0, b[2] - a[2]);
-    const half = way.length() / 2;
     way.normalize();
     const right = new Vector3(-way.z, 0, way.x);
     const to = (along: number, across: number, up: number) =>
@@ -218,15 +238,8 @@ export class Playing extends Bent {
         .addScaledVector(way, along)
         .addScaledVector(right, across)
         .add(new Vector3(0, up, 0));
-    // Held upright: over the ribs from behind, low to high up the picture, and over them those who work to it.
-    if (this.aspect < 1) {
-      const far = Math.max(1, 0.46 / this.aspect);
-      return { eye: to(-7.5 * far, -2, 11.5 * far), at: to(1.7, 1, 0) };
-    }
-    // Sideways: all eight in four fifths of the picture, from left to right.
-    const t = Math.tan((cam.fov * Math.PI) / 360);
-    const off = Math.max(half / (t * this.aspect * 0.8), 3 / t) + 1;
-    return { eye: to(0, off * 0.5, off * 0.87), at: mid };
+    const far = Math.max(1, 0.46 / this.aspect);
+    return { eye: to(-7.5 * far, -2, 11.5 * far), at: to(1.7, 1, 0) };
   }
 
   /** The rib under a finger, or the nearest to it in the picture. */

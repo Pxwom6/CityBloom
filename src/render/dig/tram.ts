@@ -110,14 +110,14 @@ export class TramShow implements FindShow {
     this.body.add(this.fine, this.plain, this.glow, this.crusts.mesh);
     this.body.position.set(AT.x, 0, AT.z);
     this.group.add(this.body);
-    this.clods = new Clods(cost.clods, (x, z) => floorAt(state, x, z) ?? RIM);
+    this.clods = new Clods(cost.clods, (x, z) => floorAt(state, x, z, 'tram') ?? RIM);
     this.group.add(this.clods.mesh);
     if (state >= PIT_STATES) {
       this.lunch = new Mesh(solidGeometry(sandwich(1)), this.material);
       this.lunch.scale.setScalar(1.5);
       this.lunch.position.set(LUNCH_AT[0] + 0.02, LUNCH_AT[1] + 0.01, LUNCH_AT[2]);
       this.body.add(this.lunch);
-      const floor = cellsOf(state)[2]!;
+      const floor = cellsOf(state, 'tram')[2]!;
       const [x0, x1] = [floor.x0 + 0.1, floor.x1 - 0.1];
       const [near, far] = [true, false].map(
         (f) => new Mesh(solidGeometry(stopSoup(x0, x1, f)), this.material),
@@ -388,7 +388,7 @@ export class TramShow implements FindShow {
         u.v.z *= 1 - step * 0.7;
         u.p.addScaledVector(u.v, step);
         u.p.x += Math.sin(this.clock * 2.1 + k) * 0.35 * step;
-        const low = floorAt(this.state, u.p.x, u.p.z) ?? RIM;
+        const low = floorAt(this.state, u.p.x, u.p.z, 'tram') ?? RIM;
         if (u.p.y < low + 0.1 && u.v.y < 0) {
           // On its rim and its handle, whichever way it was going.
           const a = u.spin;
@@ -453,7 +453,7 @@ function bones(b: ModelBuilder): void {
     for (const x of xs)
       for (let k = 0; k + 1 < hoop.length; k++) {
         const [p, q] = [hoop[k]!, hoop[k + 1]!];
-        const foot = (y: number, z: number) => (y ? y : (floorAt(PIT_STATES, x, z) ?? RIM));
+        const foot = (y: number, z: number) => (y ? y : (floorAt(PIT_STATES, x, z, 'tram') ?? RIM));
         beam(b, [x, foot(p[1], p[0]), p[0]], [x, foot(q[1], q[0]), q[0]], 0.14, EARTH.pole);
       }
     for (const k of [1, 2, 3, 5, 6])
@@ -489,7 +489,7 @@ export const tram: FindKind = {
       piece = 0;
     }
     const o = pieceAt(state, piece);
-    return before({ ...o, size: 1 }, o.side * (Math.PI / 2), state, 2.7);
+    return before({ ...o, size: 1 }, o.side * (Math.PI / 2), state, 2.7, 'tram');
   },
   near: 4.2,
   bones,

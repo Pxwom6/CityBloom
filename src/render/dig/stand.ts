@@ -1,3 +1,4 @@
+import type { FindId } from '../../data/dig';
 import type { Spot } from './find';
 import { floorAt } from './pit';
 
@@ -11,6 +12,7 @@ export function before(
   straight: number,
   state: number,
   off = 2.3,
+  find?: FindId,
 ): Spot {
   const at = (lean: number): Spot => {
     const side = straight + lean;
@@ -20,8 +22,9 @@ export function before(
   for (const view of VIEWS)
     for (const lean of LEANS) {
       const [u, v, way] = at(lean);
-      if (floorAt(state, u, v) === null) continue;
-      if (floorAt(state, u - Math.cos(way) * view, v - Math.sin(way) * view) !== null) return [u, v, way];
+      if (floorAt(state, u, v, find) === null) continue;
+      const [bu, bv] = [u - Math.cos(way) * view, v - Math.sin(way) * view];
+      if (floorAt(state, bu, bv, find) !== null) return [u, v, way];
     }
   return at(0);
 }

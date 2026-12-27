@@ -14,6 +14,9 @@ Branch `the-dig`; for the update after `next-update-3`. Why each thing is as it 
    and is wrong. Then the diggers sit on the edge with their sandwiches, and wait for the next bite of money.
 4. **Or go down and do it yourself.** "Go down and brush" on the card, or walk down the ramp: rub a piece with a thumb and
    the earth falls off it. A month of digging is a minute's brushing, and it is more fun with a friend.
+   Whoever has the last piece of a hole out finds "Dig on $8,000" beside "Get up": the floor goes down under them, and they stand before the next
+   piece. *Going up, finding the pit, its card and its button, and coming down again were four taps a hole, three times over.* The notice, and
+   "Show me", open the flag's card; whoever comes up out of the pit finds the pit's card open.
 5. **After the fourth bite it is all there.** The fifth builds a hall over it, with a door like every other, and people come.
 
 ## The five states
@@ -198,11 +201,17 @@ the thing in that room that answers a tap, and has a half for each of two.
   *Tried on paper: lowering the ground gives a bowl with 8 m corners, not a dig; cutting it in the shader costs every phone a little on every
   frame in every city.* `DrawnGround` knows the hole, so whoever walks, and whatever is laid on the ground, goes down in it.
 - **The pit** is made in code for each state: steps, ramp, planks, strings, a tent, the heap. It is the building's model, so the map, the
-  shadows, a walker's feet and walls have it for nothing.
+  shadows, a walker's feet and walls have it for nothing. The tram has a shorter one from the third hole on (`longPit` in `pit.ts`): as long as
+  the others, and only as far toward the road as anybody needs who walks round it. On the lawn before it stand, in turn, those who have read of a
+  greenhouse, with their tomato plants, and then the queue for the 8:14. *In the pit they all have it lay at the back wall of a brown square;
+  turned a little it lay there turned.*
 - **The find** is a list of pieces, each with its place, its state and its earth (`src/data/dig.ts` says how many, `src/render/dig/` how
   they look). The same pieces from the map and from down there; the earth on them is one mesh more, and falls off piece by piece.
 - **A late part** (`src/late/dig.ts`), fetched by a city with a flag or a pit. Nothing in the first download.
 - **The flag** grows with the distance and turns to whoever looks, so it is seen from as high as one plays. *At its own size it was a red dot.*
+- **A tap means what it is on.** Right on the flag's pole or cloth it is the flag's, unless a house stands before it; beside it, by 40 px for
+  a finger and 20 for a mouse, only bare ground is. A pit and its hall are pointed at by what stands on each bit of their lot (`tops.ts`), not by
+  a box over their whole lawn. *A finger squarely on the factory next to a flag opened the flag, every time.*
 - **After dark** there are lamps on the corners, as on any building site, and their light is on the floor, on the walls, on whatever has come out
   and on whoever is down there, friends as well (`lamplight.ts`: one more mesh that is only there at night, and no light of three.js's, which every
   surface in the city would have to reckon with).

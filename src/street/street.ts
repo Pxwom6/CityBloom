@@ -621,6 +621,13 @@ export class Street implements StreetHost {
     return this.game.audio?.bus() ?? null;
   }
 
+  setDown({ x, z, facing }: { x: number; z: number; facing: number }): void {
+    const { walker, place, game } = this;
+    if (this.car) return;
+    place.look(x, z);
+    if (walker.put(place, x, z, game.world.ground.h(x, z) + 0.6, facing)) this.view.set(walker, false);
+  }
+
   say(words: string): void {
     this.said = { words, at: performance.now() };
     this.game.drawNow();

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { FINDS, PIT_STATES } from '../src/data/dig';
 import { RIB_WORDS } from '../src/data/digs/bones';
 import { BonesShow, pieceAt } from '../src/render/dig/bones';
-import { bonesEarth, digger, RIBS, SNAIL, snailAt } from '../src/render/dig/bonesShape';
+import { bonesEarth, digger, LITTLE, RIBS, SNAIL, snailAt } from '../src/render/dig/bonesShape';
 import { FLOORS, floorAt } from '../src/render/dig/pit';
 import type { DigEffects } from '../src/render/dig/show';
 import { bones, Playing } from '../src/street/dig/bones';
@@ -107,7 +107,7 @@ describe('the digger', () => {
 
   it('is played once its ribs are bare: a tap on any of them, a tune for the space bar, and friends hear it', () => {
     expect(band(new BonesShow(2, 7, 'phone')).it.offer!({ x: -7, z: 8 })).toBeNull();
-    for (const aspect of [390 / 844, 844 / 390]) {
+    for (const aspect of [390 / 844, 4 / 3, 16 / 9, 844 / 390]) {
       const show = new BonesShow(3, 0, 'phone');
       const { it: b, did, street, me, frame } = band(show);
       const o = b.offer!(me)!;
@@ -130,11 +130,20 @@ describe('the digger', () => {
         expect(did.at(-1)).toBe(r.k + 1);
       });
       // (Held upright there is room over them for the head of the big one, who works to it.)
+      const at = ([x, y, z]: readonly number[]) => new Vector3(x, y! - 4, z).project(cam);
       if (aspect < 1) {
-        const [x, y, z] = pieceAt(4, 0).at;
-        const p = new Vector3(x, y - 4, z).project(cam);
+        const p = at(pieceAt(4, 0).at);
         expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(0.85);
         expect(p.y).toBeGreaterThan(Math.max(...ys));
+      } else {
+        // (And sideways all three of them are at it to the right of the ribs, a finger's breadth clear of them.)
+        const band = [pieceAt(4, 0).at, ...LITTLE.map((o) => [o.at[0], o.size, o.at[2]])];
+        band.forEach((o, k) => {
+          const p = at(o);
+          expect(p.x, `${k} of them, ${aspect}`).toBeGreaterThan(0.4);
+          expect(p.x, `${k} of them, ${aspect}`).toBeLessThan(0.95);
+          expect(Math.abs(p.y), `${k} of them, ${aspect}`).toBeLessThan(0.9);
+        });
       }
       // (Low to high: from the bottom up, or from the left to the right.)
       ys.slice(1).forEach((y, k) => expect(y).toBeGreaterThan(ys[k]!));

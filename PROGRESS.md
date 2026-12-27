@@ -22,11 +22,13 @@ For the update after the one below, with its tip (feaecea3) in it. In it so far:
   drives or sits in somebody's car.
 - **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
   how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
-- **Checked on 0eed49de**: types, lint and format; the unit suite (13,990; three stand-ins of tests lacked what the page has by now, and
-  have it); in Chromium `two-in-a-car`, `first-ride`, `park-small`, `mates-toys`, `mates-inside`, `street-mates`, `inside`,
-  `inside-words` and `m30-rooms`; in WebKit `two-in-a-car`, `first-ride` and `street-mates`, and peer to peer `m30-rooms`, `m43-match`
-  with two and four players and the phone pair of `m43-phone`; the same city in Node, Chromium and WebKit (`npm run xbrowser` without
-  Firefox). `e2e/lost-tap.spec.ts` finds no spot by the chair to tap here: its helper mends that search.
+- **Checked on c4afbec6** (all but the last of `lost-tap`): types, lint and format; the whole unit suite (14,036); every file of the
+  park, `first-ride`, `two-in-a-car` and `street-mates` in Chromium and in WebKit (40 each); the same city in Node, Chromium and WebKit
+  (`npm run xbrowser` without Firefox). Before the dodgems, on 0eed49de: `inside` and `inside-words` in Chromium, and peer to peer in
+  WebKit `m30-rooms`, `m43-match` with two and four players and the phone pair of `m43-phone`.
+- **Still to come**: the last of `lost-tap` (its own browser test finds no spot by the chair to tap here; its helper mends that search),
+  and the rooms' browser files after it. Then the full round: the browser suite, the playthroughs, WebKit, and the balance runs (the
+  first ride changed the city's rules).
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:

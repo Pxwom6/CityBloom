@@ -27,6 +27,7 @@ import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
 import type { FestivalId, FestivalSize } from '../data/festivals';
 import type { DressChoice } from '../data/dress';
+import type { FindId } from '../data/dig';
 import type { PaintId } from '../data/paints';
 import type { AnimalId } from '../data/zoo';
 
@@ -411,7 +412,9 @@ export type Command =
   | { type: 'setPark'; price?: number; open?: boolean; name?: number }
   | ({ type: 'setCoaster'; id: number; rev: number } & CoasterWish)
   /** Test mode (City Life): hold this festival now, whatever the calendar and the mayor say. */
-  | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> };
+  | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> }
+  /** Test mode: the city's dig is of this find, so far along (6: its hall is open), with those pieces free. */
+  | { type: 'cheat'; cheat: 'dig'; find: FindId; state: number; free?: number };
 
 export type CommandType = Command['type'];
 

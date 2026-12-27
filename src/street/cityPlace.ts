@@ -107,6 +107,8 @@ export class CityPlace implements Place {
 
   /** Round things in the way that a part of the street knows of: a list each, which they keep. */
   readonly besides: Post[][] = [];
+  /** And floors and walls that one knows of: a list each, which they keep. */
+  readonly built: Standing[][] = [];
 
   constructor(readonly city: CityShapes) {}
 
@@ -302,6 +304,7 @@ export class CityPlace implements Place {
       const y = p.floor(x, z, up);
       if (y > best) best = y;
     }
+    for (const list of this.built) for (const p of list) best = Math.max(best, p.floor(x, z, up));
     // Under the land is nowhere; and past wading depth, with nothing over the water to stand on, neither.
     if (best < ground - 0.02 && ground > up) return null;
     return best < WADE ? null : best;
@@ -317,7 +320,7 @@ export class CityPlace implements Place {
     floor: (x, z, up) => this.floor(x, z, up),
     posts: (x, z, r, lo, hi, each) => this.posts(x, z, r, lo, hi, each),
     walls: (x, z, r, lo, hi, each) => {
-      for (const p of this.parts) p.walls(x, z, r, lo, hi, each);
+      this.fixed(x, z, r, lo, hi, each);
     },
   };
 
@@ -344,8 +347,14 @@ export class CityPlace implements Place {
     return top;
   };
 
-  walls(x: number, z: number, r: number, lo: number, hi: number, each: (w: Wall) => void): void {
+  /** The walls of what doesn't move. */
+  private fixed(x: number, z: number, r: number, lo: number, hi: number, each: (w: Wall) => void): void {
     for (const p of this.parts) p.walls(x, z, r, lo, hi, each);
+    for (const list of this.built) for (const p of list) p.walls(x, z, r, lo, hi, each);
+  }
+
+  walls(x: number, z: number, r: number, lo: number, hi: number, each: (w: Wall) => void): void {
+    this.fixed(x, z, r, lo, hi, each);
     for (const m of this.city.movers) {
       if (m === this.without || m.gone || m.size < 0.6) continue;
       if (Math.abs(m.x - x) > r + 9 || Math.abs(m.z - z) > r + 9) continue;

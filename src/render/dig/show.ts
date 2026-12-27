@@ -1,18 +1,8 @@
-import {
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  DoubleSide,
-  Group,
-  Mesh,
-  MeshLambertMaterial,
-  Vector3,
-  type PerspectiveCamera,
-} from 'three';
+import { Color, DoubleSide, Group, Mesh, MeshLambertMaterial, Vector3, type PerspectiveCamera } from 'three';
 import type { Quality } from '../../client/settings';
 import { prefersReducedMotion } from '../../client/settings';
 import type { ClientWorld } from '../../client/world';
-import { FINDS, PIT_STATES } from '../../data/dig';
+import { PIT_STATES } from '../../data/dig';
 import type { CivicData } from '../../sim/protocol';
 import type { ModelData } from '../assets/builder';
 import { buildingYaw } from '../buildings';
@@ -23,38 +13,17 @@ import { Bulbs, Pools } from '../festivalLights';
 import { glowing } from '../fireworks';
 import type { LifeFrame } from '../life';
 import type { TerrainRenderer } from '../terrain';
-import { Army, type ArmyCost } from './army';
-import { brushed, GNOMES } from './gnomes';
+import { solidGeometry } from './bunch';
+import type { FindShow } from './find';
+import { KINDS } from './finds';
 import { cutLawn, Hole, toCity, toLot, type Seat } from './hole';
 import { pathTo, type Path } from './path';
-import { cellsOf, DEEPEST, floorAt, FLOORS, LAMPS, pitModel, RIM, SCAFFOLD } from './pit';
+import { cellsOf, floorAt, FLOORS, LAMPS, pitModel, RIM, SCAFFOLD } from './pit';
 import { Soup } from './soup';
+import { lastPiece } from './where';
 
-/** How near the finds are drawn whole (m), what the army may cost, and how many dig. */
-const SMALL = {
-  ...{ near: 80, diggers: 3, clods: 60, shadows: false },
-  ...{ slim: true, close: { most: 2, within: 6, more: { most: 6, within: 15 }, plain: 26 } },
-};
-const COST: Record<Quality, ArmyCost & { near: number; diggers: number }> = {
-  phone: SMALL,
-  low: SMALL,
-  medium: {
-    near: 170,
-    diggers: 5,
-    clods: 110,
-    shadows: true,
-    slim: false,
-    close: { most: 7, within: 11, plain: 60 },
-  },
-  high: {
-    near: 260,
-    diggers: 5,
-    clods: 160,
-    shadows: true,
-    slim: false,
-    close: { most: 9, within: 13, plain: 60 },
-  },
-};
+/** How many dig. */
+const DIGGERS: Record<Quality, number> = { phone: 3, low: 3, medium: 5, high: 5 };
 
 /** Shirts one sees from the edge of a pit. */
 const SHIRTS = ['#f08a2c', '#f3c62f', '#f08a2c', '#7ec04f', '#f3c62f'].map((c) => new Color(c));
@@ -63,11 +32,11 @@ export class DigEffects {
   readonly group = new Group();
   /** The pit there is, and what stands in it. */
   pit: CivicData | null = null;
-  army: Army | null = null;
+  find: FindShow | null = null;
   at: Seat | null = null;
   private hole: Hole | null = null;
   private path: Path | null = null;
-  private readonly models = new Map<number, ModelData>();
+  private readonly models = new Map<string, ModelData>();
   private readonly crowd = new Crowd(8, 0);
   private readonly flag = flagStuff();
   /** The lamps after dark, and the light they throw down there. */
@@ -78,9 +47,9 @@ export class DigEffects {
   private camera: PerspectiveCamera | null = null;
   private time = 0;
   private tick = 0;
-  /** Seconds since the last frame; and where two diggers stand who make room for a player: round which gnome. */
+  /** Seconds since the last frame; and where two diggers stand who make room for a player: round which piece. */
   private dt = 0;
-  private room: { gnome: number; at: readonly number[] } | null = null;
+  private room: { piece: number; at: readonly number[] } | null = null;
   /** Seconds the diggers have been at it: it stands still in a paused city. */
   private clock = 0;
 
@@ -89,9 +58,11 @@ export class DigEffects {
     private readonly parts: { terrain: TerrainRenderer; civics: CivicRenderer },
     public quality: Quality,
   ) {
-    parts.civics.pit = (state) => {
-      let m = this.models.get(state);
-      if (!m) this.models.set(state, (m = pitModel(state)));
+    parts.civics.pit = ({ find, state }) => {
+      // (The hole is the same whatever is in it, until its hall goes up.)
+      const key = state > PIT_STATES ? find : `${state}`;
+      let m = this.models.get(key);
+      if (!m) this.models.set(key, (m = pitModel(state, KINDS[find].bones)));
       return m;
     };
     parts.civics.redraw((def) => def === 'dig');
@@ -117,8 +88,9 @@ export class DigEffects {
     this.path = c ? pathTo(this.world, c) : null;
     if (this.path) this.group.add(this.path.mesh);
     this.world.ground.bare = this.path?.on ?? null;
-    if (!same || pit?.dig!.state !== this.pit?.dig!.state) this.dug(pit, at);
-    else this.army?.set(pit!.dig!.free);
+    const [now, then] = [pit?.dig, this.pit?.dig];
+    if (!same || now?.state !== then?.state || now?.find !== then?.find) this.dug(pit, at);
+    else this.find?.set(now!.free);
     this.pit = pit;
     this.at = at;
   }
@@ -130,17 +102,16 @@ export class DigEffects {
     this.hole = pit && at ? new Hole(at, pit.dig!.state) : null;
     world.ground.holes = this.hole ? [this.hole] : [];
     for (const h of [before, this.hole]) if (h) parts.terrain.refresh(h.box);
-    this.army?.dispose();
-    this.army = null;
+    this.find?.dispose();
+    this.find = null;
     this.light(pit, at);
     if (!pit || !at) return;
-    const cost = COST[this.quality];
-    this.army = new Army(pit.dig!.state, pit.dig!.free, cost);
-    this.army.near = cost.near;
-    this.army.group.position.set(at.x, at.y, at.z);
-    this.army.group.rotation.y = at.yaw;
-    this.army.group.updateMatrixWorld(true);
-    this.group.add(this.army.group);
+    const { find, state, free } = pit.dig!;
+    const { group } = (this.find = KINDS[find].show(state, free, this.quality));
+    group.position.set(at.x, at.y, at.z);
+    group.rotation.y = at.yaw;
+    group.updateMatrixWorld(true);
+    this.group.add(group);
   }
 
   private light(pit: CivicData | null, at: Seat | null): void {
@@ -167,9 +138,9 @@ export class DigEffects {
     this.dt = dt;
     if (f.tick !== this.tick) this.clock += dt;
     this.tick = f.tick;
-    this.army?.update(dt, f.camera);
+    this.find?.update(dt, f.camera);
     const dark = this.pit ? Math.max(0, Math.min(1, (f.night - 0.2) / 0.5)) : 0;
-    this.army?.lit(dark);
+    this.find?.lit(dark);
     this.bulbs.update(f.time, dark, true, f.pxPerMetre);
     this.pools.update(dark);
     this.people(f);
@@ -222,10 +193,10 @@ export class DigEffects {
     if (
       pit &&
       at &&
-      f.camera.position.distanceTo(this.group.localToWorld(this.army!.group.position.clone())) < 700
+      f.camera.position.distanceTo(this.group.localToWorld(this.find!.group.position.clone())) < 700
     ) {
-      const { state, free, next } = pit.dig!;
-      const n = COST[this.quality].diggers;
+      const { find, state, next } = pit.dig!;
+      const n = DIGGERS[this.quality];
       const t = this.clock;
       const put = (id: number, u: number, v: number, face: number, lean = 0, up = 0) => {
         const p = toCity(at, u, v);
@@ -236,17 +207,16 @@ export class DigEffects {
       };
       const works = next !== undefined;
       const AWAY = -Math.PI / 2;
-      const piece = works && state <= PIT_STATES ? nextFor(state, free) : undefined;
-      const e = piece === undefined ? null : brushed(state, piece);
-      const g = e && GNOMES[e.gnome];
-      if (g) {
+      const piece = works ? lastPiece(pit.dig!) : null;
+      const g = piece === null ? null : KINDS[find].dugAt(state, piece);
+      if (g && piece !== null) {
         // Two of them bent over it, one on each side; for a player with a brush they make room, and look on.
         const p = toCity(at, g.x, g.z);
         const guest = closeBy.on && Math.hypot(p.x - closeBy.x, p.z - closeBy.z) < 14;
         const eye = toLot(at, f.camera.position.x, f.camera.position.z);
         const behind = Math.atan2(eye.z - g.z, eye.x - g.x) + Math.PI;
-        const known = guest && this.room?.gnome === e.gnome ? this.room : null;
-        this.room = guest ? { gnome: e.gnome, at: makeRoom(known?.at ?? null, behind, this.dt) } : null;
+        const known = guest && this.room?.piece === piece ? this.room : null;
+        this.room = guest ? { piece, at: makeRoom(known?.at ?? null, behind, this.dt) } : null;
         for (const s of [-1, 1]) {
           const id = s < 0 ? 0 : 1;
           if (this.room) {
@@ -290,7 +260,7 @@ export class DigEffects {
 
   dispose(): void {
     this.grown();
-    this.army?.dispose();
+    this.find?.dispose();
     this.hole = null;
     this.world.ground.holes = [];
   }
@@ -308,12 +278,6 @@ export function makeRoom(was: readonly number[] | null, behind: number, dt: numb
     const to = Math.max(lo, Math.min(hi, off));
     return was[k]! + Math.max(-dt, Math.min(dt, to - off));
   });
-}
-
-/** Which piece the diggers are at: the last there is (`digHour`). */
-function nextFor(state: number, free: number): number | undefined {
-  for (let k = FINDS.gnomes.pieces[state - 1]! - 1; k >= 0; k--) if (!(free & (1 << k))) return k;
-  return undefined;
 }
 
 /** The way down, along its middle. */
@@ -342,15 +306,7 @@ function flagStuff(): { group: Group; up: Group; cloth: Mesh; heap: Mesh; solid:
   const C = (hex: string) => new Color(hex);
   const mat = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   const mesh = (s: Soup) => {
-    const g = new BufferGeometry();
-    for (const [name, list] of [
-      ['position', s.pos],
-      ['normal', s.nrm],
-      ['color', s.col],
-    ] as const)
-      // prettier-ignore
-      g.setAttribute(name, new BufferAttribute(Float32Array.from(list), 3));
-    const m = new Mesh(g, mat);
+    const m = new Mesh(solidGeometry(s), mat);
     m.castShadow = true;
     return m;
   };
@@ -390,6 +346,3 @@ function flagStuff(): { group: Group; up: Group; cloth: Mesh; heap: Mesh; solid:
   group.name = 'dig-flag';
   return { group, up, cloth: flying, heap, solid: group.children.concat(up.children).filter((o): o is Mesh => o instanceof Mesh) }; // prettier-ignore
 }
-
-/** How deep the finds stand under the lawn (m). */
-export const STANDS = DEEPEST;

@@ -2,6 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
 import { PIT_STATES } from '../data/dig';
 import { FLAG_WORDS, pitWords } from '../data/digWords';
+import { FIND_WORDS } from '../data/digs/all';
 import type { Game } from '../game';
 import { standBy } from '../render/dig/where';
 import type { CivicData } from '../sim/protocol';
@@ -76,7 +77,7 @@ function PitCard({ game, c }: { game: Game; c: CivicData }) {
         <Order
           game={game}
           id="on"
-          label={d.state < PIT_STATES ? 'Dig on' : 'Build them a hall'}
+          label={d.state < PIT_STATES ? 'Dig on' : FIND_WORDS[d.find].hall}
           cost={cost}
           cmd={{ type: 'digOn', civic: c.id }}
         />
@@ -88,7 +89,7 @@ function PitCard({ game, c }: { game: Game; c: CivicData }) {
           onClick={() => void game.goDown(standBy(c))}
         >
           <IconDoor />
-          <span>{out || d.state > PIT_STATES ? 'Go down' : 'Go down and brush'}</span>
+          <span>{out || d.state > PIT_STATES ? 'Go down' : FIND_WORDS[d.find].down}</span>
         </button>
       )}
     </Card>

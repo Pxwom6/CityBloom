@@ -1,76 +1,97 @@
 import { useLayoutEffect, useRef } from 'preact/hooks';
 import { typingIn } from '../../client/keys';
+import { FIND_WORDS } from '../../data/digs/all';
+import type { FindShow } from '../../render/dig/find';
+import { KINDS } from '../../render/dig/finds';
 import type { DigEffects } from '../../render/dig/show';
-import { GNOMES, tall } from '../../render/dig/gnomes';
 import { toCity, toLot } from '../../render/dig/hole';
 import { DEEPEST, floorAt } from '../../render/dig/pit';
-import { nextPiece } from '../../render/dig/where';
+import { nextPiece, piecesOf } from '../../render/dig/where';
 import { useGameUpdates } from '../../ui/hooks';
 import type { Offer, StreetHost, StreetPart } from '../parts';
+import { Standing } from '../place';
 import type { Post } from '../solid';
-import { Brushing } from './brushing';
-import { Watching } from './watching';
+import { Bent } from './bent';
+import type { FindPlay, Mate } from './find';
+import { DOINGS } from './finds';
 
 /**
- * Something under the hill, from down there (docs/plans/the-dig.md): a brush to pick up by any piece with earth on it,
- * what stands in the pit to walk round, and its gnomes, who only move when nobody looks.
+ * Something under the hill, from down there (docs/plans/the-dig.md): something to do about any piece with earth on it,
+ * what stands in the pit to walk round and into, and whatever else can be done with what it is (`finds.ts`).
  */
 
-/** So near a piece there is a brush for it (m). */
-const REACH = 3.4;
+/** Within this far of the lot's middle somebody is down there with it (m). */
+const NEAR = 40;
 
 export function dig(street: StreetHost): StreetPart {
   const { game } = street;
-  const watching = new Watching((words) => street.say(words));
   const posts: Post[] = [];
-  let had: readonly unknown[] = [];
+  const built: Standing[] = [];
+  /** What there is to do with what is there, and whose it is. */
+  let play: { of: FindShow; it: FindPlay | null } | null = null;
 
   const here = (): DigEffects | null => {
     const e = game.renderer.dig.effects;
-    return e?.army && e.at && e.pit ? e : null;
+    return e?.find && e.at && e.pit ? e : null;
   };
-  const brush = (e: DigEffects) => {
-    street.lens = new Brushing(street, e, BrushView);
+  const bend = (e: DigEffects) => {
+    street.lens = DOINGS[e.pit!.dig!.find].free(street, e, BentView);
     game.drawNow();
+  };
+  const gone = () => {
+    play?.it?.dispose?.();
+    play = null;
+    posts.length = built.length = 0;
   };
 
   return {
     frame(dt) {
       const e = here();
-      const lens = street.lens instanceof Brushing ? street.lens : null;
+      const lens = street.lens instanceof Bent ? street.lens : null;
       lens?.frame(dt);
       const { place } = street;
-      if (!e) {
-        if (posts.length) posts.length = 0;
-        return;
-      }
+      if (!e) return gone();
       if (!place.besides.includes(posts)) place.besides.push(posts);
-      const army = e.army!;
+      if (!place.built.includes(built)) place.built.push(built);
+      const show = e.find!;
       const at = e.at!;
-      const me = toLot(at, street.self.x, street.self.z);
-      const near = Math.max(Math.abs(me.x), Math.abs(me.z)) < 40;
-      army.lookFrom(near ? me : null);
-      // (Where they stand, for whoever walks into one. A hat that is all there is of him is as good as a gnome.)
-      const now = army.shown.map((k) => army.stood[k]!);
-      if (had.length !== now.length || army.shifted) {
-        army.shifted = false;
-        had = now;
-        posts.length = 0;
-        army.shown.forEach((k) => {
-          const g = GNOMES[k]!;
-          const p = toCity(at, army.stood[k]!.x, army.stood[k]!.z);
-          posts.push({ x: p.x, z: p.z, r: 0.5 * g.size, y0: at.y + DEEPEST, y1: at.y + DEEPEST + tall(g) });
-        });
+      const me = { ...toLot(at, street.self.x, street.self.z), y: street.self.y - at.y };
+      const near = Math.max(Math.abs(me.x), Math.abs(me.z)) < NEAR;
+      show.lookFrom(near ? me : null);
+      if (play?.of !== show) {
+        gone();
+        play = { of: show, it: DOINGS[e.pit!.dig!.find].play?.(street, e) ?? null };
+        show.shifted = true;
       }
-      if (!near) return;
-      const friends = [...(game.mates.here?.friends.values() ?? [])].flatMap((f) => (f.at ? [f.at] : []));
-      watching.frame(dt, { army, at, camera: game.renderer.camera, me: street.self, friends, busy: !!lens });
+      if (show.shifted) {
+        show.shifted = false;
+        posts.length = 0;
+        for (const o of show.posts()) {
+          const p = toCity(at, o.x, o.z);
+          posts.push({ ...o, x: p.x, z: p.z, y0: at.y + o.y0, y1: at.y + o.y1 });
+        }
+      }
+      if (built[0]?.solid !== (show.solid ?? undefined)) {
+        built.length = 0;
+        if (show.solid) built.push(new Standing(show.solid, { ...at, y: at.y + DEEPEST }));
+      }
+      const friends = [...(game.mates.here?.friends.values() ?? [])].flatMap((f): Mate[] => {
+        const parts = f.done.splice(0);
+        if (!f.at) return [];
+        const p = toLot(at, f.at.x, f.at.z);
+        const q = toLot(at, f.at.x + Math.cos(f.at.heading), f.at.z + Math.sin(f.at.heading));
+        const mate = { id: f.id, x: p.x, z: p.z, way: Math.atan2(q.z - p.z, q.x - p.x) };
+        if (Math.max(Math.abs(p.x), Math.abs(p.z)) < NEAR)
+          for (const part of parts) play?.it?.heard?.(mate, part);
+        return [mate];
+      });
+      if (near) play.it?.frame(dt, { show, at, camera: game.renderer.camera, me, friends, busy: !!lens });
     },
     noCar() {
       const e = here();
       if (!e) return false;
       const me = toLot(e.at!, street.self.x, street.self.z);
-      return floorAt(e.army!.state, me.x, me.z) !== null;
+      return floorAt(e.find!.state, me.x, me.z) !== null;
     },
     offer(): Offer | null {
       const e = here();
@@ -78,34 +99,41 @@ export function dig(street: StreetHost): StreetPart {
       if (!e || !d || street.lens || street.car || e.pit!.flooded || e.pit!.damage > 0) return null;
       const me = toLot(e.at!, street.self.x, street.self.z);
       if (floorAt(d.state, me.x, me.z) === null) return null;
-      // Any lump of any piece will do to begin with; the brush then goes from one to the next.
-      const lumps = e.army!.earth.filter((o) => !(d.free & (1 << o.piece)));
-      const away = Math.min(
-        ...lumps.map((o) => Math.hypot(GNOMES[o.gnome]!.x - me.x, GNOMES[o.gnome]!.z - me.z)),
-      );
-      if (!nextPiece(d) || away > REACH) return null;
-      return { label: 'Brush', note: 'It’s under there', away, go: () => brush(e) };
+      // By any piece will do to begin with; from there it goes from one to the next.
+      const kind = KINDS[d.find];
+      let away = Infinity;
+      for (let k = 0; k < piecesOf(d); k++) {
+        const o = d.free & (1 << k) ? null : kind.dugAt(d.state, k);
+        if (o) away = Math.min(away, Math.hypot(o.x - me.x, o.z - me.z));
+      }
+      if (nextPiece(d) !== null && away < kind.near) {
+        const { label, note } = FIND_WORDS[d.find].doing;
+        return { label, note, away, go: () => bend(e) };
+      }
+      return play?.it?.offer?.(me) ?? null;
     },
     dispose() {
-      if (street.lens instanceof Brushing) street.lens.dispose();
+      if (street.lens instanceof Bent) street.lens.dispose();
       street.lens = null;
-      here()?.army!.lookFrom(null);
+      here()?.find!.lookFrom(null);
+      gone();
     },
   };
 }
 
-/** Over the picture while they brush: the whole of it takes a finger, and there are two buttons. */
-function BrushView({ street }: { street: StreetHost }) {
+/** Over the picture while they are bent over a piece: the whole of it takes a finger, and there are two buttons. */
+function BentView({ street }: { street: StreetHost }) {
   const game = useGameUpdates(100);
   const pad = useRef<HTMLDivElement>(null);
-  const brush = street.lens instanceof Brushing ? street.lens : null;
+  const brush = street.lens instanceof Bent ? street.lens : null;
   useLayoutEffect(() => {
     const el = pad.current;
     if (!el || !brush) return;
     const fingers = new Map<number, { x: number; y: number }>();
-    const rub = (x: number, y: number) => {
+    const at = (x: number, y: number): [number, number] => {
       const r = el.getBoundingClientRect();
-      brush.rub(((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2);
+      brush.aspect = r.width / Math.max(1, r.height);
+      return [((x - r.left) / r.width) * 2 - 1, 1 - ((y - r.top) / r.height) * 2];
     };
     const down = (e: PointerEvent) => {
       if (e.button > 0) return;
@@ -116,19 +144,21 @@ function BrushView({ street }: { street: StreetHost }) {
         // (A press made by a page has no pointer to hold.)
       }
       fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-      rub(e.clientX, e.clientY);
+      brush.press(...at(e.clientX, e.clientY));
     };
     const move = (e: PointerEvent) => {
       const f = fingers.get(e.pointerId);
       if (!f) return;
-      // (A quick finger is told of now and then: all of the way it went is rubbed.)
+      // (A quick finger is told of now and then: all of the way it went counts.)
       const n = Math.max(1, Math.ceil(Math.hypot(e.clientX - f.x, e.clientY - f.y) / 14));
       for (let k = 1; k <= Math.min(n, 40); k++)
-        rub(f.x + ((e.clientX - f.x) * k) / n, f.y + ((e.clientY - f.y) * k) / n);
+        brush.drag(...at(f.x + ((e.clientX - f.x) * k) / n, f.y + ((e.clientY - f.y) * k) / n));
       f.x = e.clientX;
       f.y = e.clientY;
     };
-    const up = (e: PointerEvent) => void fingers.delete(e.pointerId);
+    const up = (e: PointerEvent) => {
+      if (fingers.delete(e.pointerId) && !fingers.size) brush.lift();
+    };
     const key = (on: boolean) => (e: KeyboardEvent) => {
       if (e.code !== 'Space' || typingIn(e)) return;
       e.preventDefault();
@@ -154,6 +184,7 @@ function BrushView({ street }: { street: StreetHost }) {
   if (!brush) return null;
   const { out, all } = brush.count;
   const first = out === 0 && !brush.said;
+  const d = game.world.civics.get(game.renderer.dig.effects?.pit?.id ?? -1)?.dig;
   return (
     <div class="brush-view" data-testid="brush">
       <div class="brush-pad" ref={pad} data-testid="brush-pad" />
@@ -171,7 +202,7 @@ function BrushView({ street }: { street: StreetHost }) {
         </div>
         {(brush.said || first) && (
           <div class="brush-said" data-testid="brush-said" role="status" key={brush.said ?? 'first'}>
-            {brush.said ?? 'Rub the earth off'}
+            {brush.said ?? (d && FIND_WORDS[d.find].doing.how)}
           </div>
         )}
       </div>

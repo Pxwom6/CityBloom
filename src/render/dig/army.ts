@@ -1,6 +1,9 @@
-import { BufferAttribute, BufferGeometry, DynamicDrawUsage, Group, Mesh, MeshLambertMaterial, type Camera, Vector3 } from 'three'; // prettier-ignore
+import { Group, Mesh, MeshLambertMaterial, Vector3, type BufferGeometry, type Camera } from 'three';
+import type { Quality } from '../../client/settings';
 import { FINDS, PIT_STATES } from '../../data/dig';
+import { Bunch, solidGeometry, type Stood } from './bunch';
 import { Clods } from './clods';
+import type { FindPost, FindShow } from './find';
 import {
   crust,
   earthOf,
@@ -12,10 +15,10 @@ import {
   lean,
   plainGnome,
   slimGnome,
+  tall,
   type Earth,
 } from './gnomes';
 import { DEEPEST, floorAt, RIM } from './pit';
-import type { Soup } from './soup';
 
 /**
  * The gnomes of one pit as they are drawn: all of them in one mesh, simple ones for the map and good ones for whoever
@@ -27,6 +30,8 @@ const NEXT = 0.16;
 
 /** What a picture has room for. */
 export interface ArmyCost {
+  /** How near they are drawn as more than hats and coats (m). */
+  near: number;
   /** Clods in the air at most. */
   clods: number;
   shadows: boolean;
@@ -39,98 +44,25 @@ export interface ArmyCost {
   slim: boolean;
 }
 
-/** Where one of them is: he may have moved. */
-export interface Stood {
-  x: number;
-  z: number;
-  yaw: number;
-}
+const SMALL: ArmyCost = {
+  ...{ near: 80, clods: 60, shadows: false, slim: true },
+  close: { most: 2, within: 6, more: { most: 6, within: 15 }, plain: 26 },
+};
+/** By quality. */
+export const GNOME_COST: Readonly<Record<Quality, ArmyCost>> = {
+  phone: SMALL,
+  low: SMALL,
+  medium: {
+    ...{ near: 170, clods: 110, shadows: true, slim: false },
+    close: { most: 7, within: 11, plain: 60 },
+  },
+  high: {
+    ...{ near: 260, clods: 160, shadows: true, slim: false },
+    close: { most: 9, within: 13, plain: 60 },
+  },
+};
 
-/** One mesh of many things, each of which can be moved or left out by itself: what is left out costs nothing. */
-class Bunch {
-  readonly mesh: Mesh;
-  private readonly from: { soup: Soup; start: number; on: boolean }[] = [];
-  private readonly index: BufferAttribute;
-  /** Something has come or gone since the list of corners was made. */
-  private stale = true;
-  private readonly pos: BufferAttribute;
-  private readonly nrm: BufferAttribute;
-
-  constructor(soups: readonly Soup[], material: MeshLambertMaterial, name: string) {
-    let n = 0;
-    for (const soup of soups) {
-      this.from.push({ soup, start: n, on: false });
-      n += soup.pos.length;
-    }
-    const geo = new BufferGeometry();
-    this.pos = new BufferAttribute(new Float32Array(n), 3).setUsage(DynamicDrawUsage);
-    this.nrm = new BufferAttribute(new Float32Array(n), 3).setUsage(DynamicDrawUsage);
-    geo.setAttribute('position', this.pos);
-    geo.setAttribute('normal', this.nrm);
-    geo.setAttribute('color', new BufferAttribute(Float32Array.from(soups.flatMap((s) => s.col)), 3));
-    this.index = new BufferAttribute(new Uint32Array(n / 3), 1).setUsage(DynamicDrawUsage);
-    geo.setIndex(this.index);
-    geo.setDrawRange(0, 0);
-    this.mesh = new Mesh(geo, material);
-    this.mesh.name = name;
-    this.mesh.frustumCulled = false;
-    this.mesh.castShadow = true;
-    this.mesh.receiveShadow = true;
-  }
-
-  /** As many as are drawn. */
-  get triangles(): number {
-    this.send();
-    return this.mesh.geometry.drawRange.count / 3;
-  }
-
-  /** Put one of them somewhere, or (null) nowhere. */
-  put(k: number, at: Stood | null): void {
-    const o = this.from[k]!;
-    if (o.on !== !!at) this.stale = true;
-    o.on = !!at;
-    if (!at) return;
-    const { soup, start } = o;
-    const [p, n] = [this.pos.array as Float32Array, this.nrm.array as Float32Array];
-    const len = soup.pos.length;
-    const [c, s] = [Math.cos(at.yaw), Math.sin(at.yaw)];
-    for (let i = 0; i < len; i += 3) {
-      const [x, y, z] = [soup.pos[i]!, soup.pos[i + 1]!, soup.pos[i + 2]!];
-      p[start + i] = at.x + x * c + z * s;
-      p[start + i + 1] = DEEPEST + y;
-      p[start + i + 2] = at.z - x * s + z * c;
-      const [u, v, w] = [soup.nrm[i]!, soup.nrm[i + 1]!, soup.nrm[i + 2]!];
-      n[start + i] = u * c + w * s;
-      n[start + i + 1] = v;
-      n[start + i + 2] = -u * s + w * c;
-    }
-    for (const a of [this.pos, this.nrm]) {
-      a.addUpdateRange(start, len);
-      a.needsUpdate = true;
-    }
-  }
-
-  /** Before it is drawn: the list of the corners of whoever is there. */
-  send(): void {
-    if (!this.stale) return;
-    this.stale = false;
-    const list = this.index.array as Uint32Array;
-    let n = 0;
-    for (const { soup, start, on } of this.from)
-      if (on) for (let i = start / 3; i < (start + soup.pos.length) / 3; i++) list[n++] = i;
-    this.index.clearUpdateRanges();
-    this.index.addUpdateRange(0, n);
-    this.index.needsUpdate = true;
-    this.mesh.geometry.setDrawRange(0, n);
-    this.mesh.visible = n > 0;
-  }
-
-  dispose(): void {
-    this.mesh.geometry.dispose();
-  }
-}
-
-export class Army {
+export class Army implements FindShow {
   readonly group = new Group();
   readonly clods: Clods;
   /** Where each of them stands now. */
@@ -236,6 +168,17 @@ export class Army {
   /** Somebody has moved since this was last put back. */
   shifted = true;
 
+  /** (A hat that is all there is of him is as good as a gnome to walk into.) */
+  posts(): readonly FindPost[] {
+    return this.shown.map((k) => {
+      const [g, s] = [GNOMES[k]!, this.stood[k]!];
+      return { x: s.x, z: s.z, r: 0.5 * g.size, y0: DEEPEST, y1: DEEPEST + tall(g) };
+    });
+  }
+  places(): readonly Stood[] {
+    return this.shown.map((k) => ({ ...this.stood[k]! }));
+  }
+
   /** No earth is left on him. */
   clean(k: number): boolean {
     return this.earth.every((e, i) => e.gnome !== k || this.bare[i]);
@@ -293,14 +236,7 @@ export class Army {
     let g = this.fine.get(id);
     if (!g) {
       const soup = (fine ? gnomeSoup : plainGnome)(GNOMES[k]!, this.state >= PIT_STATES);
-      g = new BufferGeometry();
-      for (const [name, list] of [
-        ['position', soup.pos],
-        ['normal', soup.nrm],
-        ['color', soup.col],
-      ] as const)
-        // prettier-ignore
-        g.setAttribute(name, new BufferAttribute(Float32Array.from(list), 3));
+      g = solidGeometry(soup);
       this.fine.set(id, g);
     }
     return g;

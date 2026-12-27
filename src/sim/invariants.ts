@@ -42,7 +42,7 @@ export function checkInvariants(sim: Sim): void {
   for (const c of s.civics.values()) {
     const d = c.dig;
     if (!d !== !CIVIC.get(c.def)?.dig) throw new InvariantError(`civic ${c.id} (${c.def}) dig ${!!d}`);
-    if (d && (d.next === undefined) !== (dugOut(d) || c.def === 'dighall'))
+    if (d && (d.next === undefined) !== (dugOut(d) || c.def !== 'dig'))
       throw new InvariantError(`dig ${c.id} state ${d.state} free ${d.free} next ${d.next}`);
   }
   for (const loan of e.loans)

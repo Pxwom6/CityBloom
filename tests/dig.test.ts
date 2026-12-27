@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeSave, encodeSave } from '../src/client/saves';
 import { CIVIC, CIVIC_DEFS } from '../src/data/civic';
-import { DIG, DIG_DEFS, FIND_IDS, FINDS, PIT_STATES } from '../src/data/dig';
+import { DIG, DIG_DEFS, DRAWN, FIND_IDS, FINDS, PIT_STATES } from '../src/data/dig';
 import { unlocksAt } from '../src/data/unlocks';
 import { onBuildMenu } from '../src/client/buildMenu';
 import type { Command, CommandOk } from '../src/sim/commands';
@@ -302,6 +302,23 @@ describe('a dig', () => {
     expect(
       why(sim, { type: 'moveBuilding', id: c.id, x: c.x + 60, z: c.z, angle: c.angle, side: c.side }),
     ).toBe('You can’t move a hole. We tried');
+  });
+
+  it('ends in a hall of its own, whatever it was, and is saved as that', () => {
+    for (const find of DRAWN) {
+      const sim = open(200_000);
+      const c = begin(sim);
+      expect(sim.dispatch({ type: 'cheat', cheat: 'dig', find, state: PIT_STATES }).ok).toBe(true);
+      checkInvariants(sim);
+      dig(sim);
+      must(sim, { type: 'digOn', civic: c.id });
+      hours(sim, DIG.hours + 1);
+      expect(pit(sim).def).toBe(FINDS[find].hall);
+      checkInvariants(sim);
+      const again = Sim.fromSave(packed(sim));
+      expect(pit(again)).toMatchObject({ def: FINDS[find].hall, dig: { find, state: 5, free: 0 } });
+      expect(checksum(again)).toBe(checksum(sim));
+    }
   });
 
   it('costs nothing in a sandbox', () => {

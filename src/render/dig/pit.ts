@@ -94,10 +94,10 @@ export const EARTH = {
   worm2: C('#dd7f8a'),
 };
 
-type P = [number, number, number];
+export type P = [number, number, number];
 
 /** A flat face of four corners, turned to look the way it is told. */
-function face(b: ModelBuilder, p: readonly P[], n: P, col: Color): void {
+export function face(b: ModelBuilder, p: readonly P[], n: P, col: Color): void {
   const put = (i: P, j: P, k: P) => {
     const ux = j[0] - i[0];
     const uy = j[1] - i[1];
@@ -474,11 +474,8 @@ function strings(b: ModelBuilder, f: Cell, xs: readonly number[], zs: readonly n
 const every = (from: number, to: number, step: number): number[] =>
   Array.from({ length: Math.floor((to - from) / step + 1.001) }, (_, k) => from + k * step);
 
-/** Scaffold all round, and in its middle the bones of the roof, which is a hat (`recipes/dighall.ts`). */
+/** Scaffold all round; in its middle stand the bones of the hall, by what it is built over (`FindKind.bones`). */
 export const SCAFFOLD = { w: 22.6, d: 18.9, decks: [2.4, 4.7] as const, h: 5.8 };
-const HAT = { r: 12, z: 3, y: 7, h: 21, leans: 6.5, ribs: 10 };
-/** Where the ribs stand on the pit's floor, clear of everybody down there. */
-const LEGS = [0, 1, 3, 4, 6, 8];
 
 function scaffold(b: ModelBuilder): void {
   const { w, d, h, decks } = SCAFFOLD;
@@ -489,46 +486,16 @@ function scaffold(b: ModelBuilder): void {
     for (const z of [-d, d]) b.box(-w - 0.5, w + 0.5, y, y + 0.1, z - 0.45, z + 0.45, EARTH.plank);
     for (const x of [-w, w]) b.box(x - 0.45, x + 0.45, y, y + 0.1, -d, d, EARTH.plank);
   }
-  const us = [0, 0.2, 0.42, 0.62, 0.8, 1];
-  // Up its middle: it leans over to one side towards its tip.
-  const at = (u: number, k: number): P => {
-    const s = Math.max(0, (u - 0.3) / 0.7);
-    const a = ((k + 0.5) / HAT.ribs) * Math.PI * 2;
-    const r = HAT.r * (1 - u * 0.97) * (1 - 0.18 * Math.sin(u * Math.PI));
-    return [
-      HAT.leans * s * s + Math.cos(a) * r,
-      HAT.y + HAT.h * u - 1.9 * s * s * s - Math.cos(a) * r * s * 0.35,
-      HAT.z + Math.sin(a) * r,
-    ];
-  };
-  b.detail(IN_FAR, () => {
-    for (let k = 0; k < HAT.ribs; k++) {
-      for (let j = 0; j + 1 < us.length; j++) {
-        beam(b, at(us[j]!, k), at(us[j + 1]!, k), 0.13, EARTH.pole);
-        beam(b, at(us[j]!, k), at(us[j]!, k + 1), 0.1, EARTH.plank);
-      }
-      if (!LEGS.includes(k)) continue;
-      const [x, y, z] = at(0, k);
-      beam(b, [x, DEEPEST, z], [x, y, z], 0.14, EARTH.pole);
-    }
-  });
-  // They have begun to sew it on.
-  for (const [k, to] of [
-    [6, 3],
-    [7, 4],
-    [8, 2],
-  ] as const)
-    // prettier-ignore
-    for (let j = 0; j < to; j++) {
-      const p = [at(us[j]!, k), at(us[j + 1]!, k), at(us[j + 1]!, k + 1), at(us[j]!, k + 1)] as const;
-      const n = normal(p[0], p[1], p[2]);
-      const out = n[2] * (p[0][2] - HAT.z) + n[0] * p[0][0] > 0 ? 1 : -1;
-      for (const s of [out, -out]) face(b, p, [n[0] * s, n[1] * s, n[2] * s], EARTH.hat);
-    }
+}
+
+/** Cloth between four corners, to be seen from both sides. */
+export function sheet(b: ModelBuilder, p: readonly [P, P, P, P], col: Color): void {
+  const n = normal(p[0], p[1], p[2]);
+  for (const s of [1, -1]) face(b, p, [n[0] * s, n[1] * s, n[2] * s], col);
 }
 
 /** A square beam from p to q, half as thick as `r` says. */
-function beam(b: ModelBuilder, p: P, q: P, r: number, col: Color): void {
+export function beam(b: ModelBuilder, p: P, q: P, r: number, col: Color): void {
   const w = [q[0] - p[0], q[1] - p[1], q[2] - p[2]] as const;
   const l = Math.hypot(...w) || 1;
   const flat = Math.hypot(w[0], w[2]);
@@ -628,12 +595,15 @@ function things(b: ModelBuilder, state: number): void {
 const daylight = (y: number) => 1 - 0.07 * Math.min(4, -y);
 const builders = (y: number) => 0.78 + 0.22 * Math.min(1, y / 3);
 
-/** The pit of a state as it is drawn: 1 to 4, and 5 with the hall going up over it. */
-export function pitModel(state: number): ModelData {
+/** The pit of a state as it is drawn: 1 to 4, and 5 with the hall going up over it, of which `bones` are the bones. */
+export function pitModel(state: number, bones: (b: ModelBuilder) => void): ModelData {
   const b = new ModelBuilder();
   hole(b, cellsOf(state));
   things(b, state);
-  if (state > PIT_STATES) scaffold(b);
+  if (state > PIT_STATES) {
+    scaffold(b);
+    bones(b);
+  }
   const m = b.build();
   for (const v of [m, m.far!, m.sky!]) {
     for (let k = 0; k < v.pos.length; k += 3) {

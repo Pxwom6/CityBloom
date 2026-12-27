@@ -90,7 +90,8 @@ export const LOOK = { slots: 24, most: 99 } as const;
 /**
  * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
  * often they have waved; on a coaster `k`, which and in what seat (`s` is its station); and from anywhere `c`, how often
- * they have called the others over.
+ * they have called the others over. `d`: what they have just done with their hands to something out there that has parts
+ * to it (docs/plans/the-dig.md): how often in all, and which parts the last few times, the newest last.
  */
 export interface StreetPlace {
   t: 'st';
@@ -102,7 +103,10 @@ export interface StreetPlace {
   y?: RoomToys;
   h?: number;
   c?: number;
+  d?: number[];
 }
+/** So many of the last things their hands have done go with a word, of so many parts. */
+export const HANDS = { last: 4, parts: 63 } as const;
 
 export type StreetMsg =
   /** Down in the street, there. `w`: how they look, when it is news; `b`: how often they have sounded their horn. */
@@ -204,6 +208,13 @@ export function cleanToys(v: unknown): RoomToys | null {
     : null;
 }
 
+/** What somebody's hands have done, or null for anything that isn't that. */
+export function cleanHands(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length < 2 || v.length > HANDS.last + 1) return null;
+  const out = v.map((n, k) => whole(n, 1, k ? HANDS.parts : 1e6));
+  return out.every((n) => n !== null) ? out : null;
+}
+
 /** A seat on a coaster, or null for anything that isn't one. */
 export function cleanRide(v: unknown): RideSpot | null {
   if (!Array.isArray(v) || v.length !== 5) return null;
@@ -247,6 +258,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     const [y, h] = [r && cleanToys(m.y), r && times(m.h)];
     // (Behind a door or in a train, not both.)
     const k = DOINGS[s[6]] === 'inside' && !r ? cleanRide(m.k) : null;
+    const d = DOINGS[s[6]] === 'inside' ? null : cleanHands(m.d);
     return {
       t: 'st',
       s,
@@ -257,6 +269,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       ...(y ? { y } : {}),
       ...(h !== null ? { h } : {}),
       ...(c !== null ? { c } : {}),
+      ...(d ? { d } : {}),
     };
   }
   if (m.t !== 'sg') return none;
@@ -438,7 +451,7 @@ export class StreetDesk {
    * oftener than a page would send it, whatever this one says: the room counts the calls for itself.
    */
   private mannered(me: Known, m: StreetPlace, now: number, quiet: boolean): StreetPlace {
-    const { w, c, b, ...rest } = m;
+    const { w, c, b, d, ...rest } = m;
     const { calls } = me;
     // (Calls from before this room knew them, or it has slept, are over: their count holds, and rings nowhere.)
     const more = calls.theirs !== null && (c ?? 0) > calls.theirs;
@@ -455,6 +468,7 @@ export class StreetDesk {
       ...rest,
       ...(worn ? { w: look } : {}),
       ...(b !== undefined && !quiet ? { b } : {}),
+      ...(d && !quiet ? { d } : {}),
       ...(c !== undefined && calls.ours ? { c: calls.ours } : {}),
     };
   }

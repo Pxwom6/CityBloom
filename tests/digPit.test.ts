@@ -21,6 +21,7 @@ import {
   slimGnome,
   tall,
 } from '../src/render/dig/gnomes';
+import { gnomes } from '../src/render/dig/gnomeFind';
 import { cutLawn, Hole, toCity, toLot } from '../src/render/dig/hole';
 import { pathTo } from '../src/render/dig/path';
 import { cellsOf, DEEPEST, FLOORS, floorAt, pitModel, RIM } from '../src/render/dig/pit';
@@ -40,11 +41,12 @@ import { Walker } from '../src/street/walker';
 
 const STATES = [1, 2, 3, 4] as const;
 const SHADE = new Color('#888888');
+const pitOf = (state: number) => pitModel(state, gnomes.bones);
 const SEAT = { x: 812, y: 14, z: 640, yaw: 2.3 };
 
 /** A pit in a flat field, as somebody on foot has it (`CityPlace`): under the land is nowhere. */
 function placeOf(state: number): Place {
-  const standing = new Standing(solidOf(pitModel(state)), { x: 0, y: 0, z: 0, yaw: 0 });
+  const standing = new Standing(solidOf(pitOf(state)), { x: 0, y: 0, z: 0, yaw: 0 });
   return {
     floor: (x, z, up) => {
       const y = floorAt(state, x, z);
@@ -106,7 +108,7 @@ describe('the hole', () => {
 
   it('is made of faces that look into it, and costs a phone little from afar', () => {
     for (const s of [...STATES, 5]) {
-      const m = pitModel(s);
+      const m = pitOf(s);
       for (const v of [m, m.far!, m.sky!]) {
         for (let t = 0; t < v.pos.length; t += 9) {
           const p = Array.from(v.pos.slice(t, t + 9));
@@ -218,7 +220,7 @@ describe('nobody is shut in it', () => {
         }
       };
       const place: Place = { ...placeOf(s), posts };
-      const standing = new Standing(solidOf(pitModel(s)), { x: 0, y: 0, z: 0, yaw: 0 });
+      const standing = new Standing(solidOf(pitOf(s)), { x: 0, y: 0, z: 0, yaw: 0 });
       const lost: string[] = [];
       for (let x = -20; x <= 20; x += 2.6)
         for (let z = -18; z <= 18; z += 2.6) {

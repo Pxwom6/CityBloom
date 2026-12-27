@@ -1,5 +1,5 @@
 import { CIVIC } from '../../data/civic';
-import { DIG, FIND_IDS, FINDS, PIT_STATES, type FindId } from '../../data/dig';
+import { DIG, DRAWN, FIND_IDS, FINDS, PIT_STATES, type FindId } from '../../data/dig';
 import { ROAD_TYPES } from '../../data/roads';
 import { MAP_SIZE, SHORE_HEIGHT } from '../../data/world';
 import { TICKS_PER_HOUR } from '../time';
@@ -36,7 +36,7 @@ export interface Dig {
 }
 
 /** What this city stands on. */
-export const findOf = (seed: string): FindId => FIND_IDS[Rng.fromSeed(`${seed}:dig`).int(FIND_IDS.length)]!;
+export const findOf = (seed: string): FindId => DRAWN[Rng.fromSeed(`${seed}:dig`).int(DRAWN.length)]!;
 
 export const piecesIn = (d: Pick<Dig, 'find' | 'state'>): number =>
   d.state <= PIT_STATES ? FINDS[d.find].pieces[d.state - 1]! : 0;
@@ -269,7 +269,7 @@ export function digHour(sim: Sim, c: Civic): void {
   }
   if (d.state > PIT_STATES) {
     delete d.next;
-    c.def = 'dighall';
+    c.def = FINDS[d.find].hall;
     c.cost = DIG.hall;
     sim.events.push({ kind: 'digOpen', id: c.id, info: { find: d.find } });
     chronicleEvent(sim, 'project', c.def);
@@ -316,6 +316,26 @@ export function digBrush(sim: Sim, cmd: { civic: number; piece: number }, dryRun
   return ok(0);
 }
 
+/** Test mode: this city's dig is another one, so far along; as `state` 6 its hall is open. */
+export function digCheat(
+  sim: Sim,
+  cmd: { find: FindId; state: number; free?: number },
+  dryRun: boolean,
+): CommandResult {
+  const c = digIn(sim.state);
+  if (!c || !FINDS[cmd.find]) return fail('Nobody digs there');
+  if (dryRun) return ok(0);
+  const open = cmd.state > PIT_STATES + 1;
+  const d: Dig = { find: cmd.find, state: Math.min(cmd.state, PIT_STATES + 1), free: 0 };
+  d.free = (cmd.free ?? 0) & all(d);
+  if (!open && !dugOut(d)) d.next = sim.state.tick + takes(d);
+  c.def = open ? FINDS[cmd.find].hall : 'dig';
+  c.dig = d;
+  sim.civicLooks(c.id);
+  sim.civicStatusChanged(c.id);
+  return ok(0);
+}
+
 // ---------------------------------------------------------------- saved
 
 /** A pit without a sound `dig` is one in its first state; anything else with one loses it (`repairState`). */
@@ -331,11 +351,12 @@ export function repairDigs(s: SimState): void {
     }
     seen = true;
     const o = c.dig as Partial<Dig> | undefined;
-    const find = FIND_IDS.find((f) => f === o?.find) ?? findOf(s.options.seed);
     if (kind === 'hall') {
-      c.dig = { find, state: PIT_STATES + 1, free: 0 };
+      // (A hall says itself what is in it.)
+      c.dig = { find: FIND_IDS.find((f) => FINDS[f].hall === c.def)!, state: PIT_STATES + 1, free: 0 };
       continue;
     }
+    const find = DRAWN.find((f) => f === o?.find) ?? findOf(s.options.seed);
     const whole = (n: unknown): n is number => Number.isInteger(n) && (n as number) >= 0;
     const state = whole(o?.state) && o.state >= 1 && o.state <= PIT_STATES + 1 ? o.state : 1;
     const d: Dig = { find, state, free: 0 };

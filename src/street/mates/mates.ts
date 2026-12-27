@@ -761,6 +761,11 @@ export class Mates {
     this.unseen();
   };
 
+  /** They have done something with their hands to something out there: which part of it, 1 to 63 (`HANDS`). */
+  did(part: number): void {
+    this.teller.did(part, performance.now());
+  }
+
   /** The horn: with the next word. */
   honk(): void {
     this.teller.beep();

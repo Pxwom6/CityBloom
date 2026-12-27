@@ -1,7 +1,7 @@
 /** Something under the hill: how it is drawn (`DigShow`), its card, and what is said of it (`DigClient`). */
 import '../ui/styles/dig.css';
-import { DONE_WORDS, OPEN_WORDS } from '../data/digWords';
 import { FIND_IDS } from '../data/dig';
+import { FIND_WORDS } from '../data/digs/all';
 
 export { DigEffects } from '../render/dig/show';
 export { DigCard } from '../ui/Dig';
@@ -18,5 +18,6 @@ export const further = (street: string): string =>
 export function told(kind: string, info: Record<string, unknown>): string | null {
   const find = FIND_IDS.find((f) => f === info.find);
   if (!find) return null;
-  return kind === 'digOpen' ? OPEN_WORDS[find] : (DONE_WORDS[find][Number(info.state) - 1] ?? null);
+  const { open, done } = FIND_WORDS[find];
+  return kind === 'digOpen' ? open : (done[Number(info.state) - 1] ?? null);
 }

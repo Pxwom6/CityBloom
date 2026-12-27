@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vector2 } from 'three';
 import {
   DOINGS,
+  HANDS,
   type RideSpot,
   type StreetLook,
   type StreetNews,
@@ -44,6 +45,9 @@ export class Friend {
   rode: RideSpot | null = null;
   /** How often they have called the others over; null before their first word. */
   private calls: number | null = null;
+  /** What they have done with their hands to something out there, for whoever knows what that is: they take it away. */
+  readonly done: number[] = [];
+  private did: number | null = null;
   /** Their page isn't in front of them: how much of them is still to be seen (1: all). */
   private there = 1;
   /** How big they are shown (1: as they are). */
@@ -88,6 +92,15 @@ export class Friend {
     const called = this.calls !== null && calls > this.calls;
     this.calls = Math.max(calls, this.calls ?? 0);
     if (m.w) this.wear(m.w);
+    if (m.d) {
+      const [n, ...parts] = m.d as [number, ...number[]];
+      // (What they did before we came is over; and a page that has been loaded again counts from the start.)
+      const fresh =
+        this.did === null ? 0 : n < this.did ? parts.length : Math.min(n - this.did, parts.length);
+      if (fresh) this.done.push(...parts.slice(-fresh));
+      this.done.splice(0, this.done.length - HANDS.last * 2);
+      this.did = n;
+    } else this.did ??= 0;
     const beeps = m.b ?? 0;
     // (The first word's count is of horns sounded before we came.)
     const horn = this.beeps !== null && beeps > this.beeps;

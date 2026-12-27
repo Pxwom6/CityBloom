@@ -372,7 +372,7 @@ import { gateOf, parkBox, parkUnder, type ParkThing } from './park/plan';
 import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
-import { digBrush, digHour, digIn, digOn, digSpot } from './systems/dig';
+import { digBrush, digCheat, digHour, digIn, digOn, digSpot } from './systems/dig';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -1753,6 +1753,10 @@ export class Sim {
             this.markNetworkChanged();
           }
           return ok(0);
+        }
+        if (cmd.cheat === 'dig') {
+          if (!this.testMode) return fail('Test mode only');
+          return digCheat(this, cmd, dryRun);
         }
         if (cmd.cheat === 'researchPoints') {
           if (!this.testMode) return fail('Test mode only');

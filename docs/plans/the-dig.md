@@ -180,7 +180,7 @@ the thing in that room that answers a tap, and has a half for each of two.
 | the same with the earth still on them | 2 | 7,200 |
 | middle distance and far (90 to 420 m), all out | 1 | 2,050 |
 | the same with the earth still on them | 2 | 3,600 |
-| on foot among them | 8 to 10 | 6,700 to 8,900 |
+| on foot among them | 8 to 10 | 6,700 to 8,900 (10,600 in the middle of them with all the earth still on) |
 
 The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the army is about one part in a hundred. On foot the two nearest have every
 button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.

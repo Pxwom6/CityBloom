@@ -1,5 +1,5 @@
 import { Vector3, type PerspectiveCamera } from 'three';
-import { WATCHED_WORDS } from '../../data/digWords';
+import { WATCHED_WORDS } from '../../data/digs/gnomes';
 import { PIT_STATES } from '../../data/dig';
 import type { Army } from '../../render/dig/army';
 import { GNOMES, tall } from '../../render/dig/gnomes';
@@ -56,22 +56,15 @@ export class Watching {
       army: Army;
       at: Seat;
       camera: PerspectiveCamera;
-      /** The player, in the city's metres. */
+      /** The player, in the lot's own metres; and friends down there, wherever they look. */
       me: { x: number; z: number };
-      /** Friends down there, wherever they look. */
-      friends: readonly { x: number; z: number; heading: number }[];
+      friends: readonly Looker[];
       /** Somebody is bent over a piece: all of them hold their breath. */
       busy: boolean;
     },
   ): void {
-    const { army, at } = o;
-    const me = toLot(at, o.me.x, o.me.z);
+    const { army, at, me, friends: others } = o;
     this.rest -= dt;
-    const others = o.friends.map((f): Looker => {
-      const p = toLot(at, f.x, f.z);
-      const q = toLot(at, f.x + Math.cos(f.heading), f.z + Math.sin(f.heading));
-      return { x: p.x, z: p.z, way: Math.atan2(q.z - p.z, q.x - p.x) };
-    });
     for (const k of army.shown) {
       const s = army.stood[k]!;
       const looked = this.inPicture(o.camera, at, s.x, s.z, k) || others.some((f) => sees(f, s.x, s.z));

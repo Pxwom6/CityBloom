@@ -1,7 +1,7 @@
 import { PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { DIG, FINDS, PIT_STATES } from '../src/data/dig';
-import { GNOME_WORDS, PIECE_WORDS } from '../src/data/digWords';
+import { GNOME_WORDS, gnomes as WORDS } from '../src/data/digs/gnomes';
 import { clonk, further, told } from '../src/late/dig';
 import { Army } from '../src/render/dig/army';
 import { brushed, GENERAL, GNOMES, HOBBIES, tall } from '../src/render/dig/gnomes';
@@ -19,7 +19,7 @@ import type { StreetHost } from '../src/street/parts';
  * on a phone either way up in a few strokes, and that the gnomes move only while nobody looks.
  */
 
-const COST = { clods: 60, shadows: false, close: { most: 9, within: 13, plain: 60 }, slim: false };
+const COST = { near: 180, clods: 60, shadows: false, close: { most: 9, within: 13, plain: 60 }, slim: false };
 const AT = { x: 412, y: 12, z: 233, yaw: 0.7 };
 const pitOf = (state: number, free = 0): CivicData =>
   ({ id: 7, def: 'dig', x: AT.x, y: AT.y, z: AT.z, angle: -AT.yaw, side: -1, dig: { find: 'gnomes', state, free } }) as unknown as CivicData; // prettier-ignore
@@ -48,7 +48,7 @@ function bent(state: number, view: keyof typeof VIEWS, free = 0) {
       },
     },
   };
-  const effects = { pit, army } as unknown as DigEffects;
+  const effects = { pit, find: army } as unknown as DigEffects;
   const lens = new Brushing(street as unknown as StreetHost, effects, () => null);
   (street as { lens: unknown }).lens = lens;
   const [aspect, fov] = VIEWS[view];
@@ -154,7 +154,7 @@ describe('a brush in the hand', () => {
     expect(lens.said).toBeTruthy();
     const other = bent(2, 'upright');
     other.wait(0.8);
-    (other.lens as unknown as { effects: { army: unknown } }).effects.army = null;
+    (other.lens as unknown as { effects: { find: unknown } }).effects.find = null;
     other.wait(1);
     expect(other.street.lens).toBeNull();
     expect(street.lens).not.toBeNull();
@@ -170,9 +170,9 @@ describe('a brush in the hand', () => {
         const lot = toLot(AT, by.x, by.z);
         expect(floorAt(state, lot.x, lot.z), `state ${state}, free ${free}`).not.toBeNull();
         const next = nextPiece(pit.dig!);
-        if (!next) continue;
-        expect(free & (1 << next.piece)).toBe(0);
-        const g = GNOMES[next.earth.gnome]!;
+        if (next === null) continue;
+        expect(free & (1 << next)).toBe(0);
+        const g = GNOMES[brushed(state, next)!.gnome]!;
         expect(Math.hypot(g.x - lot.x, g.z - lot.z)).toBeLessThan(3.2);
         // He looks at it, a little to one side: from behind him it isn't behind his back.
         const it = toCity(AT, g.x, g.z);
@@ -183,7 +183,7 @@ describe('a brush in the hand', () => {
         // And there is room behind him for the view, down in the pit: no wall stands before it.
         const back = state > 1 ? 4.2 : 3.4;
         const eye = toLot(AT, by.x - Math.cos(by.facing) * back, by.z - Math.sin(by.facing) * back);
-        if (floorAt(state, eye.x, eye.z) === null) cramped.push(`state ${state}, piece ${next.piece}`);
+        if (floorAt(state, eye.x, eye.z) === null) cramped.push(`state ${state}, piece ${next}`);
       }
     }
     expect([...new Set(cramped)]).toEqual([]);
@@ -218,12 +218,8 @@ describe('they only move when nobody looks', () => {
           army,
           at: AT,
           camera,
-          me,
-          friends: friends.map((f) => {
-            const p = toCity(AT, f.u, f.v);
-            const q = toCity(AT, f.u + Math.cos(f.way), f.v + Math.sin(f.way));
-            return { ...p, heading: Math.atan2(q.z - p.z, q.x - p.x) };
-          }),
+          me: { x: u, z: v },
+          friends: friends.map((f) => ({ x: f.u, z: f.v, way: f.way })),
           busy: false,
         });
       const moved = army.stood.flatMap((o, k) =>
@@ -287,7 +283,7 @@ describe('they only move when nobody looks', () => {
 describe('what is said', () => {
   it('has a line for every hobby and every piece, short enough for a phone', () => {
     for (const h of [...HOBBIES, 'ladle']) expect(GNOME_WORDS[h], h).toMatch(/^.{5,60}[.!?]$/);
-    PIECE_WORDS.gnomes.forEach((l, k) => {
+    WORDS.pieces.forEach((l, k) => {
       expect(l).toHaveLength(FINDS.gnomes.pieces[k]!);
       for (const w of l) expect(w).toMatch(/^.{3,48}[.!?]$/);
     });

@@ -78,12 +78,7 @@ function Pick({ game, seg }: { game: Game; seg: number }) {
             </p>
             <div class="high-list">
               {others.slice(0, 3).map((o) => (
-                <button
-                  key={o.segs[0]}
-                  class="btn"
-                  data-testid={`high-to-${o.segs[0]}`}
-                  onClick={() => high.go(o)}
-                >
+                <button key={o.seg} class="btn" data-testid={`high-to-${o.seg}`} onClick={() => high.go(o)}>
                   <strong>{o.name || 'A street'}</strong>
                   <span>{plural(o.shops, 'shop')}</span>
                 </button>

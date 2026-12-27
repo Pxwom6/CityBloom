@@ -170,6 +170,8 @@ function goesOn(sim: Sim, node: number, from: number, have: ReadonlySet<number>)
 
 /** A street that would do, for the map: its pieces, and what stands on it. */
 export interface HighChoice {
+  /** The piece to point at for all of it: from another of them it might go on the other way. */
+  seg: number;
   segs: number[];
   shops: number;
   name: string;
@@ -202,7 +204,7 @@ export function highChoices(sim: Sim, seg?: number): HighChoices {
     const name = sim.state.net.segments.get(id)?.name;
     if (name) by.set(name, (by.get(name) ?? 0) + n);
   }
-  const choice = (st: Stretch): HighChoice => {
+  const choice = (st: Stretch, seg: number): HighChoice => {
     // (The piece its middle is in or by: a stretch is a few pieces in a row.)
     const at = st.segs.map((id) => sim.net.curve(id)).map((c) => c.pointAt(c.length / 2));
     const x = at.reduce((a, p) => a + p.x, 0) / at.length;
@@ -210,6 +212,7 @@ export function highChoices(sim: Sim, seg?: number): HighChoices {
     let mid = at[0]!;
     for (const p of at) if (DMath.hypot(p.x - x, p.z - z) < DMath.hypot(mid.x - x, mid.z - z)) mid = p;
     return {
+      seg,
       segs: st.segs,
       shops: st.shops,
       name: sim.net.segment(st.segs[0]!).name ?? '',
@@ -218,7 +221,7 @@ export function highChoices(sim: Sim, seg?: number): HighChoices {
     };
   };
   const seen = new Set<number>();
-  const others: HighChoice[] = [];
+  const found: HighChoice[] = [];
   const lively = (id: number) => by.get(sim.net.segment(id).name ?? '') ?? 0;
   const pieces = [...sim.state.net.segments.keys()]
     .filter((id) => lively(id) >= HIGH.shops)
@@ -227,19 +230,26 @@ export function highChoices(sim: Sim, seg?: number): HighChoices {
   let looked = 0;
   for (const id of pieces) {
     if (seen.has(id)) continue;
-    if (others.length >= LIT.streets || ++looked > LIT.looks) break;
+    if (found.length >= LIT.streets || ++looked > LIT.looks) break;
     const st = stretchAt(sim, id);
     if ('no' in st || st.shops < HIGH.shops) continue;
     for (const x of st.segs) seen.add(x);
-    others.push(choice(st));
+    found.push(choice(st, id));
   }
-  others.sort((a, b) => b.shops - a.shops || a.segs[0]! - b.segs[0]!);
+  // (A long street has more than one stretch in it, one over the other: the livelier is shown.)
+  found.sort((a, b) => b.shops - a.shops || a.seg - b.seg);
+  const lit = new Set<number>();
+  const others = found.filter((o) => {
+    if (o.segs.some((id) => lit.has(id))) return false;
+    for (const id of o.segs) lit.add(id);
+    return true;
+  });
   let here: HighChoices['here'] = null;
   if (seg !== undefined) {
     const st = stretchAt(sim, seg);
     if ('no' in st) here = st;
     else if (st.shops < HIGH.shops) here = { no: fewShops(st.shops) };
-    else here = { ...choice(st), long: st.long };
+    else here = { ...choice(st, seg), long: st.long };
   }
   return { here, others };
 }

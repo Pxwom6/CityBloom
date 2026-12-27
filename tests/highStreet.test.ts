@@ -261,7 +261,7 @@ describe('the streets that would do, for whoever looks for one', () => {
     expect(others.length).toBeGreaterThan(0);
     const seen = new Set<number>();
     for (const o of others) {
-      expect(stretchAt(sim, o.segs[0]!)).toMatchObject({ segs: o.segs, shops: o.shops });
+      expect(stretchAt(sim, o.seg)).toMatchObject({ segs: o.segs, shops: o.shops });
       expect(o.name).toBe(sim.net.segment(o.segs[0]!).name);
       expect(o.shops).toBeGreaterThanOrEqual(HIGH.shops);
       // Its middle is on it.

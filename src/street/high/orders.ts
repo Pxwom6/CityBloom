@@ -12,9 +12,9 @@ export interface Order {
 }
 
 export function orderOf(seed: number, n: number, asks: number): Order {
-  const raw = (k: number) => Math.floor(hash2(seed, k, 71) * 4);
-  // (Hardly ever the same twice running.)
-  const want = n > 0 && raw(n) === raw(n - 1) ? (raw(n) + 1) % 4 : raw(n);
+  // (Never the same twice running: each is one of the three the last one wasn't.)
+  let want = Math.floor(hash2(seed, 0, 71) * 4);
+  for (let k = 1; k <= n; k++) want = (want + 1 + Math.floor(hash2(seed, k, 71) * 3)) % 4;
   return { want, ask: Math.floor(hash2(seed, n, 72) * asks) };
 }
 

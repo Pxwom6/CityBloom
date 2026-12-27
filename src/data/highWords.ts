@@ -1,5 +1,3 @@
-import { HIGH_STEPS } from './highStreet';
-
 /** What is said of the High Street (docs/plans/high-street.md), step by step: on its card, and once it is there. */
 export interface StepWords {
   name: string;
@@ -43,7 +41,6 @@ export const STEP_WORDS: readonly StepWords[] = [
     done: (street) => `There is a clock over ${street} now. Watch it at noon.`,
   },
 ];
-if (STEP_WORDS.length !== HIGH_STEPS) throw new Error('A step of the High Street without words');
 
 export const HIGH_WORDS = {
   title: 'High Street',

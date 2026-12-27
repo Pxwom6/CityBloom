@@ -251,7 +251,7 @@ export function roadStyle(seg: { type: RoadTypeId; high?: 1 | 2 }): RoadStyle {
       asphalt: PAVING,
       // (The planted middle of an avenue goes too: it is all one floor.)
       strips: [
-        ...plain.strips.filter((s) => Math.abs(s.from) >= hw && Math.abs(s.to) >= hw),
+        ...plain.strips.filter((s) => s.to <= -hw || s.from >= hw),
         { from: -hw, to: hw, lift: plain.lift, color: PAVING },
       ],
       kerbs: plain.kerbs.filter((k) => Math.abs(k.at) >= hw),

@@ -158,8 +158,7 @@ export class HighClient {
   }
 
   private pick(c: HighChoice): void {
-    const hit = this.game.world.net.nearestSegment(c, 12, (s) => c.segs.includes(s));
-    if (hit) this.game.select({ kind: 'road', id: hit.seg }, c);
+    if (this.game.world.netState.segments.has(c.seg)) this.game.select({ kind: 'road', id: c.seg }, c);
   }
 
   /** The map has been taken to this place ("Show me"): if it is the street that was spoken of, its card comes too. */

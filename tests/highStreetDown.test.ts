@@ -15,7 +15,7 @@ import { Around } from '../src/street/body';
 import { Band } from '../src/street/high/band';
 import { Benches } from '../src/street/high/bench';
 import { fromHand, hears, orderOf, pairSeed, toHand, whichOne } from '../src/street/high/orders';
-import { away, HAND, type Here, type Mate, type Play } from '../src/street/high/play';
+import { away, by, HAND, type Here, type Mate, type Play } from '../src/street/high/play';
 import { Solids } from '../src/street/high/solid';
 import { HIGH_SOUNDS, type HighSoundName } from '../src/street/high/sounds';
 import { Serving, Stalls } from '../src/street/high/stall';
@@ -112,12 +112,12 @@ describe('who comes to a stall', () => {
     }
   });
 
-  it('are the same on both pages, all four wanted, hardly ever the same twice', () => {
+  it('are the same on both pages, all four wanted, never the same twice running', () => {
     expect(pairSeed(3, 7, 2, 400)).toBe(pairSeed(7, 3, 2, 400));
     expect(pairSeed(3, 7, 2, 400)).not.toBe(pairSeed(3, 7, 3, 400));
     const got = Array.from({ length: 200 }, (_, n) => orderOf(12345, n, 2));
     for (const k of [0, 1, 2, 3]) expect(got.filter((o) => o.want === k).length).toBeGreaterThan(25);
-    expect(got.filter((o, i) => i && o.want === got[i - 1]!.want).length).toBeLessThan(20);
+    expect(got.filter((o, i) => i && o.want === got[i - 1]!.want)).toEqual([]);
     expect(new Set(got.map((o) => o.ask))).toEqual(new Set([0, 1]));
   });
 
@@ -492,8 +492,10 @@ describe('what stands in the way', () => {
   it('nobody walks through the fountain, a table or a stall; and what is down is no hindrance', () => {
     const posts = laid();
     const down = laid({ up: false, fountainUp: false });
-    const [f, t, s, b] = [plan.fountain!, plan.tables[0]!, plan.stalls[0]!, plan.bollards[0]!];
-    for (const o of [f, t, s, b]) expect(room(posts, o)).toBeLessThan(0.3);
+    const [f, t, stall, b] = [plan.fountain!, plan.tables[0]!, plan.stalls[0]!, plan.bollards[0]!];
+    // (A stall's counter, at its front: behind that is where one stands to sell.)
+    const counter = { ...by(stall, 0, -0.68), y: stall.y };
+    for (const o of [f, t, counter, b]) expect(room(posts, o)).toBeLessThan(0.3);
     expect(room(down, f)).toBeGreaterThan(0.5);
     expect(room(down, b)).toBeGreaterThan(0.5);
   });

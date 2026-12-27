@@ -6,6 +6,8 @@ import { assets } from './assets/registry';
 import type { ModelData } from './assets/builder';
 import type { BakedModel } from '../models/baked';
 import { buildingYaw } from './buildings';
+import { leanOf } from '../home/plot';
+import { leant } from './leaning';
 import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View } from './lodChunks';
 import type { Dept } from '../data/economy';
 import { TICKS_PER_HOUR } from '../sim/time';
@@ -83,7 +85,7 @@ export class CivicRenderer {
   private look(c: CivicData): string {
     // Fill by the steps the model has (a landfill's mound), so a truckload doesn't rebuild the chunk.
     const own = c.look && this.customLook?.(c.look, c.def) ? c.look : '';
-    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}:${c.dig ? c.dig.find + c.dig.state : ''}`;
+    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}:${c.dig ? c.dig.find + c.dig.state : ''}${c.home ? leanOf(c.home.straight) : ''}`;
   }
 
   /** The model a civic building is drawn with: a player's own (M46) when it's here and shown. */
@@ -92,7 +94,8 @@ export class CivicRenderer {
     if (c.look && own) return assets.civicLook(c.def, c.variant, c.look, own);
     // (A hole nobody can draw yet is a lawn.)
     if (c.dig && CIVIC.get(c.def)?.dig === 'pit') return this.pit?.(c.dig) ?? LAWN;
-    return assets.civic(c.def, c.variant, c.fill, c.modules ?? [], c.stage);
+    const m = assets.civic(c.def, c.variant, c.fill, c.modules ?? [], c.stage);
+    return c.home ? leant(m, leanOf(c.home.straight)) : m;
   }
 
   /** Draw again the buildings wearing players' own models (one arrived, or friends' were shown or hidden). */

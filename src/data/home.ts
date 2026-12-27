@@ -27,7 +27,7 @@ export const HOME = {
 
 /** What the builder wants for putting it straight, who has done it so many times already. */
 export const straightCost = (times: number): number =>
-  Math.min(HOME.straightMost, HOME.straight * 2 ** Math.min(times, 12));
+  Math.min(HOME.straightMost, HOME.straight * (1 << Math.min(times, 12)));
 
 export const HOME_DEFS: CivicDef[] = [
   {

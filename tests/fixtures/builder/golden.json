@@ -2423,6 +2423,14 @@
   "dig_hat": {
    "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"dig_hat\",\"at\":[0,0,0],\"o\":{\"bell\":true,\"brim\":true,\"h\":7,\"leans\":2,\"r\":4,\"skin\":\"awning\"}}]}",
    "hash": "d57afe8ba0c77c8f"
+  },
+  "home_slide": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"home_slide\",\"at\":[0,0,0],\"o\":{\"h\":3.75,\"out\":7,\"post\":\"trim\",\"rail\":\"sign\",\"skin\":\"awning\",\"w\":1.25,\"waves\":true}}]}",
+   "hash": "1208254e0e0719ca"
+  },
+  "home_bell": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"home_bell\",\"at\":[0,0,0],\"o\":{\"bell\":\"sign\",\"h\":1.75,\"roof\":\"roof\",\"skin\":\"wood\"}}]}",
+   "hash": "a10b4ff45eb965c8"
   }
  },
  "built": {

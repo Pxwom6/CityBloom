@@ -36,6 +36,7 @@ export const CIVIC_BUDGETS: Record<string, number> = {
   landfill: 2500,
   launchsite: 6000,
   library: 1500,
+  mayorhouse: 6000,
   militaryhq: 3000,
   militarylab: 2500,
   navalyard: 4500,

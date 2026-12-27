@@ -22,6 +22,7 @@ export interface HighView {
     stalls: number;
     bollards: number;
     people: number;
+    triangles: number;
     listeners: number;
     ms: number;
     noon: number | null;
@@ -58,6 +59,7 @@ export function highView(game: Game): HighView {
           stalls: e.stats.stalls,
           bollards: e.plan.bollards.length,
           people: e.stats.people,
+          triangles: e.stats.triangles,
           listeners: e.listeners,
           ms: e.stats.ms,
           noon: e.noon(world.displayTick),

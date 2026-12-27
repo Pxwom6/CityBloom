@@ -1006,6 +1006,7 @@ export class Street implements StreetHost {
     this.lookedFor = 0.15;
     const was = this.act;
     if (this.car) this.act = Math.abs(this.car.body.v) < 9 && this.car.lands(this.place) ? 'out' : null;
+    else if (this.stay) this.act = null;
     else if (this.nearOwn(HOP_REACH) ?? this.nearCar(HOP_IN)) {
       this.act = 'in';
       this.actAt = this.clock;

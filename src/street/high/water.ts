@@ -11,7 +11,7 @@ import { highSound, loud } from './sounds';
 const { water: WORDS } = DOWN_WORDS;
 /** How near its rim one jumps from (m), how far from the middle one sits, and how far a splash reaches. */
 const NEAR = 1.3;
-const SEAT = 1.02;
+const SEAT = 1.14;
 const REACH = 4.5;
 /** So many drops at once, and in all. */
 const DROPS = { jump: 26, kick: 14, most: 90 };
@@ -73,8 +73,8 @@ export class Water implements Play {
     this.inIt = true;
     this.street.settle({
       ...at(),
-      // (They sit on its floor, and it is up to their middle.)
-      ...{ y: f.y + 0.14 - BODY.hip, heading: a, sits: true, out },
+      // (They sit on its floor with their back to the rim and their feet to the fish, and it is up to their middle.)
+      ...{ y: f.y + 0.14 - BODY.hip, heading: a + Math.PI, sits: true, out },
       up: () => {
         this.inIt = false;
         highSound(this.street.sound(), 'kick');

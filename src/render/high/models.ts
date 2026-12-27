@@ -26,15 +26,20 @@ const TEAL = C('#2f8f93');
 const FUR = C('#c98a4b');
 const FUR_LIGHT = C('#f2dfc0');
 const DARK = C('#2b2d31');
-const PARASOLS = ['#e8604c', '#f2b430', '#3f9fb8', '#f4f0e4'];
-export const SHADES = PARASOLS.map(C);
+const HOUSE_PAINT = C('#f6c65b');
+export const SHADES = ['#e8604c', '#f2b430', '#3f9fb8', '#f4f0e4'].map(C);
+/** What the thin shapes are painted with, too (`thin.ts`). */
+export const INK = {
+  ...{ post: POST, gold: GOLD, glass: GLASS, cream: CREAM, white: WHITE, wood: WOOD, woodDark: WOOD_DARK },
+  ...{ stone: STONE, water: WATER, leaf: LEAF, red: RED, teal: TEAL, house: HOUSE_PAINT },
+};
 
 /** A pole for the strings with a lantern out over the pavement; `lantern` is the glow's place on it. */
 export function lanternPole(h: number): Made {
   const m = new ModelBuilder();
   m.box(-0.15, 0.15, 0, 0.3, -0.15, 0.15, POST);
   m.box(-0.065, 0.065, 0.3, h, -0.065, 0.065, POST);
-  m.cylinder(0, 0, 0.13, h, h + 0.2, GOLD, 6);
+  m.box(-0.11, 0.11, h, h + 0.2, -0.11, 0.11, GOLD);
   // The arm it hangs from, with a curl to it.
   m.box(-0.035, 0.035, 3.12, 3.2, -0.62, 0, POST);
   m.box(-0.035, 0.035, 2.98, 3.12, -0.6, -0.53, POST);
@@ -44,37 +49,51 @@ export function lanternPole(h: number): Made {
   return { model: m.build(), lamps: [] };
 }
 
-/** A round table for two, its chairs, and a parasol that is the instance's colour. */
-export function tableGeometry(): BufferGeometry {
-  const m = new ModelBuilder();
-  m.cylinder(0, 0, 0.24, 0, 0.05, IRON, 7);
-  m.box(-0.035, 0.035, 0.05, 0.7, -0.035, 0.035, IRON);
-  m.cylinder(0, 0, 0.42, 0.7, 0.76, CREAM, 10, WHITE);
+/** A round table for two and its chairs. */
+function tableAlone(m: ModelBuilder): void {
+  m.frustum(0, 0, 0.26, 0.05, 0, 0.09, IRON, 6, false);
+  m.frustum(0, 0, 0.045, 0.045, 0.05, 0.7, IRON, 4, false);
+  m.cylinder(0, 0, 0.42, 0.7, 0.76, CREAM, 9, WHITE);
   // Something on it: a cup, and a bun nobody has finished.
-  m.cylinder(0.16, 0.12, 0.055, 0.76, 0.85, TEAL, 6, C('#7a4a2b'));
-  m.cylinder(-0.17, -0.08, 0.09, 0.76, 0.83, C('#e0a35a'), 6, C('#f3c987'));
+  m.box(0.11, 0.21, 0.76, 0.85, 0.07, 0.17, TEAL, C('#7a4a2b'));
+  m.cylinder(-0.17, -0.08, 0.09, 0.76, 0.83, C('#e0a35a'), 5, C('#f3c987'));
   for (const e of [-1, 1]) {
     const x = e * 0.8;
     m.box(x - 0.2, x + 0.2, 0.42, 0.48, -0.2, 0.2, WOOD);
     const back = e * 1.0;
     m.box(back - 0.03, back + 0.03, 0.48, 0.95, -0.2, 0.2, WOOD);
-    for (const u of [x - 0.16, x + 0.16])
-      for (const v of [-0.16, 0.16]) m.box(u - 0.02, u + 0.02, 0, 0.42, v - 0.02, v + 0.02, IRON);
+    // (Two legs of sheet iron, each as wide as the seat.)
+    for (const v of [-0.17, 0.17]) m.box(x - 0.16, x + 0.16, 0, 0.42, v - 0.015, v + 0.015, IRON);
   }
-  const plain = m.build();
-  const p = new ModelBuilder();
-  p.box(-0.025, 0.025, 0.76, 2.5, -0.025, 0.025, WHITE);
+}
+/** Its parasol, striped by its valance. */
+function parasol(p: ModelBuilder, shade: Color, stripe: Color, inside: Color): void {
+  p.frustum(0, 0, 0.035, 0.035, 0.76, 2.5, shade, 4, false);
   const n = 8;
   const r = 1.18;
   for (let i = 0; i < n; i++) {
     const [a, b] = [(i / n) * Math.PI * 2, ((i + 1) / n) * Math.PI * 2];
     const rim = (t: number, y: number) => [Math.cos(t) * r, y, Math.sin(t) * r];
     const [c, s] = [Math.cos((a + b) / 2) * 0.36, Math.sin((a + b) / 2) * 0.36];
-    p.tri([0, 2.5, 0], rim(b, 2.05), rim(a, 2.05), c, 0.93, s, WHITE);
-    p.tri([0, 2.5, 0], rim(a, 2.05), rim(b, 2.05), -c, -0.93, -s, CREAM);
-    p.quad(rim(a, 1.9), rim(a, 2.05), rim(b, 2.05), rim(b, 1.9), i % 2 ? CREAM : WHITE);
+    p.tri([0, 2.5, 0], rim(b, 2.05), rim(a, 2.05), c, 0.93, s, shade);
+    p.tri([0, 2.5, 0], rim(a, 2.05), rim(b, 2.05), -c, -0.93, -s, inside);
+    p.quad(rim(a, 1.9), rim(a, 2.05), rim(b, 2.05), rim(b, 1.9), i % 2 ? stripe : shade);
   }
-  return tinted([plain, p.build()], [false, true]);
+}
+/** One that stays where it is, its parasol one of the four colours. */
+export function table(shade: number): Made {
+  const m = new ModelBuilder();
+  tableAlone(m);
+  const c = SHADES[shade]!;
+  parasol(m, c, shade === 3 ? RED : CREAM, c.clone().multiplyScalar(0.8));
+  return { model: m.build(), lamps: [] };
+}
+/** The same for one that hops out of the way: its parasol is the instance's colour. */
+export function tableGeometry(): BufferGeometry {
+  const [m, p] = [new ModelBuilder(), new ModelBuilder()];
+  tableAlone(m);
+  parasol(p, WHITE, CREAM, C('#cccccc'));
+  return tinted([m.build(), p.build()], [false, true]);
 }
 
 /** Models as one geometry, some of them in their instance's colour (`aTint`). */
@@ -102,10 +121,10 @@ export const plain = (made: Made): BufferGeometry => tinted([made.model], [false
 /** A bollard with a white band and a gold hat. */
 export function bollard(): Made {
   const m = new ModelBuilder();
-  m.cylinder(0, 0, 0.12, 0, 0.62, POST, 8);
-  m.cylinder(0, 0, 0.125, 0.62, 0.78, CREAM, 8);
-  m.cylinder(0, 0, 0.12, 0.78, 0.9, POST, 8);
-  m.dome(0, 0, 0.14, 0.9, GOLD, 2, 8);
+  m.frustum(0, 0, 0.12, 0.12, 0, 0.62, POST, 7, false);
+  m.frustum(0, 0, 0.125, 0.125, 0.62, 0.78, CREAM, 7, false);
+  m.frustum(0, 0, 0.12, 0.12, 0.78, 0.9, POST, 7, false);
+  m.frustum(0, 0, 0.14, 0.08, 0.9, 1.0, GOLD, 7);
   return { model: m.build(), lamps: [] };
 }
 
@@ -122,11 +141,11 @@ export function bench(): Made {
 export function tub(): Made {
   const m = new ModelBuilder();
   m.box(-0.7, 0.7, 0, 0.45, -0.32, 0.32, STONE, C('#6b4a33'));
-  for (let i = 0; i < 7; i++) {
-    const x = -0.54 + i * 0.18;
+  for (let i = 0; i < 5; i++) {
+    const x = -0.5 + i * 0.25;
     const z = (i % 2) * 0.2 - 0.1;
-    m.dome(x, z, 0.17, 0.44, LEAF, 2, 5);
-    m.dome(x, z, 0.09, 0.6, [RED, GOLD, WHITE, C('#ef8fb4')][i % 4]!, 2, 5);
+    m.frustum(x, z, 0.2, 0.1, 0.44, 0.62, LEAF, 5);
+    m.frustum(x, z, 0.11, 0.05, 0.6, 0.71, [RED, GOLD, WHITE, C('#ef8fb4')][i % 4]!, 5);
   }
   return { model: m.build(), lamps: [] };
 }
@@ -215,30 +234,27 @@ export function dog(): Made {
   return { model: m.build(), lamps: [] };
 }
 
-/** Something loud: half an accordion, `side` its keys; the bellows are between the two. */
-export function accordionEnd(side: 1 | -1): Made {
+/** Something loud: an accordion a metre wide from end to end, squeezed as it is drawn. */
+export function accordion(): Made {
   const m = new ModelBuilder();
-  const x = side * 0.05;
-  m.box(Math.min(0, x * 2), Math.max(0, x * 2), -0.17, 0.17, -0.1, 0.1, RED);
-  for (let i = 0; i < 5; i++)
-    m.box(x - 0.03, x + 0.03, -0.14 + i * 0.06, -0.105 + i * 0.06, -0.13, -0.1, i % 2 ? DARK : WHITE);
-  return { model: m.build(), lamps: [] };
-}
-/** The bellows, one metre wide: squeezed as they are drawn. */
-export function bellows(): Made {
-  const m = new ModelBuilder();
-  for (let i = 0; i < 8; i++) {
-    const x = -0.5 + i / 8;
-    m.box(x, x + 0.07, -0.15, 0.15, -0.09, 0.09, i % 2 ? CREAM : C('#3f4450'));
-    m.box(x + 0.07, x + 0.125, -0.12, 0.12, -0.06, 0.06, DARK);
+  for (const e of [-1, 1]) {
+    const x = e * 0.39;
+    m.box(x - 0.11, x + 0.11, -0.17, 0.17, -0.1, 0.1, RED);
+    for (let i = 0; i < 5; i++)
+      m.box(x - 0.07, x + 0.07, -0.14 + i * 0.06, -0.105 + i * 0.06, -0.13, -0.1, i % 2 ? DARK : WHITE);
   }
+  for (let i = 0; i < 5; i++) {
+    const x = -0.28 + i * 0.112;
+    m.box(x, x + 0.07, -0.15, 0.15, -0.09, 0.09, i % 2 ? CREAM : C('#3f4450'));
+  }
+  m.box(-0.28, 0.28, -0.12, 0.12, -0.06, 0.06, DARK);
   return { model: m.build(), lamps: [] };
 }
 
 /** How high the clock's floor is over the street, the middle of its faces, and how far its rail reaches along it (m). */
 export const CLOCK = { floor: 4.75, face: 7.35, r: 1.12, rail: 2.15, door: 1.25 };
 /** Its house: half as wide along the street at the foot and at the top as this, and how high that is. */
-const HOUSE = { low: 1.2, high: 1.42, top: 8.7 };
+export const HOUSE = { low: 1.2, high: 1.42, top: 8.7 };
 /** Where its wall is, so high over the floor. */
 const wallAt = (h: number) => HOUSE.low + ((HOUSE.high - HOUSE.low) * h) / (HOUSE.top - CLOCK.floor);
 
@@ -282,9 +298,8 @@ export function clockTower(half: number): Made {
   ];
   const wall = (a: [number, number], b: [number, number], c: Color) =>
     m.quad(at(...a, false), at(...a, true), at(...b, true), at(...b, false), c);
-  const paint = C('#f6c65b');
-  wall([-1, -1], [1, -1], paint);
-  wall([1, 1], [-1, 1], paint);
+  wall([-1, -1], [1, -1], HOUSE_PAINT);
+  wall([1, 1], [-1, 1], HOUSE_PAINT);
   wall([-1, 1], [-1, -1], C('#f1b545'));
   wall([1, -1], [1, 1], C('#f1b545'));
   // A roof with a lean to it, a ball on top and a flag.
@@ -353,18 +368,33 @@ function disc(m: ModelBuilder, x: number, y: number, r: number, c: Color, e: num
   }
 }
 
-/** A hand of it, for both faces at once: so the one at the back runs backwards. */
-export function hand(long: boolean): Made {
+/** A hand of it, for both faces at once: so the one at the back runs backwards. As long as the big one. */
+export function hand(): Made {
   const m = new ModelBuilder();
-  const [r, w] = long ? [0.86, 0.05] : [0.56, 0.08];
   for (const e of [-1, 1]) {
-    const x = e * (wallAt(CLOCK.face + CLOCK.r - CLOCK.floor) + (long ? 0.17 : 0.13));
-    m.box(x - 0.02, x + 0.02, -0.16, r, -w, w, DARK, RED);
+    const x = e * (wallAt(CLOCK.face + CLOCK.r - CLOCK.floor) + 0.13);
+    m.box(x - 0.02, x + 0.02, -0.16, 0.86, -0.05, 0.05, DARK, RED);
     m.box(x - 0.025, x + 0.025, -0.09, 0.09, -0.09, 0.09, RED);
   }
   return { model: m.build(), lamps: [] };
 }
+/** The big one, and the little one: shorter, and fatter. */
+export const HANDS = [
+  { out: 1.03, long: 1, wide: 1 },
+  { out: 1, long: 0.65, wide: 1.6 },
+];
 
+/** All its doors, shut. */
+export function clockShut(): Made {
+  const m = new ModelBuilder();
+  for (const e of [-1, 1]) {
+    const x = e * 1.32;
+    m.box(x - 0.03, x + 0.03, 0, CLOCK.door, -0.55, 0.55, RED, RED);
+    m.box(x - 0.035, x + 0.035, 0, CLOCK.door, -0.02, 0.02, DARK);
+    for (const z of [-0.1, 0.1]) m.box(x - 0.05, x + 0.05, 0.6, 0.7, z - 0.04, z + 0.04, GOLD);
+  }
+  return { model: m.build(), lamps: [] };
+}
 /** Half of one of the clock's doors, hinged at its edge. */
 export function clockDoor(): Made {
   const m = new ModelBuilder();

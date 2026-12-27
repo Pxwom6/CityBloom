@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import { ClientWorld } from '../src/client/world';
 import { HIGH_STEPS } from '../src/data/highStreet';
 import { STEP_WORDS } from '../src/data/highWords';
+import type { Quality } from '../src/client/settings';
 import type { Calm } from '../src/render/calm';
 import { bustle, HighEffects, NOON } from '../src/render/high/show';
 import { aroundIt, BASIN, piecesOf, planHigh, streetSeed, type HighPlan } from '../src/render/high/plan';
@@ -146,7 +147,7 @@ describe('what stands on the High Street', () => {
 
 describe('the High Street as it is drawn', () => {
   const flow = { movers: [] as Mover[], strangers: [] };
-  const show = (step: number) => {
+  const show = (step: number, quality: Quality = 'high') => {
     const world = worlds[step]!;
     const fx = new HighEffects(
       world,
@@ -155,7 +156,7 @@ describe('the High Street as it is drawn', () => {
         flow: () => flow as unknown as RoadFlow,
         calm: { rest: false, moving: true } as Calm,
       },
-      'high',
+      quality,
     );
     const mid = planOf(step).fountain ?? planOf(step).poles[0]!;
     const camera = new PerspectiveCamera(50, 1, 0.5, 5000);
@@ -174,7 +175,7 @@ describe('the High Street as it is drawn', () => {
         } as LifeFrame);
       }
     };
-    return { fx, frame, world };
+    return { fx, frame, world, camera, mid };
   };
   const matrix = (fx: HighEffects, name: string) =>
     (fx.group.getObjectByName(name) as InstancedMesh).instanceMatrix.array;
@@ -224,6 +225,31 @@ describe('the High Street as it is drawn', () => {
     expect(fx.sunk).toBe(0);
     expect([...matrix(fx, 'high-tables')]).toEqual(home);
     expect([...matrix(fx, 'high-bollards')]).toEqual(up);
+  });
+
+  it('is a few thousand triangles from a rooftop, on a phone, and more only where one stands', () => {
+    const { fx, frame, camera, mid } = show(HIGH_STEPS, 'phone');
+    frame(0.2);
+    const long = fx.plan!.pieces.reduce((n, p) => n + p.to - p.from, 0);
+    const far = fx.stats.triangles;
+    expect(far / long).toBeLessThan(35);
+    camera.position.set(mid.x + 2, mid.y + 2, mid.z + 2);
+    frame(0.1);
+    const near = fx.stats.triangles;
+    expect(near).toBeGreaterThan(far);
+    expect(near - far).toBeLessThan(6500);
+    // One draw for whatever stands still; and nothing is on the move, so nothing more for the tables and the bollards.
+    for (const n of ['high-tables', 'high-bollards'])
+      expect(fx.group.getObjectByName(n)!.visible).toBe(false);
+  });
+
+  it('on a phone too somebody sits, somebody sells, somebody listens and somebody strolls', () => {
+    const { fx, frame } = show(HIGH_STEPS, 'phone');
+    frame(0.2);
+    expect(fx.sitting.size).toBeGreaterThan(4);
+    expect(fx.listeners).toBeGreaterThan(6);
+    expect(fx.stats.people).toBeGreaterThan(45);
+    expect(fx.stats.people).toBeLessThanOrEqual(54);
   });
 
   it('at noon something comes out of the clock', () => {

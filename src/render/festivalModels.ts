@@ -585,6 +585,10 @@ export class Merger {
   get triangles(): number {
     return this.pos.length / 9;
   }
+  /** Where the next thing begins. */
+  get corners(): number {
+    return this.pos.length / 3;
+  }
 
   build(): BufferGeometry {
     const g = new BufferGeometry();
@@ -599,6 +603,9 @@ export class Merger {
 
 /** Parts of a person that take a colour of their own (`aPart`): the shirt, the hair, the skin, the scarf. */
 export const PART = { own: 0, shirt: 1, hair: 2, skin: 3, scarf: 4, seat: 5, face: 6, waves: 10 } as const;
+
+/** The corners of a person without arms or a scarf, four boxes of ten triangles: from far off nobody sees the difference. */
+export const PERSON_THIN = 4 * 10 * 3;
 
 /** A person 1.75 m tall facing +x, as the ones on the pavements but with arms, hair and a scarf. */
 export function personGeometry(): BufferGeometry {
@@ -618,11 +625,12 @@ export function personGeometry(): BufferGeometry {
   };
   box(PART.own, C('#3a3f4a'), -0.12, 0.12, 0, 0.85, -0.17, 0.17);
   box(PART.shirt, WHITE, -0.15, 0.15, 0.85, 1.4, -0.22, 0.22);
+  box(PART.skin, WHITE, -0.12, 0.12, 1.47, 1.72, -0.11, 0.11);
+  box(PART.hair, WHITE, -0.15, 0.08, 1.62, 1.79, -0.13, 0.13);
+  // (What nobody misses from a rooftop comes last: `PERSON_THIN`.)
   box(PART.shirt, WHITE, -0.07, 0.09, 0.9, 1.38, 0.22, 0.32);
   box(PART.shirt, WHITE, -0.07, 0.09, 0.9, 1.38, -0.32, -0.22);
   box(PART.scarf, WHITE, -0.16, 0.16, 1.38, 1.48, -0.17, 0.17);
-  box(PART.skin, WHITE, -0.12, 0.12, 1.47, 1.72, -0.11, 0.11);
-  box(PART.hair, WHITE, -0.15, 0.08, 1.62, 1.79, -0.13, 0.13);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(nrm), 3));

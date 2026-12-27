@@ -13,7 +13,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { Sent } from './geom';
-import { PART, flagGeometry, personGeometry } from './festivalModels';
+import { PART, PERSON_THIN, flagGeometry, personGeometry } from './festivalModels';
 
 const SKIN = ['#e0b48f', '#c98f66', '#8d5a3a', '#f0cdb0', '#6b4229'];
 const HAIR = ['#3a2a1e', '#7a5230', '#1f1c1b', '#c9a24f', '#a34a28', '#8f8f93'];
@@ -231,6 +231,10 @@ export class Crowd {
   begin(): void {
     this.crowd.n = 0;
     this.cloth.n = 0;
+  }
+  /** Seen from far off: nobody's arms are drawn. */
+  thin(is: boolean): void {
+    this.crowd.mesh.geometry.setDrawRange(0, is ? PERSON_THIN : Infinity);
   }
 
   /**

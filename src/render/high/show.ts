@@ -17,7 +17,7 @@ import { hourOfDay, SPEED_TICKS_PER_SECOND } from '../../sim/time';
 import type { Calm } from '../calm';
 import { closeBy, Crowd, SHIRTS } from '../crowd';
 import { Bulbs, fairMaterial, Pools, type Glow, type Pool } from '../festivalLights';
-import { BRIGHT, Merger, stall } from '../festivalModels';
+import { BRIGHT, Merger, stall, type Made } from '../festivalModels';
 import { alongRope, onStreet, planStroll, strollAt, type Stroll } from '../festivalPlan';
 import { Sent } from '../geom';
 import type { LifeFrame } from '../life';
@@ -26,26 +26,37 @@ import { StreetLine } from '../streetLine';
 import { clockThing, CLOCK_THINGS, type ClockThing } from './clockThings';
 import { Drops, Lanterns } from './glow';
 import * as models from './models';
-import { aroundIt, BASIN, piecesOf, planHigh, streetSeed, type HighPlan } from './plan';
+import { aroundIt, BASIN, piecesOf, planHigh, streetSeed, type HighPlan, type Turned } from './plan';
+import { Standing, type Thing } from './standing';
+import * as thin from './thin';
 
 /**
  * The High Street as it is drawn (docs/plans/high-street.md): strings of flags and lanterns from its first step; then no
  * cars, and tables, a fountain, a market, a dog with an accordion and a big silly clock. It is worked out from the
  * page's copy of the city, the hour and the display's clock alone; the sim knows only which street it is and how far.
  *
- * What stands still is one mesh, and what gets out of the way when a fire engine comes through moves by itself: tables
- * hop aside, bollards and the fountain go down into the street.
+ * What stands still is one mesh, thinner in what is further off (`Standing`), and what gets out of the way when a fire
+ * engine comes through leaves it while it moves: tables hop aside, bollards and the fountain go down into the street.
  */
 
-/** How many people it has at its fullest, and drops in its fountain. */
-const LOOKS: Record<Quality, { people: number; drops: number }> = {
-  phone: { people: 54, drops: 32 },
-  low: { people: 54, drops: 32 },
-  medium: { people: 100, drops: 56 },
-  high: { people: 150, drops: 96 },
+/**
+ * How many people it has at its fullest, and drops in its fountain; and how near a thing is to be drawn as it is from
+ * close to (m).
+ */
+const LOOKS: Record<Quality, { people: number; drops: number; near: number }> = {
+  phone: { people: 54, drops: 32, near: 15 },
+  low: { people: 54, drops: 32, near: 15 },
+  medium: { people: 100, drops: 56, near: 32 },
+  high: { people: 150, drops: 96, near: 64 },
 };
-/** Seen from this far, by how far the camera is: all of it, its tables, its people, and the small things that move (m). */
-const FAR = { all: 2_600, tables: 1_400, people: 820, small: 420 };
+/** Of those people: round the dog, behind the stalls, and at the tables; whoever is left strolls. */
+const SHARE = { ring: 0.22, stalls: 0.28, tables: 0.24 };
+/** On foot nobody further off than this (m) is drawn. */
+const AWAY = 85;
+/** Its strings keep every flag, and the clock its numbers, for so much longer. */
+const KEEPS = { strings: 3.2, clock: 3 };
+/** Seen from this far, by how far the camera is: all of it, its people, their arms, and the small things that move (m). */
+const FAR = { all: 2_600, people: 820, arms: 75, small: 170 };
 /** Something comes through: how near it is as each of them gets out of its way (m). */
 const WAY = { bollard: 17, table: 10, fountain: 24, people: 13 };
 const PACE = 1.4 * VEHICLE_SPEED_SCALE * 0.5;
@@ -63,6 +74,15 @@ const smooth = (a: number, b: number, v: number) => {
 };
 /** How lively it is at an hour, 0 to 1. */
 export const bustle = (hour: number): number => smooth(6.5, 9.5, hour) * (1 - 0.9 * smooth(21, 24, hour));
+
+const nothing = () => ({
+  ...{ tables: [] as number[], posts: [] as number[] },
+  ...{ fountain: -1, lid: -1, doors: -1 },
+});
+
+/** Every so many of them, and the last. */
+const every = <T>(list: readonly T[], n: number): T[] =>
+  list.filter((_, i) => i % n === 0 || i === list.length - 1);
 
 /** Somewhere along it that something drives now. */
 interface Coming {
@@ -100,18 +120,20 @@ export class HighEffects {
   /** How far down the fountain is (0: up). */
   sunk = 0;
   /** What it cost to draw, for the test API. */
-  readonly stats = { people: 0, tables: 0, stalls: 0, ms: 0 };
+  readonly stats = { people: 0, tables: 0, stalls: 0, triangles: 0, ms: 0 };
 
   private key = '';
   private readonly paint = fairMaterial();
   /** Tables and bollards, their parasols in a colour of each one's own. */
   private readonly tints = tintMaterial();
   private readonly solid = new MeshLambertMaterial({ vertexColors: true });
-  private strings: Mesh | null = null;
-  private things: Mesh | null = null;
+  private standing: Standing | null = null;
+  /** Which of the things standing there are the tables, the bollards, the fountain, its lid, and the clock's doors. */
+  private which = nothing();
+  /** Those of the tables and bollards that are on the move. */
   private tables: Many | null = null;
   private posts: Many | null = null;
-  private basin: { group: Group; drops: Drops } | null = null;
+  private basin: { group: Group; body: Mesh; drops: Drops } | null = null;
   private dog: Dog | null = null;
   private clock: ClockWork | null = null;
   private readonly bulbs = new Bulbs();
@@ -130,6 +152,11 @@ export class HighEffects {
   private lastTick = 0;
   /** How far the dog's listeners have stepped out of the way, 0 to 1. */
   private parted = 0;
+  /** Its tables and stalls by how near they are to (x, z), on foot or not. */
+  private order = {
+    ...{ of: null as HighPlan | null, on: false, x: 0, z: 0 },
+    ...{ tables: [] as number[], stalls: [] as number[] },
+  };
   private readonly tmp = { s: 0, v: 0, dir: 0, walking: false };
   private readonly at = { x: 0, y: 0, z: 0, angle: 0 };
 
@@ -181,12 +208,6 @@ export class HighEffects {
     this.paint.time.value = f.time;
     this.paint.on.value = still ? 0 : 1;
     const small = f.distance < FAR.small && away < FAR.small;
-    for (const m of [this.strings, this.things]) if (m) m.castShadow = f.distance < 500;
-    for (const m of [this.tables, this.posts]) {
-      if (!m) continue;
-      m.mesh.visible = f.distance < FAR.tables;
-      m.mesh.castShadow = small;
-    }
     this.lights(plan, f, night, still, dt);
     const coming = this.shut ? this.coming(plan) : [];
     // (By the city's clock where that runs faster: an engine does, too.)
@@ -199,8 +220,17 @@ export class HighEffects {
       this.basin.drops.update(still ? 0 : f.time, 1 - 0.6 * f.night, f.pxPerMetre);
     }
     const hour = hourOfDay(f.tick);
-    this.clock?.update(hour, this.noon(f.tick), small, still);
+    const noon = this.noon(f.tick);
+    this.clock?.update(hour, noon, small, still);
+    const { standing } = this;
+    if (standing) {
+      if (this.which.doors >= 0) standing.gone(this.which.doors, noon !== null && small);
+      standing.mesh.castShadow = f.distance < 500;
+      standing.seen(f.camera.position, LOOKS[this.quality].near);
+      this.stats.triangles = standing.triangles;
+    }
     const people = this.shut && f.distance < FAR.people && away < FAR.people;
+    this.crowd.thin(f.distance > FAR.arms);
     this.crowd.begin();
     if (people) this.mingle(plan, f, hour, coming, still);
     this.crowd.end(still ? 0 : f.time);
@@ -233,46 +263,57 @@ export class HighEffects {
     this.thing = CLOCK_THINGS[seed % CLOCK_THINGS.length]!;
     this.lines = pieces.map((p) => new StreetLine(world, p));
 
+    const things = new Laid();
     // The strings and what holds them up: there whether cars drive under them or not. The clock, too.
-    const strings = new Merger();
-    const pole = models.lanternPole(Math.round(plan.poles[0]!.h * 10) / 10);
-    for (const p of plan.poles) strings.add(pole, p, p.yaw);
+    const h = Math.round(plan.poles[0]!.h * 10) / 10;
+    const [pole, poleThin] = [models.lanternPole(h), thin.pole(h)];
+    for (const p of plan.poles) things.put(pole, poleThin, p, p.yaw);
     const glows: Glow[] = [];
     for (const r of plan.ropes) {
-      const fine = [r.a, ...alongRope(r, 0.62), r.b];
-      strings.line(fine, STRING);
-      strings.pennants(fine, BRIGHT, 0.56);
+      things.rope([r.a, ...alongRope(r, 0.62), r.b]);
       for (const p of alongRope(r, 1.35)) glows.push({ ...p, c: WARM, r: 0.66, hangs: true });
     }
-    const bench = models.bench();
-    for (const b of plan.benches) strings.add(bench, b, b.yaw);
-    if (plan.clock) strings.add(models.clockTower(plan.clock.half), plan.clock, plan.clock.yaw);
-    this.strings = this.put(strings.build(), this.paint.mat, 'high-strings');
+    const [bench, benchThin] = [models.bench(), thin.bench()];
+    for (const b of plan.benches) things.put(bench, benchThin, b, b.yaw);
+    const which = (this.which = nothing());
+    if (plan.clock) {
+      const { half, yaw } = plan.clock;
+      const [up, floor] = [models.CLOCK.face, models.CLOCK.floor + 0.02];
+      things.put(models.clockTower(half), thin.clock(half), plan.clock, yaw, up, KEEPS.clock);
+      const at = { ...plan.clock, y: plan.clock.y + floor };
+      which.doors = things.put(models.clockShut(), null, at, yaw, 0, KEEPS.clock);
+    }
     this.bulbs.hang(glows.filter((_, i) => this.quality === 'high' || i % 2 === 0));
 
     // What a street without cars has.
     if (this.shut) {
-      const m = new Merger();
-      const tub = models.tub();
-      for (const t of plan.tubs) m.add(tub, t, t.yaw);
-      if (plan.fountain) m.add(models.plate(), plan.fountain, plan.fountain.yaw);
-      for (const s of plan.stalls) m.add(stall(s.kind, BRIGHT[s.colour]!), s, s.yaw);
-      if (plan.busker) m.add(models.buskerBox(), plan.busker, plan.busker.yaw);
-      this.things = this.put(m.build(), this.paint.mat, 'high-things');
+      const [tub, tubThin] = [models.tub(), thin.tub()];
+      for (const t of plan.tubs) things.put(tub, tubThin, t, t.yaw);
+      for (const s of plan.stalls) {
+        const awning = BRIGHT[s.colour]!;
+        things.put(stall(s.kind, awning), thin.stall(s.kind, awning), s, s.yaw);
+      }
+      if (plan.busker) things.put(models.buskerBox(), thin.buskerBox(), plan.busker, plan.busker.yaw);
+      const shades = models.SHADES.map((_, i) => [models.table(i), thin.table(i)] as const);
+      which.tables = plan.tables.map((t) => things.put(...shades[t.shade]!, t, t.yaw));
       this.tables = new Many(models.tableGeometry(), this.tints, plan.tables.length, 'high-tables');
       for (const [i, t] of plan.tables.entries()) this.tables.colour(i, models.SHADES[t.shade]!);
       this.group.add(this.tables.mesh);
       this.aside = new Float32Array(plan.tables.length).fill(-1);
       if (plan.fountain) {
+        const { fountain } = plan;
+        const made = models.fountain();
+        which.lid = things.put(models.plate(), models.plate(), fountain, fountain.yaw);
+        which.fountain = things.put(made, thin.fountain(), fountain, 0);
         const group = new Group();
-        group.position.copy(plan.fountain);
-        const body = new Mesh(models.plain(models.fountain()), this.solid);
+        group.position.copy(fountain);
+        const body = new Mesh(models.plain(made), this.solid);
         body.castShadow = body.receiveShadow = true;
         body.name = 'high-fountain';
         const drops = new Drops(LOOKS[this.quality].drops);
         group.add(body, drops.mesh);
         this.group.add(group);
-        this.basin = { group, drops };
+        this.basin = { group, body, drops };
       }
       if (plan.busker) {
         this.dog = new Dog(this.solid);
@@ -282,18 +323,17 @@ export class HighEffects {
       }
     }
     if (step >= HIGH.closed && plan.bollards.length) {
-      this.posts = new Many(
-        models.plain(models.bollard()),
-        this.tints,
-        plan.bollards.length,
-        'high-bollards',
-      );
+      const [post, postThin] = [models.bollard(), thin.bollard()];
+      which.posts = plan.bollards.map((b) => things.put(post, postThin, b, 0));
+      this.posts = new Many(models.plain(post), this.tints, plan.bollards.length, 'high-bollards');
       plan.bollards.forEach((_, i) => this.posts!.colour(i, STRING));
       this.group.add(this.posts.mesh);
       this.down = new Float32Array(plan.bollards.length).fill(-1);
     }
+    this.standing = new Standing(things.build(), things.list, this.paint.mat, 'high-strings');
+    this.group.add(this.standing.mesh);
     if (plan.clock) {
-      this.clock = new ClockWork(this.thing, this.solid);
+      this.clock = new ClockWork(this.thing, this.solid, this.tints);
       this.clock.group.position.copy(plan.clock);
       this.clock.group.rotation.y = plan.clock.yaw;
       this.group.add(this.clock.group);
@@ -304,14 +344,6 @@ export class HighEffects {
     this.lampFor = new Float32Array(plan.poles.length);
     this.stroll(plan, seed);
     Object.assign(this.stats, { tables: plan.tables.length, stalls: plan.stalls.length });
-  }
-
-  private put(geometry: BufferGeometry, material: Material, name: string): Mesh {
-    const mesh = new Mesh(geometry, material);
-    mesh.castShadow = mesh.receiveShadow = true;
-    mesh.name = name;
-    this.group.add(mesh);
-    return mesh;
   }
 
   /** Warm light on the paving, under the lanterns and down the middle. */
@@ -337,7 +369,7 @@ export class HighEffects {
     this.walkers = [];
     if (!this.shut) return;
     const all = plan.pieces.reduce((n, p) => n + p.to - p.from, 0) || 1;
-    const many = Math.min(LOOKS[this.quality].people * 0.45, all * 0.5);
+    const many = Math.min(LOOKS[this.quality].people * 0.7, all * 0.5);
     for (const [k, p] of plan.pieces.entries()) {
       if (p.to - p.from < 8) continue;
       const n = Math.round((many * (p.to - p.from)) / all);
@@ -423,13 +455,15 @@ export class HighEffects {
         const now = ease(was, near(t, WAY.table) ? 1 : 0, 3.2);
         if (now === was) continue;
         this.aside[i] = now;
+        this.standing?.gone(this.which.tables[i]!, now > 0);
         const k = now * 0.75;
         // (A hop: up, and down a little further out.)
         const up = still ? 0 : Math.sin(Math.min(1, now) * Math.PI) * 0.34;
         const lean = still ? 0 : Math.sin(now * Math.PI * 2) * 0.12;
-        this.tables.at.place(i, t.x + t.out.x * k, t.y + up, t.z + t.out.z * k, t.yaw, lean);
+        // (Where it belongs it is one of all those that stand still: of no size here.)
+        this.tables.at.place(i, t.x + t.out.x * k, t.y + up, t.z + t.out.z * k, t.yaw, lean, 0, +(now > 0));
       }
-      this.tables.send();
+      this.tables.send(this.aside.some((k) => k > 0));
     }
     if (this.posts) {
       for (const [i, b] of plan.bollards.entries()) {
@@ -437,21 +471,38 @@ export class HighEffects {
         const now = ease(was, !this.shut || near(b, WAY.bollard) ? 1 : 0, 2.6);
         if (now === was) continue;
         this.down[i] = now;
-        this.posts.at.place(i, b.x, b.y - 1.02 * now, b.z, 0);
+        this.standing?.gone(this.which.posts[i]!, now > 0);
+        this.posts.at.place(i, b.x, b.y - 1.02 * now, b.z, 0, 0, 0, +(now > 0 && now < 1));
       }
-      this.posts.send();
+      this.posts.send(this.down.some((k) => k > 0 && k < 1));
     }
     if (plan.busker) this.parted = ease(this.parted, near(plan.busker, WAY.people + 5) ? 1 : 0, 1.8);
     if (this.basin && plan.fountain) {
       this.sunk = ease(this.sunk, near(plan.fountain, WAY.fountain) ? 1 : 0, 1.5);
       const k = this.sunk * this.sunk * (3 - 2 * this.sunk);
       this.basin.group.position.y = plan.fountain.y - k * 1.95;
+      this.basin.body.visible = this.sunk > 0 && this.sunk < 1;
+      this.standing?.gone(this.which.fountain, this.sunk > 0);
+      this.standing?.gone(this.which.lid, this.sunk === 0);
     }
   }
 
   /** Is this bollard up, for whoever drives at it? */
   bollardUp(i: number): boolean {
     return this.shut && (this.down[i] ?? 0) < 0.6;
+  }
+
+  /** The tables and stalls, the nearest to where one looks first: now and then, for nobody moves that fast. */
+  private rank(plan: HighPlan): void {
+    const { eye, order } = this;
+    const { on } = closeBy;
+    if (order.of === plan && order.on === on && Math.hypot(eye.x - order.x, eye.z - order.z) < 4) return;
+    const by = (list: readonly { x: number; z: number }[]) => {
+      const far = list.map((o) => Math.hypot(o.x - eye.x, o.z - eye.z));
+      const near = on ? AWAY : Infinity;
+      return [...far.keys()].filter((i) => far[i]! < near).sort((a, b) => far[a]! - far[b]!);
+    };
+    this.order = { of: plan, on, x: eye.x, z: eye.z, tables: by(plan.tables), stalls: by(plan.stalls) };
   }
 
   /** Everybody who is there now. */
@@ -464,18 +515,15 @@ export class HighEffects {
   ): void {
     const wet = f.look.kind === 'storm' || f.look.kind === 'rain' ? 1 - 0.65 * f.look.strength : 1;
     const here = bustle(hour) * wet;
-    const { crowd } = this;
-    let left = LOOKS[this.quality].people;
+    const { crowd, order } = this;
+    // (A long market would have them all behind its stalls: each kind has its share, and passes on what it doesn't need.)
+    const most = LOOKS[this.quality].people;
+    let left = 0;
+    const share = (k: number) => (left += Math.round(most * k));
+    this.rank(plan);
+    share(SHARE.ring);
     const shirt = (n: number) => SHIRTS[Math.floor(hash2(n, 5, 61) * SHIRTS.length)]!;
     const size = (n: number) => (hash2(n, 6, 61) < 0.18 ? 0.7 : 0.94 + hash2(n, 7, 61) * 0.12);
-    // Behind the stalls, as long as the market is open.
-    if (hour > 6.8 && hour < 20.5)
-      for (const [i, s] of plan.stalls.entries()) {
-        if (this.served.has(i) || left <= 0) continue;
-        left--;
-        const sway = still ? 0 : Math.sin(f.time * 0.5 + i * 2) * 0.3;
-        crowd.add(s.x + Math.sin(s.yaw) * 0.25, s.y, s.z + Math.cos(s.yaw) * 0.25, s.yaw + Math.PI / 2 + sway, SHIRTS[6]!); // prettier-ignore
-      }
     // Round the dog: as many as it is lively, and all of them if somebody is down there to play for.
     this.listeners = this.feet.filter(
       (w) => plan.busker && Math.hypot(w.x - plan.busker.x, w.z - plan.busker.z) < 6,
@@ -497,9 +545,21 @@ export class HighEffects {
         crowd.add(x, y, z, p.yaw + (dances ? Math.sin(w * 0.5) * 0.3 : 0), shirt(i + 400), dances ? Math.abs(Math.sin(w)) * 0.12 : 0, size(i + 400), dances ? Math.sin(w) * 0.07 : 0); // prettier-ignore
       }
     }
+    share(SHARE.stalls);
+    // Behind the stalls, as long as the market is open.
+    if (hour > 6.8 && hour < 20.5)
+      for (const i of order.stalls) {
+        if (this.served.has(i) || left <= 0) continue;
+        const s = plan.stalls[i]!;
+        left--;
+        const sway = still ? 0 : Math.sin(f.time * 0.5 + i * 2) * 0.3;
+        crowd.add(s.x + Math.sin(s.yaw) * 0.25, s.y, s.z + Math.cos(s.yaw) * 0.25, s.yaw + Math.PI / 2 + sway, SHIRTS[6]!); // prettier-ignore
+      }
     // At the tables.
+    share(SHARE.tables);
     this.sitting.clear();
-    for (const [i, t] of plan.tables.entries())
+    for (const i of order.tables) {
+      const t = plan.tables[i]!;
       for (const [k, c] of t.seats.entries()) {
         const n = i * 2 + k;
         if (left <= 0 || this.taken.has(n) || hash2(n, 1, 61) > here * 0.72) continue;
@@ -509,12 +569,13 @@ export class HighEffects {
         const up = still ? 0 : Math.sin(Math.min(1, hop) * Math.PI) * 0.34;
         crowd.add(c.x + t.out.x * hop * 0.75, c.y - 0.36 + up, c.z + t.out.z * hop * 0.75, c.yaw, shirt(n), 0, size(n)); // prettier-ignore
       }
+    }
+    share(1 - SHARE.ring - SHARE.stalls - SHARE.tables);
     // And up and down it.
     const { tmp, at } = this;
     for (const [i, w] of this.walkers.entries()) {
       if (left <= 0) break;
       if (w.own > here * 0.95 + 0.02) continue;
-      left--;
       const p = plan.pieces[w.piece]!;
       strollAt(w.walk, f.tick, tmp);
       let { v } = tmp;
@@ -526,16 +587,17 @@ export class HighEffects {
       }
       if (plan.fountain?.piece === w.piece) v = aroundIt(v, tmp.s - plan.fountain.s, BASIN + 0.45);
       this.lines[w.piece]!.place(tmp.s, v, at);
+      if (closeBy.on && Math.hypot(at.x - this.eye.x, at.z - this.eye.z) > AWAY) continue;
+      left--;
       const bob = tmp.walking && !still ? Math.abs(Math.sin(f.tick * 1.17 + w.own * 50)) * 0.05 : 0;
       crowd.stroll(i, at.x, at.y, at.z, -(at.angle + tmp.dir), w.shirt, bob, w.size);
     }
   }
 
   private takeDown(): void {
-    for (const m of [this.strings, this.things]) {
-      if (!m) continue;
-      this.group.remove(m);
-      m.geometry.dispose();
+    if (this.standing) {
+      this.group.remove(this.standing.mesh);
+      this.standing.dispose();
     }
     for (const m of [this.tables, this.posts]) {
       if (!m) continue;
@@ -552,7 +614,7 @@ export class HighEffects {
       this.group.remove(w.group);
       w.dispose();
     }
-    this.strings = this.things = null;
+    this.standing = null;
     this.tables = this.posts = null;
     this.basin = this.dog = this.clock = null;
     this.plan = null;
@@ -561,6 +623,7 @@ export class HighEffects {
     this.sunk = this.parted = 0;
     this.walkers = [];
     this.lines = [];
+    this.order.of = null;
     this.taken.clear();
     this.sitting.clear();
     this.served.clear();
@@ -569,7 +632,41 @@ export class HighEffects {
     this.bulbs.hang([]);
     this.pools.lay([]);
     this.lanterns.hang([]);
-    Object.assign(this.stats, { people: 0, tables: 0, stalls: 0 });
+    Object.assign(this.stats, { people: 0, tables: 0, stalls: 0, triangles: 0 });
+  }
+}
+
+/** Everything that stands still, laid out one after another: each as it is from close to, and thin. */
+class Laid {
+  readonly list: Thing[] = [];
+  private readonly all = new Merger();
+
+  /** `up`: how high the middle of it is. Without a thin shape it isn't there from far off. Returns its number. */
+  put(near: Made, far: Made | null, at: Omit<Turned, 'yaw'>, yaw: number, up = 1, keeps = 1): number {
+    const { all } = this;
+    const from = all.corners;
+    all.add(near, at, yaw);
+    const mid = all.corners;
+    if (far) all.add(far, at, yaw);
+    return this.listed({ x: at.x, y: at.y + up, z: at.z }, from, mid, keeps);
+  }
+  /** A string with its flags; from far off no string, and every other flag, twice as wide and of the same colour. */
+  rope(line: readonly { x: number; y: number; z: number }[]): void {
+    const { all } = this;
+    const from = all.corners;
+    all.line(every(line, 4), STRING);
+    all.pennants(line, BRIGHT, 0.56);
+    const mid = all.corners;
+    all.pennants(every(line, 2), [BRIGHT[5]!, BRIGHT[1]!, BRIGHT[3]!], 0.7);
+    this.listed(line[line.length >> 1]!, from, mid, KEEPS.strings);
+  }
+  private listed(o: { x: number; y: number; z: number }, from: number, mid: number, keeps: number): number {
+    const { x, y, z } = o;
+    this.list.push({ x, y, z, near: [from, mid - from], far: [mid, this.all.corners - mid], keeps });
+    return this.list.length - 1;
+  }
+  build(): BufferGeometry {
+    return this.all.build();
   }
 }
 
@@ -610,7 +707,9 @@ class Many {
   colour(i: number, c: Color): void {
     this.tint.colour(i * 3, c);
   }
-  send(): void {
+  /** Is any of them to be seen? */
+  send(any: boolean): void {
+    this.mesh.visible = any;
     this.at.send();
     this.tint.send();
   }
@@ -624,21 +723,15 @@ class Many {
 class Dog {
   readonly group = new Group();
   private readonly body: Mesh;
-  private readonly ends: [Mesh, Mesh];
-  private readonly folds: Mesh;
+  private readonly loud: Mesh;
 
   constructor(paint: Material) {
     this.group.name = 'high-dog';
-    const mesh = (g: BufferGeometry) => {
-      const m = new Mesh(g, paint);
-      m.castShadow = true;
-      this.group.add(m);
-      return m;
-    };
-    this.body = mesh(models.plain(models.dog()));
-    this.ends = [mesh(models.plain(models.accordionEnd(-1))), mesh(models.plain(models.accordionEnd(1)))];
-    this.folds = mesh(models.plain(models.bellows()));
-    for (const m of [...this.ends, this.folds]) m.position.set(0, 0.72, -0.27);
+    this.body = new Mesh(models.plain(models.dog()), paint);
+    this.body.castShadow = true;
+    this.loud = new Mesh(models.plain(models.accordion()), paint);
+    this.loud.position.set(0, 0.72, -0.27);
+    this.group.add(this.body, this.loud);
   }
 
   update(
@@ -652,24 +745,21 @@ class Dog {
     this.group.visible = near && (lively > 0.12 || feet.length > 0);
     if (!this.group.visible) return;
     const w = rests ? 0.6 : time * 2.6;
-    const wide = 0.24 + Math.sin(w) * 0.1;
-    this.ends[0].position.x = -wide / 2 - 0.1;
-    this.ends[1].position.x = wide / 2;
-    this.folds.scale.x = wide;
+    this.loud.scale.x = 0.44 + Math.sin(w) * 0.1;
     this.body.rotation.z = rests ? 0 : Math.sin(w) * 0.07;
     this.body.position.y = rests ? 0 : Math.abs(Math.sin(w)) * 0.03;
   }
 
   dispose(): void {
-    for (const m of [this.body, ...this.ends, this.folds]) m.geometry.dispose();
+    for (const m of [this.body, this.loud]) m.geometry.dispose();
   }
 }
 
 /** The clock's hands, its four half doors, and what comes out of them. */
 class ClockWork {
   readonly group = new Group();
-  private readonly hour: Mesh;
-  private readonly minute: Mesh;
+  /** The big one and the little one. */
+  private readonly hands: Many;
   private readonly doors: Mesh[] = [];
   private readonly out: Mesh;
   private readonly hole: Mesh;
@@ -677,6 +767,7 @@ class ClockWork {
   constructor(
     private readonly which: ClockThing,
     paint: Material,
+    many: Material,
   ) {
     this.group.name = 'high-clock';
     const { floor, face } = models.CLOCK;
@@ -687,8 +778,10 @@ class ClockWork {
       this.group.add(m);
       return m;
     };
-    this.hour = mesh(models.plain(models.hand(false)), face);
-    this.minute = mesh(models.plain(models.hand(true)), face);
+    this.hands = new Many(models.plain(models.hand()), many, 2, 'high-hands');
+    this.hands.mesh.position.y = face;
+    this.hands.mesh.castShadow = false;
+    this.group.add(this.hands.mesh);
     this.hole = mesh(models.plain(models.clockHole()), floor + 0.02);
     const leaf = models.plain(models.clockDoor());
     // (Two at the front and two at the back, each hinged at its outer edge.)
@@ -707,9 +800,13 @@ class ClockWork {
 
   /** `noon`: how far it is through its round, or null. */
   update(hour: number, noon: number | null, near: boolean, still: boolean): void {
-    this.hour.rotation.x = -((hour % 12) / 12) * Math.PI * 2;
-    this.minute.rotation.x = -(hour % 1) * Math.PI * 2;
-    for (const m of [...this.doors, this.hole]) m.visible = near;
+    for (const [i, part] of [hour % 1, (hour % 12) / 12].entries()) {
+      const { out, long, wide } = models.HANDS[i]!;
+      this.hands.at.place(i, 0, 0, 0, 0, 0, -part * Math.PI * 2, out, long, wide);
+    }
+    this.hands.send(near);
+    // (Shut, its doors are painted on: `clockShut`.)
+    for (const m of [...this.doors, this.hole]) m.visible = near && noon !== null;
     this.out.visible = near && noon !== null;
     const t = noon ?? -1;
     // Out of the front, half way round, a turn in front of everybody, and in again at the back.
@@ -740,6 +837,7 @@ class ClockWork {
   }
 
   dispose(): void {
-    for (const m of [this.hour, this.minute, this.hole, this.out, this.doors[0]!]) m.geometry.dispose();
+    this.hands.dispose();
+    for (const m of [this.hole, this.out, this.doors[0]!]) m.geometry.dispose();
   }
 }

@@ -1294,9 +1294,10 @@ export class GameRenderer {
     const { festivals } = this.life;
     const walked = this.world.closedToCars();
     if (festivals.takeStreetsMoved() || cleared || walked !== this.walked) {
+      const paved = walked === this.walked ? undefined : walked;
       this.walked = walked;
       const closed = festivals.closedWith(this.battleStreets.streets);
-      this.traffic.flow.closeStreets(walked.size ? new Set([...closed, ...walked]) : closed);
+      this.traffic.flow.closeStreets(walked.size ? new Set([...closed, ...walked]) : closed, paved);
     }
     this.pedestrians.guests = festivals.guests;
     this.icons.update(this.time, this.buildings.heights, this.civics.heights);

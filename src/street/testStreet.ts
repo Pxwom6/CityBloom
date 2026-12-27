@@ -265,6 +265,7 @@ export function streetTests(game: Game) {
         s.view.set({ ...s.car.body, speed: 0 }, true);
         return ok;
       }
+      s.settle(null);
       const ok = s.walker.put(s.place, x, z, up, heading);
       s.view.set(s.walker, false);
       return ok;

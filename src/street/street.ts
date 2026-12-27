@@ -1080,7 +1080,9 @@ export class Street implements StreetHost {
     this.lawn.update(this.place, near.x, near.z, weather.look, (x, z) => roads.onRoad(x, z, 0.3));
     this.stones.update(this.place);
     const { walkers } = game.renderer.pedestrians;
-    people.update(walkers, closeBy.list, near, this.me, dt, this.clock, blobs, this.view);
+    // (Over a counter one looks from elsewhere: whoever stands before the view behind them isn't in the way of that.)
+    const cam = this.lens ? null : this.view;
+    people.update(walkers, closeBy.list, near, this.me, dt, this.clock, blobs, cam);
     // (Handed over by the park's and the zoo's crowds from here on.)
     nextCloseBy(near.x, near.z, !!this.pace);
     if (people.hopped) {

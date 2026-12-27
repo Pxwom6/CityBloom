@@ -9,6 +9,7 @@ import type { Seat } from '../src/render/dig/hole';
 import { DEEPEST } from '../src/render/dig/pit';
 import { heapAt, homeOf, LAIN, lieAt, PIECES, POPS, type ShipBit } from '../src/render/dig/shipPieces';
 import { SHIP_COST, ShipShow } from '../src/render/dig/shipShow';
+import { PLANK } from '../src/render/dig/shipThings';
 import type { DigEffects } from '../src/render/dig/show';
 import { standBy } from '../src/render/dig/where';
 import type { CivicData } from '../src/sim/protocol';
@@ -16,6 +17,8 @@ import type { Down, Mate } from '../src/street/dig/find';
 import { Hauling } from '../src/street/dig/shipHaul';
 import { BASKET, PART, ShipPlay, targetOf } from '../src/street/dig/shipPlay';
 import type { StreetHost } from '../src/street/parts';
+import { Standing, type Place } from '../src/street/place';
+import { Walker } from '../src/street/walker';
 import { outOfReach } from './inside/upright';
 
 /** The pirate ship under the hill (docs/plans/the-dig.md): her ropes, how she comes up, her deck, her cannon and her hall. */
@@ -202,6 +205,50 @@ describe('her deck', () => {
       const { got, want } = hold(x, z);
       expect(Math.abs(got - want), `${x}, ${z}`).toBeLessThan(0.3);
     }
+  });
+
+  it('is walked all over, without a jump: up the plank, to the cannon, to the parrot, up to the wheel, and off again', () => {
+    const her = new Standing(s.solid!, { x: 0, y: 0, z: 0, yaw: 0 });
+    const place: Place = {
+      floor: (x, z, up) => Math.max(0, her.floor(x, z, up)),
+      walls: (...o) => her.walls(...o),
+      posts: () => undefined,
+    };
+    const plank = homeOf('plank', s.lie)!;
+    const from = new Vector3(0, 0, PLANK.long + 1).applyMatrix4(plank);
+    const me = new Walker();
+    expect(me.put(place, from.x, from.z, 0.3)).toBe(true);
+    const { it: p } = play();
+    const walk = (name: string, to: { x: number; z: number }, near = 0.35) => {
+      for (let k = 0; k < 12 * 30; k++) {
+        const [dx, dz] = [to.x - me.x, to.z - me.z];
+        const d = Math.hypot(dx, dz);
+        if (d < near) return;
+        me.step(place, { x: (dx / d) * 0.5, z: (dz / d) * 0.5, jump: false }, 1 / 30);
+      }
+      expect.fail(`${name}: they come no nearer than ${Math.hypot(to.x - me.x, to.z - me.z).toFixed(1)} m, ${me.y.toFixed(2)} m up`); // prettier-ignore
+    };
+    const offered = () => {
+      const at = { x: me.x, y: me.y + DEEPEST, z: me.z };
+      p.frame(1 / 30, down([], at));
+      return p.offer(at)?.label;
+    };
+    walk('the plank', new Vector3(0, 0, -0.6).applyMatrix4(plank));
+    walk('the cannon', on(3, 0.2));
+    expect(offered()).toBe(DECK_WORDS.fire.label);
+    walk('the parrot', on(-1.7, 1.6));
+    expect(offered()).toBe(DECK_WORDS.parrot.label);
+    walk('the steps', on(-3.6, 0.7));
+    // (Beside the mast that stands there: round it is for them to see to.)
+    walk('the poop', on(-6.4, 0.8));
+    walk('the wheel', on(-7.4, 0));
+    expect(offered()).toBe(DECK_WORDS.wheel.label);
+    walk('the poop again', on(-6.4, 0.8));
+    walk('the deck', on(-3.6, 0.7));
+    walk('the plank again', new Vector3(0, 0, -0.6).applyMatrix4(plank));
+    walk('the floor', from);
+    expect(me.y).toBeLessThan(0.05);
+    p.dispose();
   });
 
   it('has three things to do, one at a time, and none of them from the floor beside her', () => {

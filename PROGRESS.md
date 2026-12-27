@@ -21,15 +21,19 @@ On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
   notice opens the flag's card, whoever comes up finds the pit's card open, an empty hole is dug on from down there (`Bent.further`, `digOn`), and
   nothing is said twice. The digger's third hole couldn't be finished by hand (bits of its crust lay outside the picture): mended, `tests/digBones.test.ts`.
 - **What a tap by the flag means**: `DigClient.hit` (`tests/digFlag.test.ts`); a pit and its hall are pointed at by what stands there (`src/render/tops.ts`).
-- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`; the last two show the tram's old pit and the old
-  view of the ribs). Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` and, two players, `e2e/the-dig-two.spec.ts`:
-  all pass in Chromium; in WebKit all but "beside the flag", which aimed between two pixels.
-- **What waits for browsers** is a list at the end of the plan: all the dig's specs in both browsers, pictures, loudness, the whole suite,
-  `npm run xbrowser`.
+- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`, `the-ship.jpg`, `the-teapot.jpg`).
+  Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` and, two players, `e2e/the-dig-two.spec.ts`:
+  all pass in Chromium and in WebKit.
+- **Seen in browsers and played by a finger, all five** (27 December, evening; the end of the plan says what came of it): the dig's four specs and the nine
+  of the street and the rooms in both engines, the whole unit suite (572 files, 14,370 passed, 1 skipped), `xbrowser` in Chromium and WebKit, the live
+  tests. Mended on the way: nobody could walk up to the ship's wheel, an empty hole of the teapot's showed bare earth, a corner of sugar came
+  through the cup. **What waits**: the full browser round.
+- **`burning-undo`** (5664f6ca) is in: a house that burned for ever is put right as a city is opened. An old save goes through it and through 36
+  (`tests/dig.test.ts`).
 - **Joined with `next-update-3`** (c3b36848): what hands do down there is `g` in the street's word (`d` is how a dodgem is driven). **Joined with
   `the-dig-2`** (ad055732): the ship and the teapot, with `the-ship.jpg` and `the-teapot.jpg`, `tests/digShip`, `tests/digTeapot`, `e2e/the-dig-ship`
   and `e2e/the-dig-teapot`. Before that all fifteen browser tests of the dig had passed in Chromium, thirteen in one go and two after a mend or a second
-  try; the ship's and the teapot's never ran in WebKit.
+  try.
 - **Checked on the joined branch, without a browser** (27 December, two workers): types, lint, and 100 named unit files of the dig, the street, the
   rooms, the park, matches, the builder and the lockstep, all green; the five halls, budgets, code list and fixtures made anew came out as they were (603 pieces, 24 at the end).
 - **The ship's hall was red in two files nobody had named** (`tests/kit.test.ts`, `tests/flicker.test.ts`; the mayor's house found the first): posts and a

@@ -1,0 +1,302 @@
+import { PerspectiveCamera } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import type { BuildingData } from '../src/sim/protocol';
+import { FINDS, type FindId } from '../src/data/dig';
+import { POT_WORDS } from '../src/data/digs/teapot';
+import { toCity, type Seat } from '../src/render/dig/hole';
+import { DEEPEST } from '../src/render/dig/pit';
+import { angleOf, PLACES } from '../src/render/dig/teapotBody';
+import { CUP_AT, heapAt, LID, lidAt, POPS, poseAt, POT, potAt, POURS, pullAt, RAMP, SHUT, SUNK, tipOf } from '../src/render/dig/teapotPieces'; // prettier-ignore
+import { COLD, POT_COST, TeapotShow } from '../src/render/dig/teapotShow';
+import { CUP } from '../src/render/dig/teapotThings';
+import type { DigEffects } from '../src/render/dig/show';
+import { standBy } from '../src/render/dig/where';
+import type { CivicData } from '../src/sim/protocol';
+import type { Down, Mate } from '../src/street/dig/find';
+import { HOLDS, OPEN, PART, TeapotPlay } from '../src/street/dig/teapotPlay';
+import { STEAM, Steaming } from '../src/street/dig/teapotSteam';
+import type { StreetHost } from '../src/street/parts';
+
+/** The giant's teapot under the hill (docs/plans/the-dig.md): its steam, how it comes up, its lid, its cup and its hall. */
+
+const AT: Seat = { x: 412, y: 12, z: 233, yaw: 0.7 };
+const ALL = (state: number) => (1 << FINDS.teapot.pieces[state - 1]!) - 1;
+
+const show = (state: number, free: number) => {
+  const s = new TeapotShow(state, free, POT_COST.phone);
+  s.group.position.set(AT.x, AT.y, AT.z);
+  s.group.rotation.y = AT.yaw;
+  s.group.updateMatrixWorld(true);
+  return s;
+};
+/** Whoever stands on the lot there, and the city as far as the pot asks for it. */
+function street(friends: Mate[] = []) {
+  const did: number[] = [];
+  const said: string[] = [];
+  const at = (f: Mate) => {
+    const p = toCity(AT, f.x, f.z);
+    return { at: { ...p, y: AT.y + DEEPEST } };
+  };
+  const host = {
+    sounds: { play: vi.fn() },
+    sound: () => null,
+    say: (t: string) => said.push(t),
+    self: { heading: 0 },
+    game: {
+      lessMotion: false,
+      drawNow: vi.fn(),
+      dispatch: () => Promise.resolve({ ok: true }),
+      mates: { here: { did: (n: number) => did.push(n), friends: new Map(friends.map((f) => [f.id, at(f)])) } }, // prettier-ignore
+    },
+  };
+  return { host: host as unknown as StreetHost, did, said };
+}
+
+describe('a thumb on the steam', () => {
+  function steaming(friends: Mate[] = []) {
+    const s = show(3, 0);
+    const pit = { id: 7, def: 'dig', x: AT.x, y: AT.y, z: AT.z, angle: -AT.yaw, side: -1, dig: { find: 'teapot' as FindId, state: 3, free: 0 } } as unknown as CivicData; // prettier-ignore
+    const { host } = street(friends);
+    const lens = new Steaming(host, { pit, find: s, at: AT } as unknown as DigEffects, () => null);
+    (host as { lens: unknown }).lens = lens;
+    lens.aspect = 844 / 390;
+    const camera = new PerspectiveCamera(54, 844 / 390, 0.1, 500);
+    const run = (secs: number) => {
+      for (let k = 0; k < Math.round(secs * 60); k++) {
+        lens.frame(1 / 60);
+        const by = standBy(pit);
+        camera.position.set(by.x, AT.y + DEEPEST + 1.6, by.z);
+        lens.aim(camera, 1 / 60);
+        s.update(1 / 60, camera);
+      }
+    };
+    const hold = (secs: number) => {
+      lens.press(0, 0);
+      run(secs);
+      lens.lift();
+    };
+    run(1.5);
+    return { lens, run, hold, left: () => s.left(0).length };
+  }
+
+  it('is no use too soon, has one off in good time, and two at the very last moment', () => {
+    const [soon, good, late] = [steaming(), steaming(), steaming()];
+    soon.hold(STEAM.fills * 0.1);
+    expect(soon.left()).toBe(3);
+    good.hold(STEAM.fills * 0.5);
+    expect(good.left()).toBe(2);
+    late.hold(STEAM.fills * 0.9);
+    expect(late.left()).toBe(1);
+    late.hold(STEAM.fills * 0.5);
+    expect(late.lens.said).not.toBeNull();
+  });
+
+  it('goes by itself under a thumb that never lets go, one at a time', () => {
+    const { hold, left } = steaming();
+    hold(STEAM.fills + STEAM.waits + 0.2);
+    expect(left()).toBe(2);
+  });
+
+  it('gets there with taps as well', () => {
+    const { hold, left, run } = steaming();
+    for (let k = 0; k < 12 && left() === 3; k++) {
+      hold(0.06);
+      run(0.12);
+    }
+    expect(left()).toBe(2);
+  });
+
+  it('comes sooner with a friend by the heap', () => {
+    const h = heapAt(3, 0);
+    const [alone, both] = [steaming(), steaming([{ id: 4, x: h.x + 2, z: h.z - 2, way: 0 }])];
+    alone.hold(STEAM.fills * 0.5);
+    both.hold(STEAM.fills * 0.5);
+    expect(alone.left()).toBe(2);
+    expect(both.left()).toBe(1);
+  });
+
+  it('puts the thumb on the hole that is nearest to it, wherever in the picture it is put', () => {
+    const { lens, run } = steaming();
+    const on = () => (lens as unknown as { on: number | null }).on;
+    const got = new Set<number>();
+    for (const [x, y] of [
+      [0, -1],
+      [-1, 1],
+      [1, 1],
+      [0, 0],
+    ] as const) {
+      lens.press(x, y);
+      expect(on(), `${x}, ${y}`).not.toBeNull();
+      got.add(on()!);
+      lens.lift();
+      run(0.05);
+    }
+    expect(got.size).toBe(3);
+  });
+});
+
+describe('how it comes up', () => {
+  it('rattles, hops three times and stands on the ground it lay under', () => {
+    expect(poseAt(-1)).toEqual({ up: 0, lean: 0, tall: 1 });
+    expect(poseAt(POPS)).toEqual({ up: SUNK, lean: 0, tall: 1 });
+    // No jump on the way: a sixtieth of a second is never more than a step.
+    for (let t = 0; t < POPS + 0.2; t += 1 / 60)
+      expect(Math.abs(poseAt(t + 1 / 60).up - poseAt(t).up), `at ${t.toFixed(2)} s`).toBeLessThan(0.3);
+  });
+
+  it('has a lid that flies round it and comes down on it, all of a piece', () => {
+    const at = (t: number) => lidAt(t, 40 + t, potAt(poseAt(t)), SHUT).elements;
+    for (let t = 0; t < POPS + 0.2; t += 1 / 60) {
+      const [a, b] = [at(t), at(t + 1 / 60)];
+      const far = Math.hypot(b[12]! - a[12]!, b[13]! - a[13]!, b[14]! - a[14]!);
+      expect(far, `at ${t.toFixed(2)} s`).toBeLessThan(0.75);
+    }
+    let high = -Infinity;
+    for (let t = LID.from; t < LID.on; t += 0.1) high = Math.max(high, at(t)[13]!);
+    expect(high).toBeGreaterThan(4);
+    expect(at(POPS)[12]).toBeCloseTo(POT.x);
+    expect(at(POPS)[14]).toBeCloseTo(POT.z);
+  });
+
+  it('pours into the cup, and not beside it, all the way', () => {
+    for (let k = 0.75; k <= 1; k += 0.05) {
+      const p = tipOf(potAt(poseAt(POPS), k));
+      expect(Math.hypot(p.x + 0.12 - CUP_AT.x, p.z - CUP_AT.z), `${k}`).toBeLessThan(CUP.r - 0.3);
+    }
+  });
+
+  it('wears the town it stands by: what one would see on that side of it', () => {
+    const s = show(5, 0);
+    // A tower on one side of it, a works on another, and a cottage before the tower.
+    const put = (k: number, far: number, o: Partial<BuildingData>): BuildingData => {
+      const a = angleOf(k);
+      return { ...toCity(AT, POT.x + Math.cos(a) * far, POT.z + Math.sin(a) * far), ...o } as BuildingData;
+    };
+    const list = [put(3, 200, { def: 'R301', density: 3 }), put(3, 60, { def: 'R101', density: 1 }), put(14, 90, { def: 'I101', density: 1 }), put(7, 5_000, { def: 'R301', density: 3 })]; // prettier-ignore
+    s.look({ buildings: new Map(list.map((b, i) => [i, b])) }, AT);
+    expect(s.picture).toHaveLength(PLACES);
+    expect(s.picture[3]).toBe('tower');
+    expect(s.picture[14]).toBe('works');
+    expect(s.picture.filter((w) => w !== 'tree')).toHaveLength(2);
+    s.update(0.05, new PerspectiveCamera());
+    expect(s.where('tower3')).not.toBeNull();
+    expect(s.where('house3')).toBeNull();
+    s.dispose();
+  });
+});
+
+describe('round it, once it stands there', () => {
+  const s = show(4, ALL(4));
+  const here: { x: number; y: number; z: number } = { x: 0, y: DEEPEST, z: 0 };
+  const down = (friends: Mate[], me: { x: number; y: number; z: number }): Down =>
+    ({ show: s, at: AT, camera: new PerspectiveCamera(), me, friends, busy: false }) as unknown as Down;
+  const at = (p: { x: number; z: number }) => ({ x: p.x, y: DEEPEST, z: p.z });
+  const play = (friends: Mate[] = []) => {
+    const { host, did, said } = street(friends);
+    const it = new TeapotPlay(host, { find: s, at: AT } as unknown as DigEffects);
+    const run = (secs: number, me = here) => {
+      for (let k = 0; k < secs * 30; k++) it.frame(1 / 30, down(friends, me));
+    };
+    run(0.1);
+    const go = (p: { x: number; z: number }) => {
+      run(0.04, at(p));
+      it.offer(p)!.go();
+    };
+    return { it, did, said, run, go };
+  };
+  const [l, r] = [pullAt('l', 5.6), pullAt('r', 5.6)];
+  const mate: Mate = { id: 4, ...l, way: 0 };
+
+  it('has a lid nobody can lift alone from where they stand', () => {
+    const { it: p, did, said, run, go } = play();
+    expect(p.offer(l)?.label).toBe(POT_WORDS.pull.label);
+    go(l);
+    run(1);
+    expect(did).toEqual([PART.l]);
+    expect(said).toEqual([POT_WORDS.shut[0]]);
+    expect(s.played.lift.l).toBe(1);
+    expect(s.played.lift.open).toBe(0);
+    run(HOLDS + 1);
+    expect(s.played.lift.l).toBe(0);
+    // (Both at once are nobody's one pair of hands.)
+    expect(Math.hypot(l.x - r.x, l.z - r.z)).toBeGreaterThan(6);
+  });
+
+  it('lifts it for two, or for one with quick legs, and then the moles are at home', () => {
+    for (const both of [true, false]) {
+      const { it: p, said, run, go } = play(both ? [mate] : []);
+      if (both) p.heard(mate, PART.l);
+      else go(l);
+      run(1.8);
+      go(r);
+      run(1.5);
+      expect(s.played.lift.open).toBe(1);
+      expect(said.at(-1)).toBe(POT_WORDS.open[0]);
+      s.update(0.03, new PerspectiveCamera());
+      expect(s.where('moles')).not.toBeNull();
+      // While it is up there is nothing to pull at; and then it comes down by itself.
+      expect(p.offer(l)).toBeNull();
+      run(OPEN + 1);
+      expect(s.played.lift).toEqual({ l: 0, r: 0, open: 0 });
+      s.update(0.03, new PerspectiveCamera());
+      expect(s.where('moles')).toBeNull();
+    }
+  });
+
+  it('fills the cup a bit at a time, until somebody very big drinks it', () => {
+    const { did, said, run, go } = play();
+    run(3);
+    expect(s.played.level).toBeCloseTo(COLD);
+    let n = 0;
+    let most = 0;
+    for (; n < 12 && !said.includes(POT_WORDS.slurp[0]); n++) {
+      go(POURS);
+      run(3.6, at(POURS));
+      most = Math.max(most, s.played.level);
+      run(2.4, at(POURS));
+    }
+    expect(n).toBeGreaterThan(3);
+    expect(n).toBeLessThan(8);
+    expect(did.every((d) => d === PART.pour)).toBe(true);
+    expect(most).toBeGreaterThan(COLD + 0.3);
+    expect(most).toBeLessThan(CUP.h);
+    run(3);
+    expect(s.played.level).toBeLessThan(COLD);
+  });
+
+  it('has a cup one can walk up to and get into, and out of, whatever is in it', () => {
+    for (const level of [0.72, COLD, 1.4]) {
+      s.played.level = level;
+      s.update(0.03, new PerspectiveCamera());
+      const solid = s.solid!;
+      // Up the biscuit, no step higher than a step.
+      let y = 0;
+      for (let z = RAMP.z - 0.3; z < CUP_AT.z - CUP.r + 0.1; z += 0.1) {
+        const next = solid.floor(CUP_AT.x, z, y + 0.5);
+        expect(next - y, `at ${z.toFixed(1)}`).toBeLessThan(0.5);
+        y = Math.max(0, next);
+      }
+      expect(y).toBeGreaterThan(CUP.h);
+      // In it one stands in the tea, and is over the rim again with a jump by way of the sugar.
+      const wet = solid.floor(CUP_AT.x - 0.4, CUP_AT.z, y + 0.3);
+      expect(wet).toBeLessThan(CUP.foot + level);
+      expect(wet).toBeGreaterThan(CUP.foot + 0.5);
+      expect(TeapotShow.inCup(CUP_AT.x - 0.4, CUP_AT.z)).toBe(true);
+    }
+  });
+
+  it('says so when somebody is in the tea', () => {
+    const { said, run } = play();
+    run(1.5, { x: CUP_AT.x - 0.4, y: DEEPEST + 0.8, z: CUP_AT.z });
+    expect(said).toEqual([POT_WORDS.swim[0]]);
+  });
+
+  it('costs a phone no more than it has with everything going on at once', () => {
+    Object.assign(s.played, { lift: { l: 1, r: 1, open: 1 }, bow: 1, pour: 1, level: 1.4 });
+    const camera = new PerspectiveCamera();
+    camera.position.set(AT.x, AT.y, AT.z + 8);
+    s.lookFrom({ x: 2, z: 0 });
+    for (let k = 0; k < 90; k++) s.update(1 / 30, camera);
+    expect(s.triangles).toBeLessThan(11_000);
+  });
+});

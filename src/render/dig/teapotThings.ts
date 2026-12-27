@@ -40,6 +40,8 @@ const ROPE = [C('#f0a62c'), C('#fff6e4')] as const;
 
 /** So wide and so high the cup is, so high its floor, and how far out its saucer goes (m). */
 export const CUP = { r: 1.78, h: 1.5, floor: 0.8, foot: 0.14, saucer: 2.55 } as const;
+/** A lump of sugar in the cup, the step out of it: where, half as wide, and how high over the cup's foot. */
+export const STEP = { x: 0.75, z: 0.7, half: 0.42, top: 1.24 } as const;
 export const BISCUIT = { r: 1.5, thick: 0.3 } as const;
 
 function sugar(): Soup {
@@ -144,6 +146,15 @@ function cup(slim: boolean): Soup {
   const { r, h, floor } = CUP;
   s.lathe([0, 0, 0], [[0.78, 0, blue], [0.86, 0.12, white], [1.3, 0.42, white], [r - 0.1, 0.95, white], [r - 0.02, h - 0.06, gold], [r, h, gold], [r - 0.13, h, white], [r - 0.2, 0.96, shade], [1.35, floor - 0.1, shade], [0, floor - 0.12]], n, shade); // prettier-ignore
   hose(s, [[1.5, 1.2, 0], [2, 1.32, 0], [2.32, 1, 0], [2.1, 0.62, 0], [1.45, 0.56, 0]], [0.15, 0.13, 0.13, 0.13, 0.17], white, slim ? 6 : 8); // prettier-ignore
+  // Somebody hasn't stirred.
+  const deep = STEP.top - floor + 0.14;
+  s.box(
+    [STEP.x, STEP.top - deep / 2, STEP.z],
+    [STEP.half * 2, deep, STEP.half * 2],
+    PAINT.sugar2,
+    0,
+    PAINT.sugar,
+  );
   // Blue spots all round it.
   for (let k = 0; k < 9; k++) {
     const a = ((k + 0.5) / 9) * Math.PI * 2;

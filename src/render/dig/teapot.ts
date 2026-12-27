@@ -1,14 +1,23 @@
+import { PIT_STATES } from '../../data/dig';
 import { IN_FAR, type ModelBuilder } from '../assets/builder';
-import type { FindKind } from './find';
+import type { FindKind, Spot } from './find';
 import { beam, DEEPEST, EARTH, type P } from './pit';
 import { before } from './stand';
-import { CUP_AT, PIECES, POT, heapAt, pullAt } from './teapotPieces';
+import { heapAt, PIECES, POT } from './teapotPieces';
 import { POT_COST, TeapotShow } from './teapotShow';
 
 /** The giant's teapot as a find: where one stands to hold a thumb on its steam, and the bones of its hall. */
 
 /** So far off a heap one stands (m), as `before` counts it: how big the heap is, to a person. */
-const sizeOf = (wide: number): number => Math.max(0.75, wide * 0.72);
+const sizeOf = (wide: number): number => Math.min(1.42, Math.max(0.75, wide * 0.72));
+
+/** With nothing left to do one stands where one sees what has come out; at last with all of the pot before one. */
+const THEN: readonly Spot[] = [
+  [1.4, 9.3, 1.95],
+  [1.5, 2.4, Math.PI / 2 + 0.15],
+  [4.5, -5.2, Math.PI / 2 + 0.2],
+  [4.2, 0.6, Math.PI / 2 + 0.55],
+];
 
 /** What stands round it as its hall goes up: hoops, over which something is going to be knitted. */
 function hoops(b: ModelBuilder): void {
@@ -48,9 +57,7 @@ export const teapot: FindKind = {
       const h = heapAt(state, piece!);
       return before({ x: h.x, z: h.z, size: sizeOf(p.heap[0]) }, p.from, state, 2.3);
     }
-    // With nothing left to do one stands where one sees the whole of it, and is at the first rope in two steps.
-    const at = pullAt('r', 8.5);
-    return [(at.x + CUP_AT.x) / 2, at.z, Math.PI / 2 + 0.62];
+    return THEN[Math.min(state, PIT_STATES) - 1]!;
   },
   near: 3.4,
   bones: hoops,

@@ -1,7 +1,9 @@
 import type { Camera, Group } from 'three';
 import type { Quality } from '../../client/settings';
 import type { Solid } from '../../street/solid';
+import type { ClientWorld } from '../../client/world';
 import type { ModelBuilder } from '../assets/builder';
+import type { Seat } from './hole';
 
 /**
  * What a find is to the dig that shows it (docs/plans/the-dig.md): one of these a find, in a file of its own, listed in
@@ -26,6 +28,8 @@ export interface FindShow {
   readonly group: Group;
   /** As many triangles as are drawn now. */
   readonly triangles: number;
+  /** Told once of the city it lies under, and where in it: before it is drawn for the first time. */
+  look?(world: ClientWorld, at: Seat): void;
   /** The pieces that are free (a bit each): those that weren't come free now. */
   set(free: number): void;
   /** Every frame, seconds since the last. */

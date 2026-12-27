@@ -1,11 +1,11 @@
 import { BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Group, Mesh, MeshLambertMaterial, Vector3, type PerspectiveCamera } from 'three'; // prettier-ignore
 import { PIT_STATES } from '../../data/dig';
-import { toLot } from '../../render/dig/hole';
 import type { DigEffects } from '../../render/dig/show';
 import { ROPE, ShipShow } from '../../render/dig/shipShow';
 import { Soup, type P } from '../../render/dig/soup';
 import type { Lens, StreetHost } from '../parts';
 import { Bent, type Sight } from './bent';
+import { company } from './company';
 import { shipSound } from './shipSounds';
 
 /**
@@ -94,18 +94,8 @@ export class Hauling extends Bent {
   /** Friends with a hand on it. */
   private get friends(): number {
     const { her: show, effects } = this;
-    if (!show || !effects.at || this.piece < 0) return 0;
-    const { heap } = show.tied(this.piece);
-    let n = 0;
-    // (Asked for with care: whoever tries this out by himself has no room to have friends in.)
-    for (const f of (
-      this.street.game.mates as typeof this.street.game.mates | undefined
-    )?.here?.friends.values() ?? []) {
-      if (!f.at) continue;
-      const p = toLot(effects.at, f.at.x, f.at.z);
-      if (Math.hypot(p.x - heap.x, p.z - heap.z) < HANDS) n++;
-    }
-    return n;
+    if (!show || this.piece < 0) return 0;
+    return company(this.street, effects, show.tied(this.piece).heap, HANDS);
   }
 
   press(_x: number, y: number): void {

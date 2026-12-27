@@ -16,7 +16,7 @@ export const POT = { x: -1.9, z: 10.8 } as const;
 /** So deep under the pit's last floor its foot is before it comes up (m). */
 export const SUNK = 3.05;
 /** Where the cup stands: under the spout, once that bows. */
-export const CUP_AT = { x: 8.2, z: 10.8 } as const;
+export const CUP_AT = { x: 8.2, z: 10.8, yaw: -0.6 } as const;
 
 const part = (t: number, from: number, long: number): number => Math.max(0, Math.min(1, (t - from) / long));
 const smooth = (k: number): number => k * k * (3 - 2 * k);
@@ -124,7 +124,7 @@ export function lidAt(t: number, clock: number, pot: Matrix4, lift: Lift): Matri
   const from = new Vector3().setFromMatrixPosition(home);
   const [dx, dz] = [from.x - POT.x, from.z - POT.z];
   const round = part(k, 0, 0.86);
-  const a = Math.atan2(dz, dx) - smooth(round) * Math.PI * 2.35;
+  const a = Math.atan2(dz, dx) - smooth(round) * Math.PI * 1.35;
   const r = Math.hypot(dx, dz) * (1 - smooth(round)) ** 0.8;
   const top = DEEPEST + 10.2;
   const rim = DEEPEST - SUNK + poseAt(t).up + RIM.y;
@@ -203,7 +203,7 @@ export function homeOf(b: PotBit, state: number, clock = 0): Matrix4 | null {
     case 'saucer':
       return put(floor, { x: CUP_AT.x, z: CUP_AT.z });
     case 'cup':
-      return put(floor, { x: CUP_AT.x, y: CUP.foot, z: CUP_AT.z, yaw: -0.6 });
+      return put(floor, { x: CUP_AT.x, y: CUP.foot, z: CUP_AT.z, yaw: CUP_AT.yaw });
     case 'brush':
       return put(floor, { x: -11.8, z: 5.6, yaw: 1.1 });
     case 'jug':

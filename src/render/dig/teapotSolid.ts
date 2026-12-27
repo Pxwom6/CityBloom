@@ -1,11 +1,10 @@
 import { Solid } from '../../street/solid';
 import type { P } from './soup';
 import { CUP_AT, RAMP } from './teapotPieces';
-import { BISCUIT, CUP } from './teapotThings';
+import { BISCUIT, CUP, STEP } from './teapotThings';
 
-/** So deep one stands in the tea (m), and the lump of sugar in it that is the step out: where, how wide, how high. */
+/** So deep one stands in the tea (m), if there is as much. */
 export const WADE = 0.45;
-export const STEP = { x: 0.85, z: 0.75, half: 0.42, top: 1.24 } as const;
 
 /**
  * What one walks on and into of the cup (docs/plans/the-dig.md): up the biscuit, over the rim, and on what is in it, which
@@ -25,26 +24,29 @@ export function cupSolid(down: number, level: number, ramp: boolean): Solid {
     return [x + Math.cos(a) * r, y, z + Math.sin(a) * r];
   };
   const [inner, rim] = [CUP.r - 0.2, foot + CUP.h];
-  const floor = foot + level - WADE;
+  const floor = foot + Math.max(level - WADE, CUP.floor - 0.12);
   for (let k = 0; k < n; k++) {
-    put(at(k, 0, floor), at(k, inner, floor), at(k + 1, inner, floor));
+    put(at(k, 0, floor), at(k + 1, inner, floor), at(k, inner, floor));
     put(at(k, inner, floor), at(k, inner, rim), at(k + 1, inner, rim), at(k + 1, inner, floor));
-    put(at(k, inner, rim), at(k, CUP.r, rim), at(k + 1, CUP.r, rim), at(k + 1, inner, rim));
+    put(at(k, inner, rim), at(k + 1, inner, rim), at(k + 1, CUP.r, rim), at(k, CUP.r, rim));
     put(at(k, CUP.r, rim), at(k, CUP.r - 0.1, down), at(k + 1, CUP.r - 0.1, down), at(k + 1, CUP.r, rim));
     // Its saucer: a step.
     const [s0, s1] = [CUP.r - 0.1, CUP.saucer];
     put(
       at(k, s0, down + 0.24),
-      at(k, s1, down + 0.27),
-      at(k + 1, s1, down + 0.27),
       at(k + 1, s0, down + 0.24),
+      at(k + 1, s1, down + 0.27),
+      at(k, s1, down + 0.27),
     );
     put(at(k, s1, down + 0.27), at(k, s1, down), at(k + 1, s1, down), at(k + 1, s1, down + 0.27));
   }
-  // A lump of sugar, to get out by.
-  const h = STEP.half;
-  const [sx, sz, top] = [x + STEP.x, z + STEP.z, foot + STEP.top];
-  const c = [[sx - h, sz - h], [sx + h, sz - h], [sx + h, sz + h], [sx - h, sz + h]] as const; // prettier-ignore
+  // A lump of sugar, to get out by. (It is turned as the cup is.)
+  const [h, top] = [STEP.half, foot + STEP.top];
+  const [cos, sin] = [Math.cos(CUP_AT.yaw), Math.sin(CUP_AT.yaw)];
+  const c = [[-h, -h], [-h, h], [h, h], [h, -h]].map(([u, v]) => {
+    const [p, q] = [STEP.x + u!, STEP.z + v!];
+    return [x + p * cos + q * sin, z - p * sin + q * cos] as const;
+  }); // prettier-ignore
   put(...c.map(([u, v]): P => [u, top, v]));
   c.forEach(([u, v], i) => {
     const [p, q] = c[(i + 1) % 4]!;

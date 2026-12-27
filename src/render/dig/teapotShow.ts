@@ -13,7 +13,7 @@ import { FLIES, onItsWay } from './shipPieces';
 import { Soup, type P } from './soup';
 import { Steam } from './steam';
 import { angleOf, CHINA, PLACES, potBits, RIM, type Sight } from './teapotBody';
-import { heapAt, homeOf, HOPS, LANDS, LID, LID_AT, lidAt, LUMPS, lumpWay, PIECES, pieceOf, POPS, poseAt, POT, potAt, seenFrom, SHUT, SIDES, SPOUT_ROPE, stuckOf, SUNK, tipOf, type Lift, type PotBit, type PotPiece } from './teapotPieces'; // prettier-ignore
+import { CUP_AT, heapAt, homeOf, HOPS, LANDS, LID, LID_AT, lidAt, LUMPS, lumpWay, PIECES, pieceOf, POPS, poseAt, POT, potAt, seenFrom, SHUT, SIDES, SPOUT_ROPE, stuckOf, SUNK, tipOf, type Lift, type PotBit, type PotPiece } from './teapotPieces'; // prettier-ignore
 import { cupSolid } from './teapotSolid';
 import { crockery, CUP, vent } from './teapotThings';
 
@@ -108,7 +108,7 @@ export interface Played {
   level: number;
 }
 /** As high as it is when nobody has poured any. */
-export const COLD = 1.16;
+export const COLD = 1.02;
 
 /** What one sees of a town from afar, and how much each counts for. */
 const COUNTS: Record<Sight, number> = { tree: 0, house: 1, works: 1.7, block: 2, tower: 3.4 };
@@ -557,6 +557,11 @@ export class TeapotShow implements FindShow {
       post(x, z, wide * 0.85, high + 0.4);
     });
     return out;
+  }
+
+  /** Is that place in the cup? */
+  static inCup(x: number, z: number): boolean {
+    return Math.hypot(x - CUP_AT.x, z - CUP_AT.z) < CUP.r - 0.15;
   }
 
   dispose(): void {

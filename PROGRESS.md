@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## The mayor's house (branch `mayors-house`, 27 December 2026): the first slice stands, to be looked at before more is made
-On `the-dig` (4e40c0df, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
+On `the-dig` (619c7e0d, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
 - **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window
   ($8,000), a duck pond it ends in ($12,000), "have it put straight" ($500, then twice as much each time: it leans the other way), and
   thirty-three things from $100 to $8,000 to furnish it with by thumb. Rules in `src/sim/systems/home.ts` (`Civic.home`; commands `homeDo`,
@@ -24,10 +24,13 @@ On `the-dig` (4e40c0df, all five finds, on `next-update-3`), for the update afte
   Both again on the joined branch (e692dcaa, 27 December) with "Put it back": six of six in Chromium and in WebKit; the button was looked at sideways,
   upright and on a laptop. The tray's first opening was traced: it isn't the tray that loses frames there (docs/plans/mayors-house.md, "Weak points").
   The room's and the dig's specs on the joined branch (`inside`, `inside-words`, `mates-inside`, `lost-tap`, `mates-toys`, `step-inside`, `door`, `the-dig*`,
-  `two-in-a-car`): 38 of 38 in Chromium, 37 in WebKit; the other (`the-dig-teapot`, "let go of") asks for Chromium's own way to hold a finger down.
-  Since then only the house's chimney has changed (`home_chimney`, for `tests/kitTech.test.ts`); all designs, the kit and the builder are green with it.
-  **Still to run**: the whole unit suite; the cross-browser test with its new section.
-- **Joined with `the-dig`** (8406fbaf, then 4e40c0df with her ship's hall mended; 27 December): types, lint and 173 named unit files of the house, the
+  `two-in-a-car`): 38 of 38 in Chromium, 37 in WebKit (e692dcaa); the other (`the-dig-teapot`, "let go of") was the test's, mended with 619c7e0d. On 6f3f34fc
+  the house's two and the teapot's again, all eight in both. "Two friends furnish" had failed twice in fourteen: it reached for the chair before the room
+  had come to rest (`still` in the spec waits for that); sixteen of sixteen since.
+  The house's chimney is a piece of its own since then (`home_chimney`): the crooked cottage is known by the other (`tests/kitTech.test.ts`).
+- **Run whole on the iMac, 27 December, on 6f3f34fc** (the dig's 619c7e0d joined): the unit suite, 14,531 passed, 1 skipped, none failed; `XB_FIREFOX=0 npm run
+  xbrowser` green in Chromium and WebKit, the house's section in it (Firefox's engine isn't on the iMac: `xbrowser.yml` has it). Types and lint clean.
+- **Joined with `the-dig`** (8406fbaf, 4e40c0df with her ship's hall mended, then 619c7e0d; 27 December): types, lint and 173 named unit files of the house, the
   dig, the street, the rooms, the builder, the lockstep, the war and the old saves, green. Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
 

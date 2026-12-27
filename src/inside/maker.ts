@@ -46,13 +46,15 @@ export interface Mover {
 
 /**
  * When something of a toy has its turn: `after` so many seconds of the toy's being on, for `lasts` seconds (or to the
- * end); `off`: the other way about, whenever that isn't so.
+ * end); `off`: the other way about, whenever that isn't so. `slow`: it takes so many seconds to get there, and back,
+ * where the rest are there in a blink: a barrel, on its way across the deck.
  */
 export interface Cue {
   toy: number;
   after?: number;
   lasts?: number;
   off?: boolean;
+  slow?: number;
 }
 export type Turn = Omit<Cue, 'toy'>;
 
@@ -121,6 +123,11 @@ export interface Toy {
   then?: [sound: RoomSound, after: number, note?: number][];
   /** How far the room's other lights go out while it is on: 0 not at all, 1 altogether. */
   hush?: number;
+  /**
+   * How far the whole room leans, as a ship's does (radians), and for how many seconds of its being on: the picture's
+   * right-hand side goes down.
+   */
+  roll?: { by: number; lasts: number };
   /** One of two that come to something together (`pair`): the other's number, and what is heard and said when both are on. */
   pair?: Pair & { with: number };
 }
@@ -436,6 +443,7 @@ export class RoomMaker {
       ...(o.note ? { note: o.note } : {}),
       ...(o.then ? { then: o.then } : {}),
       ...(o.hush ? { hush: o.hush } : {}),
+      ...(o.roll ? { roll: o.roll } : {}),
     });
     const mine = (this.toyNow = this.toys.length - 1);
     this.cueNow = undefined;

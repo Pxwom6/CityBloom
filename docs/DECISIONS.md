@@ -4661,7 +4661,30 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   page that doesn't know them hears nothing.
 - *The lamps of a pit are one more mesh with their light on it, not lights of three.js's*: those would have every material in the city made again.
 - *Diggers step out of the picture of whoever is bent over a piece*: on a phone held upright one of them filled a third of it.
+- *The ship is hauled, not dug*: a rope to pull on hand over hand, because a rub, a knock and a winch were taken, and because it is the one thing one
+  would do to a ship. It slips back a little, never past where a lump of earth has come off, so nobody loses what they have done.
+- *A sock flies at whoever is nearest to the cannon*, and nobody aims: every page works out the same head from the same places, so all a friend's page
+  has to hear is that somebody fired.
+- *A room may lean* (`Toy.roll`): the picture is turned, not the room, so nobody falls over and a finger still finds what it points at. With less
+  motion asked for it stays level, and only what is loose slides.
+- *What slides takes its time* (`Turn.slow`): everything else in a room opens in a blink, which is right for a drawer and wrong for a barrel.
 - *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
   somebody in an open pit was told that something new stands there, and set down outside.
+- *The first hole of the ship has her pole in it, sprung up out of the ground with its flag*: a short pole in a hole said nothing from the map.
+- *A room is set out so that a phone held upright has nearly all of it in sight of the door* (`tests/inside/upright.ts` asks a room): two or three toys
+  by the side walls may want a step, none may be out of reach altogether.
+- *The teapot is held shut and let go*: a rub, a knock, a winch and a rope were taken, and a kettle that is about to whistle is something everybody has
+  waited for. There is no wrong moment: too soon costs a second, too late goes off by itself.
+- *The town on the pot is the player's own* (`FindShow.look`): asked for once, as the pot is made, from the page's own copy of the city, so nothing is
+  sent or saved, and a friend sees the same as they have the same city.
+- *Two ropes six steps apart hold for four seconds*: enough for two who shout, and for one who runs. A thing for two that one can't do at all is
+  a thing most players never see.
+- *Whoever has the lid off is lifted to its rim for four seconds* (`Peek`): from beside a pot three floors high one would hear of moles and never see one. A
+  finger ends it, and a friend who only stands there keeps their own view.
+- *The town goes all the way round the pot, high and low by turns*: each on the side it stands on was truer, but a dig lies at the edge of a town and had
+  trees on three sides of its pot, and in a city of towers the biggest of each side made a blue fence.
+- *Whoever sits in the cup is tea, and the cup is the way to be in it*: no rule, no seat and no message; the biscuit is a ramp, and the tea has a floor.
+- *A noise is measured before it is kept* (`peak` and loudness beside the street's own): the pot's moo, toot and slurp were louder than a bus's horn, and
+  its hiss couldn't be heard on a phone.
 - *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
 - *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.

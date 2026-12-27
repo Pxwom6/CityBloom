@@ -125,6 +125,7 @@ export class DigEffects {
     if (!pit || !at) return;
     const { find, state, free } = pit.dig!;
     const { group } = (this.find = KINDS[find].show(state, free, this.quality));
+    this.find.look?.(world, at);
     group.position.set(at.x, at.y, at.z);
     group.rotation.y = at.yaw;
     group.updateMatrixWorld(true);

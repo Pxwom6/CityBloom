@@ -1,5 +1,9 @@
 import type { FindDoing } from './find';
-import { gnomes } from './gnomes';
+import { Hauling } from './shipHaul';
+import { ShipPlay } from './shipPlay';
 
-/** Not made yet (`FINDS.ship.drawn`): until then nobody meets it. */
-export const ship: FindDoing = gnomes;
+/** The pirate ship, from down there: ropes to haul on, and a cannon full of socks. */
+export const ship: FindDoing = {
+  free: (street, effects, view) => new Hauling(street, effects, view),
+  play: (street, effects) => new ShipPlay(street, effects),
+};

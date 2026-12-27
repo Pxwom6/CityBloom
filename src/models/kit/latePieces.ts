@@ -59,6 +59,8 @@ const LATER: Readonly<Record<string, () => Promise<object>>> = {
   war: () => import('./shelves/war'),
   zoo: () => import('./shelves/zoo'),
   dig: () => import('./shelves/dig'),
+  digship: () => import('./shelves/digShip'),
+  digteapot: () => import('./shelves/digTeapot'),
 };
 
 /** Fetches what these pieces are on, if any of them isn't here yet. Null: there is nothing to wait for. */

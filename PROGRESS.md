@@ -1,14 +1,15 @@
 # PROGRESS
 
-## Something under the hill (branch `the-dig`, 27 December 2026): three finds stand, each from the flag to the room
+## Something under the hill (branch `the-dig`, 27 December 2026): five finds stand, each from the flag to the room
 On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
 - **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,
   then a hall for $20,000. Rules in `src/sim/systems/dig.ts` (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`),
   figures in `src/data/dig.ts`, each find's words in `src/data/digs/`.
 - **What can be down there**, by the city's seed: forty gnomes and a general (rubbed free; they only move when nobody looks), a tram from 1911
   (wound up with a winch; rung for, eaten in, and rocked by two until umbrellas fall out) and a dinosaur who was digging (knocked free, a note a
-  bit; its ribs are played, by two as a duet, and it works to music). Each has a hall and a room. **The pirate ship and the giant's teapot are on
-  `the-dig-2`**; the plan lists the files a find is made of. A find that isn't drawn yet (`FINDS[…].drawn`) is given to nobody.
+  bit; its ribs are played, by two as a duet, and it works to music), a pirate ship (hauled free by a rope, pull by pull; her cannon fires one sock at a
+  time at whoever stands nearest, and two keys open a chest) and a giant's teapot (a thumb on its steam, and let go; two ropes lift its lid, and there are
+  moles in it). Each has a hall and a room; the plan lists the files a find is made of.
 - **Saves 36, protocol 17**; `STREET_PROTOCOL` stays 13. A city that doesn't dig hashes, saves and plays as before; none in challenges,
   matches and scenarios while they are played.
 - **Drawn** by a late part (`src/render/dig/`, `src/late/dig.ts`): the pit is cut out of the lawn and one walks down into it. **Down there**
@@ -23,10 +24,12 @@ On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
 - Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`; the last two show the tram's old pit and the old
   view of the ribs). Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` and, two players, `e2e/the-dig-two.spec.ts`:
   all pass in Chromium; in WebKit all but "beside the flag", which aimed between two pixels.
-- **What waits for browsers** is a list at the end of the plan: both specs in both browsers, pictures, loudness, the whole suite, `npm run xbrowser`; then
-  joining `the-dig-2` and everything once more.
-- **Joined with `next-update-3`**: what hands do down there is `g` in the street's word (`d` is how a dodgem is driven). Checked without a browser
-  (types, lint and the unit files of everything the two have in common).
+- **What waits for browsers** is a list at the end of the plan: all the dig's specs in both browsers, pictures, loudness, the whole suite,
+  `npm run xbrowser`.
+- **Joined with `next-update-3`** (c3b36848): what hands do down there is `g` in the street's word (`d` is how a dodgem is driven). **Joined with
+  `the-dig-2`** (ad055732): the ship and the teapot, with `the-ship.jpg` and `the-teapot.jpg`, `tests/digShip`, `tests/digTeapot`, `e2e/the-dig-ship`
+  and `e2e/the-dig-teapot`. Before that all fifteen browser tests of the dig had passed in Chromium, thirteen in one go and two after a mend or a second
+  try; the ship's and the teapot's never ran in WebKit.
 - **Run whole on the iMac, 27 December, 14:28**: the unit suite, 14,010 of 14,022 (1 skipped, 11 failed). Nine of the eleven were real and are mended, each run
   again and green (stand-in games in tests that knew of no dig, Learn's towns at saves 35, what is for two must start by a step); `tests/park/haunted` and
   `tests/park/teacups` only ran out of time on a full machine and pass alone. The suite hasn't been run whole since. The cross-browser test is green in

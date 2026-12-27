@@ -100,12 +100,24 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   *Inside:* the big one brushes the small one, who brushes the smaller one, who brushes whoever stands on the spot. *For two:* one turns the
   handle and one is on the spot: a whole one has been found, with shoes on, and gets a rope, an arch and a label.
 
-**3. The teapot.** A giant's, blue and white, and still warm.
-- A spout; a handle; a lid with a knob; all of it, and steam comes out.
+**3. The teapot** (made). A giant's, blue and white, three floors high, and still warm. So whose is it, and when are they back?
+- *What comes out:* a warm trunk with a gold ring round it, a lump of sugar, and in it a spoon as tall as a lamp post; one large ear, a biscuit
+  with a bite out of it, a teabag, a rubber duck; something round that has landed and won't lie down, a cup with room for five, its saucer, a
+  brush for a very itchy back; and then a jug that is a cow, a shower cap (size: mole), and nothing but pot. When the last of the steam is let
+  go **it comes up on its own steam**, one hop after another, and its lid flies once round it like what it was taken for, and sits down on top.
+- *The picture on it* is of the player's own town: twenty places of it painted on in blue, houses, works and towers as it has them, and a
+  tree now and then. A dig in another town has another pot.
 - *The paper:* "Elephant's trunk found" · "Elephant has one large ear" · "Elephant is a flying saucer" · "Milk?"
-- *Down there:* rub it and the picture on it comes out, a little at a time, and it is a picture of your own town. The lid takes two
-  to lift, or one and the diggers' winch: in there a family of moles is having a bath.
-- *The hall:* a cosy, knitted. A tap at the spout, a queue with cups, and once an hour somebody very big says "Ah" outside.
+- *With a thumb:* **hold it in, and let go.** The heaps steam. A thumb on a hole and the lump swells, hums and begins to whistle; let go, and it
+  flies. Too soon and it says pff. At the very last moment two go at once. Whoever can't let go at all has it go off under the thumb. A friend
+  by the same heap holds another hole shut, and it fills nearly twice as fast.
+- *Afterwards, and for two:* the lid has two ropes, six steps apart. One opens a chink ("Occupied!"); two, or one with quick legs, lift it right
+  off, and whoever helped has a look in over the rim: four moles are having a bath, and splash whoever let the draught in. Pull at the spout and it bows and pours, a bit more into the cup each
+  time; one gets into that cup by way of the biscuit, and is tea. When it is full somebody very big drinks it. "Bit weak."
+- *The hall:* the pot in a cosy, knitted by all the grandmothers in town, its spout pouring into a cup, with a queue of cups to the door.
+  *Inside* the cosy the walls are knitted. There is a loose thread, and a whole stripe of the wall comes off with it; under it is the pot. A machine
+  that dunks a biscuit and has half of it left; a small teapot that is taken; a portrait of the owner as far as the knees, which goes on
+  upstairs. *For two:* one has the tap, and one holds the cup straight. "Say when." "When!" And a straw comes down that isn't theirs.
 
 **4. The 8:14** (made). A tram from 1911, polished, with the driver's lunch in it.
 - *What comes out:* two lamps, one of them on; a roof with a row of windows; seats and a bell with a note on it; all of it, with a bite out of
@@ -119,12 +131,22 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   mice in caps wind. There is a sandwich with somebody in it, and every umbrella anybody ever left. *For two:* one rings and one drives, and the
   board, which has said 8:13 since 1911, says 8:14.
 
-**5. The ship.** A pirate ship, a long way from the sea.
-- A pole; a rope with washing on it; a wheel; the ship, and a parrot who is still on duty.
+**5. The ship** (made). A pirate ship, a long way from the sea. They were on holiday, and they turned left at the island.
+- *What comes out:* a pole with a barrel and a smiling flag; a washing line with socks that don't match and the captain's bloomers; a wheel, a bell,
+  a cannon, a deck chair and a blow-up flamingo; and then an anchor, a parasol, a beach ball, a plank and a rudder that is stuck on left. When
+  nothing holds her any more **she comes up like a cork**: she shakes, the earth flies, her masts shoot out one after another, her sails fall
+  open, and the parrot asks whether they are there yet. Whoever stands on her comes up with her.
 - *The paper:* "Very old tree found" · "Tree has socks" · "Tree could be steered" · "Ship turned left at the island".
-- *Down there:* a cannon that fires one sock at a time, at a friend. The chest under the captain's bunk wants two keys; in it are a bucket,
-  a spade and a map to exactly here.
-- *The hall:* it still leans. Turn the wheel, and it leans the other way, with everybody in it. "Are we there yet?" says the parrot.
+- *With a thumb:* **haul.** A rope is tied to it. Pull down, and again, hand over hand; it creaks, comes a bit with every pull, slips back a
+  little if nobody holds on, and lets go with a plop. A friend by the same heap has a hand on the rope, and it comes nearly twice as fast.
+- *Afterwards, and for two:* one walks up the plank. The cannon fires **one sock at a time**: at the nearest friend, who then wears it, up to three
+  one on another, or into the washing basket. The wheel turns left. The parrot has a list.
+- *The hall:* the ship on the lawn, her bow in the air, before a sea sawn out of board that rocks; palms, parasols, an anchor and her washing,
+  and lamps on a string from mast to mast at night.
+  *Inside:* turn her wheel, and **the whole room leans**: the soup slides down the table, a barrel rolls past the windows, the oranges
+  after it, and the lanterns hang straight down all the while. A sock cannon that always hits the flamingo; a map that is only the other way up;
+  a mole in goggles at the porthole. *For two:* the captain's chest has two keys, too far apart for one; in it are a bucket, a spade and a
+  map to exactly here.
 
 *Nothing of it was ever alive or is sad: bones that were at work, clay, china, a tram, socks.* A sixth can be added later without touching
 a city that has begun.
@@ -134,11 +156,11 @@ a city that has begun.
 One walks in by the ramp, or is set down at the edge of it from the card. The pit is really there: the lawn is cut out where it is, and
 its steps, planks and pieces are walked on and round like any building.
 
-**With a thumb, alone.** By a piece with earth on it the button says what one does to this find: "Brush", "Knock", "Wind". The view leans in over
+**With a thumb, alone.** By a piece with earth on it the button says what one does to this find: "Brush", "Knock", "Wind", "Haul", "Hold". The view leans in over
 it, the stick is gone, and the whole picture is the finger's. Three to eight seconds a piece, five pieces or so in a state. A gleam, a *pling*,
 a word about what it is; "Next" goes to the next one, "Get up" stands up again. By mouse the same, by keys Space held.
-*Each find has a movement of its own (rub, tap, round and round), so that a friend's city is worth going down in. A button to hold down was the
-other idea, and no fun after two.*
+*Each find has a movement of its own (rub, tap, round and round, pull down, hold and let go), so that a friend's city is worth going down in. A button to
+hold down was the other idea, and no fun after two: what makes the teapot's worth holding is the moment one lets go.*
 
 **With friends.** Whatever one brushes free is free for all of them at that moment; each takes another piece, and a state goes twice as fast.
 The largest piece of each find has two sides, a brush for each; alone one does one side after the other. And then each find has its own thing for
@@ -234,12 +256,18 @@ The same for the other two, in the last hole:
 The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the army is about one part in a hundred. On foot the two nearest have every
 button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.
 
+The ship, against the same pit without her: one call and 440 to 3,540 triangles more from 90 m, by state, 3,130 all out (1,480 from 200 m); on foot
+two calls and 3,770. Her hall is 6,960 triangles near, 3,780 from further off and 820 on the skyline; her room 22,300.
+
+The teapot, against the same pit without it: two calls and 5,900 triangles more from 60 and 90 m with all of it out (6,900 with the earth on), one call and
+3,000 from 200 m on; on foot two calls and 6,400. The twenty sights painted on it are no mesh of their own. Its hall is 6,300 triangles near; its room 24,200.
+
 ## The order
 
 1. The rules, with their tests: place, commands, states, save 36, protocol 17.
 2. The gnomes from end to end: flag, four states, brush, hall, room. **Then pictures, before anything else is made.**
 3. The paper, the notices, by phone both ways up and by mouse; two friends.
-4. The other four: the tram and the digger here, the ship and the teapot on `the-dig-2`.
+4. The other four: the tram, the digger, the ship and the teapot. All five are made.
 
 ## In a shared city
 

@@ -22,7 +22,7 @@ describe('the kit in the worker that makes a city’s buildings', () => {
     const missing = [...PIECES.keys()].filter((id) => !few.has(id));
     expect(missing.length).toBeGreaterThan(80);
     // Each is on a shelf that can be asked for by its name.
-    for (const id of missing) expect(id).toMatch(/^(move|war|zoo|dig)_/);
+    for (const id of missing) expect(id).toMatch(/^(move|war|zoo|dig|digship|digteapot)_/);
     // Homes, shops, offices and works need none of them, whatever grows: a first town waits for nothing.
     const zoned = (await loadRecipes()).filter((r) => /^[RCI]\d/.test(r.id));
     expect(zoned.length).toBeGreaterThan(200);

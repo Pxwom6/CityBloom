@@ -45,19 +45,19 @@ export const FINDS: Readonly<Record<FindId, FindDef>> = {
   },
 
   ship: {
-    pieces: [2, 4, 4, 4],
+    pieces: [3, 6, 6, 6],
     hall: 'digship',
     name: 'Hall of the ship',
-    blurb: 'What was under the hill, where it was found, with a roof on.',
-    drawn: false,
+    blurb: 'A pirate ship, a long way from the sea. Mind the step: she leans.',
+    drawn: true,
   },
 
   teapot: {
-    pieces: [2, 4, 4, 4],
+    pieces: [3, 4, 4, 5],
     hall: 'digteapot',
     name: 'Hall of the teapot',
-    blurb: 'What was under the hill, where it was found, with a roof on.',
-    drawn: false,
+    blurb: 'A teapot, three floors high, and somebody has kept it warm. Bring a cup.',
+    drawn: true,
   },
 };
 /** Those a city may stand on. */

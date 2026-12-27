@@ -59,3 +59,74 @@ export const HIGH_WORDS = {
 /** The first anybody hears of it. */
 export const nowhereToStroll = (people: string, street: string): string =>
   `${people} people live here now, and there is nowhere to stroll. ${street} could be your High Street.`;
+
+/** Down in the street, on foot. */
+export const DOWN_WORDS = {
+  water: {
+    jump: { label: 'Jump in', note: 'the fountain' },
+    kick: { label: 'Splash' },
+    in: [
+      'It is exactly as cold as it looks.',
+      'The fish pretends not to see you.',
+      'Your socks will never forgive you.',
+      'Somebody’s penny is stuck to you now.',
+    ],
+    got: (friend: string) => `${friend} got you!`,
+    out: 'Everybody out! Here comes a siren.',
+  },
+  table: {
+    sit: { label: 'Sit down', note: 'a free table' },
+    eat: 'Eat',
+    gone: ['All gone.', 'Not a crumb. The plate shines.', 'You could be rolled home now.'],
+    race: (friend: string) => `Two spoons! You against ${friend}.`,
+    raced: (mine: number, theirs: number, friend: string) =>
+      mine > theirs
+        ? `You ${mine}, ${friend} ${theirs}. You win. You also feel sick.`
+        : mine < theirs
+          ? `${friend} ${theirs}, you ${mine}. Eat faster next time.`
+          : `${mine} each. Shake sticky hands.`,
+  },
+  bench: { label: 'Sit down', note: 'the bench' },
+  band: {
+    join: { label: 'Join in', note: 'with the band' },
+    triangle: 'Ting',
+    drum: 'Boom',
+    how: 'Tap when the ring closes.',
+    off: ['The dog looks at you.', 'That was somewhere else.', 'Interesting.'],
+    good: [
+      'The dog wags its tail.',
+      'People stop to listen.',
+      'Somebody throws a coin.',
+      'They want it again!',
+    ],
+    both: (friend: string) => `You and ${friend}: that is a band now.`,
+  },
+} as const;
+
+/** What comes to the table, and in how many bites it goes. */
+export interface Meal {
+  name: string;
+  bites: number;
+  /** Said as it is put down. */
+  says: string;
+}
+export const MEALS: readonly Meal[] = [
+  { name: 'pancakes', bites: 6, says: 'A tower of pancakes. You asked for a small one.' },
+  { name: 'ice cream', bites: 4, says: 'Ice cream. It has started without you.' },
+  { name: 'doughnuts', bites: 5, says: 'Five doughnuts. One for each finger.' },
+  { name: 'cake', bites: 4, says: 'Somebody’s birthday cake. Eat quickly.' },
+];
+/** For two at one table. */
+export const SUNDAE: Meal = { name: 'sundae', bites: 14, says: '' };
+
+/** At noon: what comes out of the clock, in its own words or somebody else's. */
+export const NOON_WORDS: Record<'goose' | 'cow' | 'bath' | 'washer' | 'snowman', readonly string[]> = {
+  goose: ['Noon. The goose is on time, and tells everybody.', 'Noon. Nobody has dared to take its bow tie.'],
+  cow: ['Noon. Nobody can say how the cow got up there.', 'Noon. She has a bell on. The clock hasn’t.'],
+  bath: ['Noon. Somebody up there is having a bath.', 'Noon. It’s the second verse already.'],
+  washer: ['Noon. The clock does the washing.', 'Noon. It is on its fastest programme.'],
+  snowman: [
+    'Noon. The snowman, all the year round. He isn’t doing well.',
+    'Noon. He has brought his own fan.',
+  ],
+};

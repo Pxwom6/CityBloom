@@ -157,6 +157,7 @@ export class Friend {
       this.gone += Math.abs(p.speed) * dt;
       this.figure.set(0, 0, 0, p.heading, {
         ...{ gone: this.gone, speed: Math.abs(p.speed), air: p.doing === 'jump', wave: this.wave },
+        sit: p.doing === 'sit',
         time: this.time,
         still,
       });

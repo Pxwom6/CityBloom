@@ -19,6 +19,7 @@ export function digView(game: Game): DigView {
   const find = game.renderer.dig.effects?.find;
   const lens = game.street?.lens as
     (DigView['brush'] & { count: { out: number; all: number } }) | null | undefined;
+  // (One may be behind the counter of a stall as well: `highView.ts`.)
   return {
     spot: spot && { ...spot },
     pit: pit && {
@@ -31,6 +32,6 @@ export function digView(game: Game): DigView {
       dig: { ...pit.dig! },
     },
     stood: find ? find.places().map((o) => ({ ...o })) : null,
-    brush: lens ? { piece: lens.piece, said: lens.said, over: lens.over, ...lens.count } : null,
+    brush: lens?.count ? { piece: lens.piece, said: lens.said, over: lens.over, ...lens.count } : null,
   };
 }

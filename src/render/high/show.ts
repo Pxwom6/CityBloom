@@ -92,8 +92,9 @@ export class HighEffects {
   onLamp: ((i: number, of: number) => void) | null = null;
   /** How many listen to the dog, players among them. */
   listeners = 0;
-  /** Seats that somebody sits in, by table and seat (`2 * table + seat`), and those a player has. */
+  /** Seats kept for the players, by table and seat (`2 * table + seat`), and those that somebody of the town sits in. */
   readonly taken = new Set<number>();
+  readonly sitting = new Set<number>();
   /** Stalls served by a player: nobody else stands behind them. */
   readonly served = new Set<number>();
   /** How far down the fountain is (0: up). */
@@ -497,11 +498,13 @@ export class HighEffects {
       }
     }
     // At the tables.
+    this.sitting.clear();
     for (const [i, t] of plan.tables.entries())
       for (const [k, c] of t.seats.entries()) {
         const n = i * 2 + k;
         if (left <= 0 || this.taken.has(n) || hash2(n, 1, 61) > here * 0.72) continue;
         left--;
+        this.sitting.add(n);
         const hop = Math.max(0, this.aside[i]!);
         const up = still ? 0 : Math.sin(Math.min(1, hop) * Math.PI) * 0.34;
         crowd.add(c.x + t.out.x * hop * 0.75, c.y - 0.36 + up, c.z + t.out.z * hop * 0.75, c.yaw, shirt(n), 0, size(n)); // prettier-ignore
@@ -559,6 +562,7 @@ export class HighEffects {
     this.walkers = [];
     this.lines = [];
     this.taken.clear();
+    this.sitting.clear();
     this.served.clear();
     this.crowd.begin();
     this.crowd.end(0);

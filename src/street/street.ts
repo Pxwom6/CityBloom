@@ -39,7 +39,7 @@ import { offTheTrack } from './trains';
 import { GEARS, Pace, streetFps, THIRTY } from './pace';
 import { placeName, stoodAs } from './placeName';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
-import { PARTS, type Lens, type Offer, type StreetHost, type StreetPart } from './parts';
+import { PARTS, type Lens, type Offer, type Stay, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { lookPast, lookPastNobody } from './seeThrough';
@@ -134,6 +134,8 @@ export class Street implements StreetHost {
   offer: Offer | null = null;
   /** Something they are bent over (`Lens`): the view is its, and their hands. */
   lens: Lens | null = null;
+  /** Where they stay put: a chair, a counter. */
+  stay: Stay | null = null;
   /** A few words over the view, and when they were said (page clock, ms). */
   said: { words: string; at: number } | null = null;
   readonly parts: StreetPart[] = [];
@@ -344,7 +346,8 @@ export class Street implements StreetHost {
       this.car.stranger.stuck = ask.go > 0.3 && b.held > AFTER_YOU;
       if (b.ends) this.turnBack(b);
       if (b.lost) this.hopBack(this.car);
-    } else {
+    } else if (this.stay && !this.indoors.away) this.staying(this.stay, dt);
+    else {
       place.look(walker.x, walker.z);
       const was = walker.gone;
       const flying = !walker.grounded;
@@ -374,6 +377,35 @@ export class Street implements StreetHost {
     for (const p of this.parts) p.frame?.(dt);
     this.tellFirsts(dt);
     this.show(dt);
+  }
+
+  /** On their chair, until they would rather go. */
+  private staying(at: Stay, dt: number): void {
+    this.place.look(at.x, at.z);
+    const ask = this.live && !this.lens ? this.controls.steps(this.view.yaw) : null;
+    if (ask && (ask.jump || Math.hypot(ask.x, ask.z) > 0.2)) this.settle(null);
+    else this.walker.led(at, 0, dt);
+    this.side = 0;
+  }
+
+  settle(at: Stay | null): void {
+    const { stay: was, walker, place, off } = this;
+    if (at ? this.car || this.hop || this.indoors.away : !was) return;
+    const { x, y, z } = walker;
+    this.stay = at;
+    this.wave = -1;
+    if (at) {
+      place.look(at.x, at.z);
+      walker.led(at, 0, 0);
+    } else if (was) {
+      const to = was.out ?? was;
+      place.look(to.x, to.z);
+      walker.put(place, to.x, to.z, Math.max(was.y, this.game.world.ground.h(to.x, to.z)) + 1.2);
+    }
+    // (The view comes after, it doesn't leap.)
+    Object.assign(off, { x: off.x + x - walker.x, y: off.y + y - walker.y, z: off.z + z - walker.z });
+    was?.up?.();
+    this.game.drawNow();
   }
 
   /** (Not while they are led to a door, or the camera is still coming.) */
@@ -624,6 +656,7 @@ export class Street implements StreetHost {
   setDown({ x, z, facing }: { x: number; z: number; facing: number }): void {
     const { walker, place, game } = this;
     if (this.car) return;
+    this.settle(null);
     place.look(x, z);
     if (walker.put(place, x, z, game.world.ground.h(x, z) + 0.6, facing)) this.view.set(walker, false);
   }
@@ -635,6 +668,7 @@ export class Street implements StreetHost {
 
   board(car: OwnCar, hop = true): void {
     if (this.hop || this.twirl) return;
+    this.settle(null);
     // (Out of one and into the next.)
     if (this.car) this.getOut();
     if (!car.group.parent) this.scene.add(car.group);
@@ -913,6 +947,7 @@ export class Street implements StreetHost {
   }
 
   enter(b: NearBuilding, door: number): void {
+    this.settle(null);
     this.indoors.enter(b, door);
   }
 
@@ -1005,15 +1040,17 @@ export class Street implements StreetHost {
       ? 'drive'
       : this.indoors.phase === 'in'
         ? 'inside'
-        : !walker.grounded
-          ? 'jump'
-          : this.wave >= 0
-            ? 'wave'
-            : self.speed < 0.3
-              ? 'stand'
-              : self.speed < 3.2
-                ? 'walk'
-                : 'run';
+        : this.stay?.sits
+          ? 'sit'
+          : !walker.grounded
+            ? 'jump'
+            : this.wave >= 0
+              ? 'wave'
+              : self.speed < 0.3
+                ? 'stand'
+                : self.speed < 3.2
+                  ? 'walk'
+                  : 'run';
     Object.assign(this.foot, { x: walker.x, y: walker.y, z: walker.z, heading: walker.heading });
     const size = car ? car.body.size : FOOT;
     Object.assign(this.me, {
@@ -1074,6 +1111,7 @@ export class Street implements StreetHost {
         gone: walker.gone,
         speed: this.hop ? 0 : walker.speed,
         air: !walker.grounded || !!this.hop,
+        sit: !!this.stay?.sits,
         wave: this.wave,
         time: this.clock,
         still,

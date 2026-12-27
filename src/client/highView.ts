@@ -1,5 +1,6 @@
 /** What there is of the High Street (the test API's `getHighStreet()`). */
 import type { Game } from '../game';
+import type { Serving } from '../street/high/stall';
 
 export interface HighView {
   /** Steps paid for (0: none); null in a city that can't have one. */
@@ -28,12 +29,16 @@ export interface HighView {
     busker: { x: number; y: number; z: number } | null;
     clock: { x: number; y: number; z: number } | null;
   } | null;
+  /** Behind the counter of a stall, down there: what is said over it, and what the player may do. */
+  counter: Pick<Serving, 'role' | 'phase' | 'asked' | 'said' | 'n' | 'sold' | 'slips'> | null;
 }
 
 export function highView(game: Game): HighView {
   const { world, high, renderer } = game;
   const segs = [...world.netState.segments.values()].filter((s) => s.high).map((s) => s.id);
   const e = renderer.high.effects;
+  const lens = game.street?.lens;
+  const serving = lens && 'stall' in lens ? (lens as Serving) : null;
   const at = (o: { x: number; y: number; z: number } | null | undefined) =>
     o ? { x: o.x, y: o.y, z: o.z } : null;
   return {
@@ -61,5 +66,9 @@ export function highView(game: Game): HighView {
           clock: at(e.plan.clock),
         }
       : null,
+    counter: serving && {
+      ...{ role: serving.role, phase: serving.phase, asked: serving.asked, said: serving.said },
+      ...{ n: serving.n, sold: serving.sold, slips: serving.slips },
+    },
   };
 }

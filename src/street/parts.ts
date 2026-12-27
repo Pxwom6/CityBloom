@@ -93,6 +93,8 @@ export interface StreetHost {
   sound(): Bus | null;
   /** A few words over the view for a moment ("Delivered!"). */
   say(words: string): void;
+  /** On foot: put down there, turned that way, with the view behind them (a hole got bigger under them). */
+  setDown(at: { x: number; z: number; facing: number }): void;
   /** Through one of a building's doors (`place.doors`), on foot; a knock, where nobody can go in. */
   enter(b: NearBuilding, door: number): void;
   /** Why nobody can go in at a building just now, in a few words, or null: come in. */

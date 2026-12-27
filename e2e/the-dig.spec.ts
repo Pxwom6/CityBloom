@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { digTown } from './digTown';
@@ -251,7 +252,8 @@ test.describe('beside the flag', () => {
   }) => {
     test.setTimeout(400_000);
     const errs = watchErrors(page);
-    await openTown(page, digTown(), false);
+    // (The menu's own town: its flag stands between a block of flats and a factory.)
+    await openTown(page, readFileSync('public/demo.citybloom'), false);
     await flag(page);
     const finger = await fingers(page);
     const { x, z } = (await seen(page)).spot!;
@@ -259,15 +261,17 @@ test.describe('beside the flag', () => {
     for (const distance of [420, 900]) {
       await page.evaluate((p) => window.__game!.setCamera({ ...p, yaw: 0.4, tilt: 0.7 }), { x, z, distance });
       await page.waitForTimeout(1_500);
-      // Whatever is no more than a finger from its foot or its pole, and really is what the picture has there.
+      // The house nearest to the foot of its pole, in the picture (and not one the pole itself stands before).
       const foot = await page.evaluate(({ x, z }) => window.__game!.worldToScreen(x, z), { x, z });
       const near = await page.evaluate((foot) => {
         const g = window.__game!;
-        for (let r = 12; r < 90; r += 3)
+        for (let r = 15; r < 120; r += 3)
           for (let k = 0; k < 40; k++) {
-            const [x, y] = [foot.x + Math.cos(k * 0.157) * r, foot.y + Math.sin(k * 0.157) * r];
+            const [dx, dy] = [Math.cos(k * 0.157) * r, Math.sin(k * 0.157) * r];
+            if (Math.abs(dx) < 14 || dy < -20) continue;
+            const [x, y] = [foot.x + dx, foot.y + dy];
             const on = document.elementFromPoint(x, y)?.tagName === 'CANVAS' ? g.pickAt(x, y) : null;
-            if (on?.kind === 'building' && y > foot.y) return { x, y, r, id: on.id };
+            if (on?.kind === 'building') return { x, y, r, id: on.id };
           }
         return null;
       }, foot);

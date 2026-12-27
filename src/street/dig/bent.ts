@@ -1,9 +1,9 @@
 import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { PIT_STATES, type FindId } from '../../data/dig';
 import { FIND_WORDS } from '../../data/digs/all';
 import { pitWords } from '../../data/digWords';
 import type { DigEffects } from '../../render/dig/show';
-import { PIT_STATES, type FindId } from '../../data/dig';
-import { nextPiece, piecesOf } from '../../render/dig/where';
+import { nextPiece, piecesOf, standBy } from '../../render/dig/where';
 import { digPrice, dugOut } from '../../sim/systems/dig';
 import type { Lens, StreetHost } from '../parts';
 
@@ -53,6 +53,8 @@ export abstract class Bent implements Lens {
   private readonly look = new Quaternion();
   private set = false;
   private readonly whose: DigEffects['find'];
+  /** They have said to dig on: once there is the next hole they stand before what is in it. */
+  private onward = false;
   /** From where to where one looks, in the lot's own metres. */
   line: DigEffects['line'] = null;
 
@@ -125,7 +127,9 @@ export abstract class Bent implements Lens {
     const pit = effects.pit;
     if (!pit?.dig || this.further === null) return;
     const { find, state } = pit.dig;
+    this.onward = true;
     const r = await street.game.dispatch({ type: 'digOn', civic: pit.id });
+    this.onward &&= r.ok;
     if (r.ok) street.sounds.play('wellDone');
     street.say(r.ok ? pitWords(find, state + 1).digging : r.reason);
   }
@@ -168,7 +172,11 @@ export abstract class Bent implements Lens {
   frame(dt: number): void {
     const pit = this.effects.pit?.dig;
     // (Filled in, or dug on: there is another pit there now.)
-    if (!pit || this.effects.find !== this.whose) return this.leave();
+    if (!pit || this.effects.find !== this.whose) {
+      if (this.onward && pit && this.effects.find) this.street.setDown(standBy(this.effects.pit!));
+      this.onward = false;
+      return this.leave();
+    }
     if (this.held && !this.said && this.lean > 0.9) this.byItself(dt);
     // Somebody else had it out first: that is as good.
     if (!this.said && !this.over && pit.free & (1 << this.piece)) this.out();

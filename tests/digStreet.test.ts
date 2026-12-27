@@ -37,6 +37,7 @@ function bent(state: number, view: keyof typeof VIEWS, free = 0) {
   const street = {
     lens: null,
     say: vi.fn(),
+    setDown: vi.fn(),
     sounds: { play: vi.fn() },
     game: {
       world: { stats: { treasury: 9_000 }, options: { sandbox: false } },
@@ -183,6 +184,14 @@ describe('a brush in the hand', () => {
     await lens.digOn();
     expect(sent.at(-1)).toEqual({ type: 'digOn', civic: 7 });
     expect(street.say).toHaveBeenCalledWith(WORDS.states[1]!.digging);
+    // The next hole is there: they stand before what is in it, and have their hands free.
+    expect(street.setDown).not.toHaveBeenCalled();
+    Object.assign(pit.dig!, { state: 2, free: 0 });
+    const { effects } = lens as unknown as { effects: { find: Army } };
+    effects.find = new Army(2, 0, COST);
+    wait(0.8);
+    expect(street.setDown.mock.calls).toEqual([[standBy(pit)]]);
+    expect(street.lens).toBeNull();
     // Whoever has done it once is told no more how it is done.
     const again = new Brushing(street as unknown as StreetHost, (lens as unknown as { effects: DigEffects }).effects, () => null); // prettier-ignore
     expect(again.hint).toBeNull();

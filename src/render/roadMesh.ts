@@ -498,8 +498,12 @@ export function buildJunction(out: GeoBuffer, centre: Vec2, approaches: Approach
   const list = [...approaches].sort((a, b) => Math.atan2(a.dir.z, a.dir.x) - Math.atan2(b.dir.z, b.dir.x));
   const lift = Math.max(...list.map((a) => a.style.lift));
   const walkLift = Math.max(...list.map((a) => a.style.sidewalkLift));
-  // A level crossing (M20) is paved like its road, not ballasted.
-  const asphalt = (list.find((a) => !a.style.rail) ?? list[0]!).style.asphalt;
+  // A level crossing (M20) is paved like its road, not ballasted; and where cars cross the High Street, for cars.
+  const asphalt = (
+    list.find((a) => !a.style.rail && !a.style.paved) ??
+    list.find((a) => !a.style.rail) ??
+    list[0]!
+  ).style.asphalt;
   const corners = list.map((a, i) => roundCorner(centre, a, list[(i + 1) % list.length]!));
   const line = (i: number, off: (s: RoadStyle) => number): Pt[] =>
     corners[i]!(off).map((p) => d.pt(p.x, p.z));

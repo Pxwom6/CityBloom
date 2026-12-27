@@ -168,6 +168,86 @@ function goesOn(sim: Sim, node: number, from: number, have: ReadonlySet<number>)
   return best;
 }
 
+/** A street that would do, for the map: its pieces, and what stands on it. */
+export interface HighChoice {
+  segs: number[];
+  shops: number;
+  name: string;
+  /** The middle of it. */
+  x: number;
+  z: number;
+}
+/** What the page asks (`highStreets`): what of the street somebody points at, and which others would do, the liveliest first. */
+export interface HighChoices {
+  /** The street at `seg`, if one was asked about; `no` says why it won't do. */
+  here: (HighChoice & { long: number }) | NoStretch | null;
+  others: HighChoice[];
+}
+
+/** So many streets are lit up at the most, and so many pieces of road looked at for them. */
+const LIT = { streets: 12, looks: 150 };
+
+/** The streets of the town that would do for one. Asked by a page now and then; it changes nothing. */
+export function highChoices(sim: Sim, seg?: number): HighChoices {
+  if (highForbids(sim) || sim.state.highStreet) return { here: null, others: [] };
+  // (Shops first: they are counted once, and most streets have none.)
+  const shops = new Map<number, number>();
+  for (const b of sim.state.buildings.values()) {
+    if (b.zone !== ZONE_C || b.state !== BState.Active) continue;
+    const on = sim.state.net.blocks.get(b.block)?.seg;
+    if (on !== undefined) shops.set(on, (shops.get(on) ?? 0) + 1);
+  }
+  const by = new Map<string, number>();
+  for (const [id, n] of shops) {
+    const name = sim.state.net.segments.get(id)?.name;
+    if (name) by.set(name, (by.get(name) ?? 0) + n);
+  }
+  const choice = (st: Stretch): HighChoice => {
+    // (The piece its middle is in or by: a stretch is a few pieces in a row.)
+    const at = st.segs.map((id) => sim.net.curve(id)).map((c) => c.pointAt(c.length / 2));
+    const x = at.reduce((a, p) => a + p.x, 0) / at.length;
+    const z = at.reduce((a, p) => a + p.z, 0) / at.length;
+    let mid = at[0]!;
+    for (const p of at) if (DMath.hypot(p.x - x, p.z - z) < DMath.hypot(mid.x - x, mid.z - z)) mid = p;
+    return {
+      segs: st.segs,
+      shops: st.shops,
+      name: sim.net.segment(st.segs[0]!).name ?? '',
+      x: mid.x,
+      z: mid.z,
+    };
+  };
+  const seen = new Set<number>();
+  const others: HighChoice[] = [];
+  const lively = (id: number) => by.get(sim.net.segment(id).name ?? '') ?? 0;
+  const pieces = [...sim.state.net.segments.keys()]
+    .filter((id) => lively(id) >= HIGH.shops)
+    .sort((a, b) => lively(b) - lively(a) || a - b);
+  // (A city of a hundred thousand has hundreds of them: whoever looks at a card isn't kept waiting for all.)
+  let looked = 0;
+  for (const id of pieces) {
+    if (seen.has(id)) continue;
+    if (others.length >= LIT.streets || ++looked > LIT.looks) break;
+    const st = stretchAt(sim, id);
+    if ('no' in st || st.shops < HIGH.shops) continue;
+    for (const x of st.segs) seen.add(x);
+    others.push(choice(st));
+  }
+  others.sort((a, b) => b.shops - a.shops || a.segs[0]! - b.segs[0]!);
+  let here: HighChoices['here'] = null;
+  if (seg !== undefined) {
+    const st = stretchAt(sim, seg);
+    if ('no' in st) here = st;
+    else if (st.shops < HIGH.shops) here = { no: fewShops(st.shops) };
+    else here = { ...choice(st), long: st.long };
+  }
+  return { here, others };
+}
+const fewShops = (n: number): string =>
+  n
+    ? `Only ${n === 1 ? 'one shop' : `${n} shops`} here: a High Street has at least ${HIGH.shops}`
+    : `No shops here: a High Street has at least ${HIGH.shops}`;
+
 /** How a town would take it: who drives along the street now, and how full the way round gets with them on it too. */
 export interface Squeeze {
   /** Cars a day that go right through. */
@@ -243,13 +323,13 @@ function wayRound(sim: Sim, r: Squeeze, here: { x: number; z: number }): NoStret
   const cars = formatInt(Math.max(1, Math.round(r.through / 100)) * 100);
   if (r.full <= HIGH.full)
     return {
-      no: `${cars} cars a day would drive a long way round: build them a shorter one behind it first`,
+      no: `That one would send ${cars} cars a day a long way round: build them a shorter one behind it first`,
       at: here,
     };
   const c = sim.net.curve(r.seg);
-  const by = sim.net.segment(r.seg).name ?? 'the road behind';
+  const by = sim.net.segment(r.seg).name ?? 'the road behind it';
   return {
-    no: `${cars} cars a day would go round by ${by}, and it can’t take them: widen it, or build another road`,
+    no: `That one would jam ${by}: ${cars} cars a day would go round by it. Make it wider first`,
     at: c.pointAt(c.length / 2),
     narrow: r.seg,
   };
@@ -296,7 +376,7 @@ export function setHighStreet(sim: Sim, cmd: { step: number; seg?: number }, dry
     const st = stretchAt(sim, cmd.seg);
     if ('no' in st) return fail(st.no, st.at ? { at: st.at } : {});
     const info = { ...st };
-    if (st.shops < HIGH.shops) return fail(`A High Street has at least ${HIGH.shops} shops`, { info });
+    if (st.shops < HIGH.shops) return fail(fewShops(st.shops), { info });
     if (poor) return fail('Not enough money', { info });
     if (dryRun) return ok(cost, { info });
     s.highStreet = { step: 1, stem: stemOf(sim.net.segment(st.segs[0]!).name ?? '') };

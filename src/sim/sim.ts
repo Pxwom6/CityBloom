@@ -372,7 +372,7 @@ import { gateOf, parkBox, parkUnder, type ParkThing } from './park/plan';
 import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
-import { highStreetNow, setHighStreet } from './systems/highStreet';
+import { highChoices, highForbids, highStreetNow, setHighStreet } from './systems/highStreet';
 import { digBrush, digCheat, digHour, digIn, digOn, digSpot } from './systems/dig';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
@@ -3015,6 +3015,7 @@ export class Sim {
       park: this.state.park ? { ...this.state.park.now } : null,
       gateCost: gateCost(this.state),
       zoo: this.state.zoo ? { ...this.state.zoo } : null,
+      highStreet: this.state.highStreet?.step ?? (highForbids(this) ? null : 0),
     };
   }
 
@@ -3559,6 +3560,8 @@ export class Sim {
         return this.budget();
       case 'digSpot':
         return digSpot(this);
+      case 'highStreets':
+        return highChoices(this, q.seg);
       case 'supply':
         return supplyBalance(this);
       case 'civic':

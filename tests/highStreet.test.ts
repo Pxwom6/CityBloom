@@ -9,7 +9,7 @@ import { SAVE_VERSION, type SaveFile } from '../src/sim/save';
 import { Sim } from '../src/sim/sim';
 import { checksum } from '../src/sim/sync';
 import { attachmentOf, MatchRound } from '../src/sim/systems/commute';
-import { stretchAt, type HighStreet, type Stretch } from '../src/sim/systems/highStreet';
+import { highChoices, stretchAt, type HighStreet, type Stretch } from '../src/sim/systems/highStreet';
 import { highPieces } from '../src/sim/systems/highWays';
 import { kerbOf } from '../src/sim/systems/kerbs';
 import { coverageNear } from '../src/sim/systems/services';
@@ -181,7 +181,8 @@ describe('which street can be the High Street', () => {
     for (let i = 0; i < 4; i++) {
       const { no, narrow } = busy(3_500);
       if (!no) break;
-      expect(no).toMatch(/^3,500 cars a day would go round by .*widen it/);
+      const by = sim.net.segment(narrow!).name;
+      expect(no).toBe(`That one would jam ${by}: 3,500 cars a day would go round by it. Make it wider first`);
       expect(round).toContain(narrow);
       expect(said).not.toContain(narrow);
       said.push(narrow!);
@@ -202,7 +203,7 @@ describe('which street can be the High Street', () => {
       road(sim, [far[i]!, far[i + 1]!].map(([x, z]) => ({ x: c.x + x, z: c.z + z })), 'dirt'); // prettier-ignore
     for (const id of avenue(sim)) sim.state.traffic.set(id, 400);
     expect(stretchAt(sim, pieceAt(sim, 216, 0))).toMatchObject({
-      no: '400 cars a day would drive a long way round: build them a shorter one behind it first',
+      no: 'That one would send 400 cars a day a long way round: build them a shorter one behind it first',
     });
     // For next to nobody it will do.
     for (const id of avenue(sim)) sim.state.traffic.set(id, 60);
@@ -221,7 +222,7 @@ describe('which street can be the High Street', () => {
     for (const b of live(sim).filter((x) => x.zone !== ZONE_R))
       sim.dispatch({ type: 'bulldoze', target: { kind: 'building', id: b.id } });
     expect(why(sim, { type: 'highStreet', step: 1, seg: spot(sim) })).toBe(
-      'A High Street has at least 3 shops',
+      'No shops here: a High Street has at least 3',
     );
     const other = open();
     const segs = found(other);
@@ -242,6 +243,62 @@ describe('which street can be the High Street', () => {
       const r = sim.preview({ type: 'highStreet', step: 1, seg: spot(sim) });
       expect(r.ok ? 'done' : r.reason).toMatch(no);
     }
+  });
+});
+
+describe('the streets that would do, for whoever looks for one', () => {
+  const ask = (sim: Sim, seg?: number) => {
+    const before = checksum(sim);
+    const r = highChoices(sim, seg);
+    expect(checksum(sim)).toBe(before);
+    return r;
+  };
+
+  it('each can be the High Street, has its shops and its name, and is shown once', () => {
+    const sim = open();
+    const { here, others } = ask(sim);
+    expect(here).toBeNull();
+    expect(others.length).toBeGreaterThan(0);
+    const seen = new Set<number>();
+    for (const o of others) {
+      expect(stretchAt(sim, o.segs[0]!)).toMatchObject({ segs: o.segs, shops: o.shops });
+      expect(o.name).toBe(sim.net.segment(o.segs[0]!).name);
+      expect(o.shops).toBeGreaterThanOrEqual(HIGH.shops);
+      // Its middle is on it.
+      expect(o.segs).toContain(sim.net.nearestSegment(o, 1)?.seg);
+      for (const id of o.segs) {
+        expect(seen.has(id)).toBe(false);
+        seen.add(id);
+      }
+    }
+    // The liveliest first.
+    expect(others.map((o) => o.shops)).toEqual(others.map((o) => o.shops).sort((a, b) => b - a));
+    expect(others[0]!.segs.some((id) => avenue(sim).includes(id))).toBe(true);
+  });
+
+  it('and of the one that is pointed at: that it would do, or what is in the way', () => {
+    const sim = open();
+    expect(ask(sim, spot(sim)).here).toMatchObject({ segs: (stretchAt(sim, spot(sim)) as Stretch).segs });
+    const no = ask(sim, avenue(sim)[0]!);
+    expect(no.here).toMatchObject({ no: 'Everybody drives in here: pick a street further in' });
+    expect(no.others.length).toBeGreaterThan(0);
+    // Homes only: how many shops it is short of, by the same words as the order.
+    const quiet = pieceAt(sim, 240, -160);
+    const { here } = ask(sim, quiet);
+    if (here && 'no' in here) expect(why(sim, { type: 'highStreet', step: 1, seg: quiet })).toBe(here.no);
+    expect(ask(sim, 999_999).here).toMatchObject({ no: 'No road here' });
+  });
+
+  it('none once there is one; and the page hears how many of its steps are paid for', () => {
+    const sim = open();
+    expect(sim.stats().highStreet).toBe(0);
+    close(sim);
+    expect(ask(sim, spot(sim))).toEqual({ here: null, others: [] });
+    expect(sim.stats().highStreet).toBe(2);
+    must(sim, { type: 'highStreet', step: 0 });
+    expect(sim.stats().highStreet).toBe(0);
+    sim.state.scenario = { id: 'x', status: 'playing' } as never;
+    expect(sim.stats().highStreet).toBeNull();
   });
 });
 

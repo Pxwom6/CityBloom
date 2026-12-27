@@ -51,6 +51,8 @@ export interface NetChanges {
  * Nothing here mutates the simulation; all changes go through commands.
  */
 /** A railway segment type (M20). */
+const NO_ROADS: ReadonlySet<number> = new Set();
+
 const isRailType = (t: RoadTypeId | undefined): boolean => !!t && isRail(t);
 
 /** Stand-ins for what a player has on its way to the room are numbered from here: nothing to pick or ask about. */
@@ -415,6 +417,24 @@ export class ClientWorld {
       this.islandMemo = { version: this.roadsVersion, list, of, over };
     }
     return this.islandMemo;
+  }
+
+  private shutMemo: { key: string; shut: ReadonlySet<number> } | null = null;
+
+  /**
+   * The pieces of road no car drives along now: the High Street from its second step, as long as there is a way round it
+   * (`src/sim/systems/highWays.ts`), worked out by the sim's own rule from the roads as they are.
+   */
+  closedToCars(): ReadonlySet<number> {
+    const { damaged, flooded } = this.disasters;
+    const key = `${this.roadsVersion}/${damaged.join()}/${flooded.join()}`;
+    if (this.shutMemo?.key !== key) {
+      const any = [...this.netState.segments.values()].some((s) => s.high === 2);
+      const blocked = new Set([...damaged, ...flooded]);
+      const graph = any ? new RoadGraph(this.net, blocked, 'road', this.highway.connect) : null;
+      this.shutMemo = { key, shut: graph?.high?.shut ?? NO_ROADS };
+    }
+    return this.shutMemo.shut;
   }
 
   /** The road a civic building faces, or null. */

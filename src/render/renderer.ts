@@ -250,6 +250,8 @@ export class GameRenderer {
   readonly silly: SillyShow;
   /** Something under the hill. */
   readonly dig: DigShow;
+  /** The streets closed to cars for good, as the traffic was last told. */
+  private walked: ReadonlySet<number> = new Set();
   readonly weather: WeatherRenderer;
   /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
   readonly calm = new Calm();
@@ -1280,10 +1282,15 @@ export class GameRenderer {
     // The town clears the streets where a battle is being fought.
     const cleared = this.battleStreets.update(this.war?.units.field ?? NO_FIGHTERS, this.world.displayTick);
     if (cleared) this.pedestrians.closedStreets = this.battleStreets.streets;
-    // City Life: a street is closed for a festival or a match too, and people walk there from home.
+    // City Life: a street is closed for a festival or a match too, and people walk there from home. And the High
+    // Street is closed to cars for good.
     const { festivals } = this.life;
-    if (festivals.takeStreetsMoved() || cleared)
-      this.traffic.flow.closeStreets(festivals.closedWith(this.battleStreets.streets));
+    const walked = this.world.closedToCars();
+    if (festivals.takeStreetsMoved() || cleared || walked !== this.walked) {
+      this.walked = walked;
+      const closed = festivals.closedWith(this.battleStreets.streets);
+      this.traffic.flow.closeStreets(walked.size ? new Set([...closed, ...walked]) : closed);
+    }
     this.pedestrians.guests = festivals.guests;
     this.icons.update(this.time, this.buildings.heights, this.civics.heights);
     this.garbage.update();

@@ -24,7 +24,7 @@ import { JUNCTION } from '../data/balance';
 import { ROAD_TYPES } from '../data/roads';
 import { deckAt } from '../sim/world/bridge';
 import { ringBack, ringTracks, standBack, stopsAt } from './roadShape';
-import { RAIL_TRACK_OFFSET, ROAD_STYLES, tramOffset } from './roadStyle';
+import { RAIL_TRACK_OFFSET, ROAD_STYLES, roadStyle, tramOffset } from './roadStyle';
 import {
   GRADE_GLSL,
   ROAD_SNOW_GLSL,
@@ -231,7 +231,7 @@ ${GRADE_GLSL}`,
       const outer = node.roundabout + JUNCTION.ringWidth / 2;
       const approaches: Approach[] = [];
       for (const sid of segs) {
-        const style = ROAD_STYLES[net.segment(sid).type];
+        const style = roadStyle(net.segment(sid));
         const curve = net.curve(sid);
         const t = Math.min(curve.length * 0.45, ringBack(outer, style));
         trims.set(sid, t);
@@ -256,7 +256,7 @@ ${GRADE_GLSL}`,
     if (segs.length < 2) return { trims, approaches: [] };
     const items = segs.map((sid) => {
       const d = net.directionAt(sid, nodeId);
-      return { sid, dir: d, style: ROAD_STYLES[net.segment(sid).type] };
+      return { sid, dir: d, style: roadStyle(net.segment(sid)) };
     });
     const joint = (): Map<number, number> => {
       const out = new Map<number, number>();
@@ -298,7 +298,8 @@ ${GRADE_GLSL}`,
   ): { zebra: Set<number>; giveWay: Set<number> } {
     const zebra = new Set<number>();
     const giveWay = new Set<number>();
-    const roads = approaches.filter((a) => a.style.town && a.seg !== undefined);
+    // (No car comes out of the High Street: nothing is painted for it.)
+    const roads = approaches.filter((a) => a.style.town && !a.style.paved && a.seg !== undefined);
     if (roads.length < 3 || approaches.some((a) => a.style.rail)) return { zebra, giveWay };
     const st = this.world.netState;
     const net = this.world.net;
@@ -362,7 +363,6 @@ ${GRADE_GLSL}`,
       const buf = new GeoBuffer(2048);
       const deck = this.world.deck(id);
       const deckFn = deck ? (s: number) => deckAt(deck, s) : undefined;
-      const oneway = seg.oneway ? { dir: seg.oneway, lanes: ROAD_TYPES[seg.type].lanes } : undefined;
       // Lane markings stop short of a junction's crossing or give-way line (M27).
       const clear = (n: number): number => {
         const l = layoutOf(n);
@@ -370,7 +370,9 @@ ${GRADE_GLSL}`,
       };
       const ends = [layoutOf(seg.a)?.joint?.get(id), layoutOf(seg.b)?.joint?.get(id)];
       const lean: [number, number] = [ends[0] ?? 0, ends[1] ?? 0];
-      const style = ROAD_STYLES[seg.type];
+      const style = roadStyle(seg);
+      const oneway =
+        seg.oneway && !style.paved ? { dir: seg.oneway, lanes: ROAD_TYPES[seg.type].lanes } : undefined;
       buildSegmentRibbon(buf, curve, style, ta, curve.length - tb, this.ground, {
         deck: deckFn,
         oneway,
@@ -396,8 +398,8 @@ ${GRADE_GLSL}`,
       this.rings.delete(id);
       if (node && layout?.ring) {
         const buf = new GeoBuffer(4096);
-        const style =
-          ROAD_STYLES[layout.approaches.some((a) => a.style === ROAD_STYLES.avenue) ? 'avenue' : 'street'];
+        const wide = layout.approaches.some((a) => st.segments.get(a.seg!)?.type === 'avenue');
+        const style = ROAD_STYLES[wide ? 'avenue' : 'street'];
         const r = layout.ring + JUNCTION.ringWidth / 2 + style.totalHalf - style.asphaltHalf;
         this.rings.set(id, { x: node.x, z: node.z, r });
         buildRoundabout(

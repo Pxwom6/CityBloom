@@ -581,6 +581,9 @@ export interface TestApi {
     a: number;
     b: number;
     tram: boolean;
+    /** The High Street: 1 with cars on it still, 2 from its second step; `shut`: none may drive there now. */
+    high: number;
+    shut: boolean;
   } | null;
   /** The junction nearest a point within 20 m (M19): its roads, and its roundabout's radius. */
   junctionAt(x: number, z: number): { id: number; arms: number; roundabout: number; kind: string } | null;
@@ -1829,6 +1832,8 @@ export function installTestApi(game: Game): TestApi {
         a: s.a,
         b: s.b,
         tram: !!s.tram,
+        high: s.high ?? 0,
+        shut: game.world.closedToCars().has(hit.seg),
       };
     },
     junctionAt: (x, z) => {

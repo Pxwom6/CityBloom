@@ -37,6 +37,8 @@ export interface RoadStyle {
   rail?: boolean;
   /** A town road with kerbs and pavements, which may get crossings at junctions (M27). */
   town?: boolean;
+  /** The High Street, paved for walking: no lanes on it. */
+  paved?: boolean;
 }
 
 const ASPHALT = new Color('#767b82');
@@ -56,6 +58,11 @@ const WHITE = new Color('#f4f2ea');
 const BALLAST = new Color('#8d8579');
 const SLEEPER = new Color('#5a4a3b');
 const RAIL = new Color('#c8cbd0');
+
+/** The High Street's stones where the carriageway was, the paler rows across them, and its gutters. */
+const PAVING = new Color('#d8b08a');
+const PAVING_ROW = new Color('#ecd3b4');
+const GUTTER = new Color('#b98f6c');
 
 const L = 0.2; // asphalt lift above the terrain
 const S = 0.34; // sidewalk lift
@@ -227,3 +234,32 @@ export const ROAD_STYLES: Record<RoadTypeId, RoadStyle> = {
   mainline: build('rail'),
   highway: build('highway'),
 };
+
+const PAVED = new Map<RoadTypeId, RoadStyle>();
+/**
+ * How a piece of road is drawn: as its type is, or, on the High Street once it is closed to cars, paved from kerb to
+ * kerb. (As wide and as high as before: whatever stands, walks or drives there needs to know nothing of it.)
+ */
+export function roadStyle(seg: { type: RoadTypeId; high?: 1 | 2 }): RoadStyle {
+  const plain = ROAD_STYLES[seg.type];
+  if (seg.high !== 2 || !plain.town) return plain;
+  let paved = PAVED.get(seg.type);
+  if (!paved) {
+    const hw = plain.asphaltHalf;
+    paved = {
+      ...plain,
+      asphalt: PAVING,
+      strips: plain.strips.map((s) => (s.color === plain.asphalt ? { ...s, color: PAVING } : s)),
+      markings: [
+        { offset: 0, width: 2 * hw - 1.1, dash: 0.45, gap: 4.05, color: PAVING_ROW },
+        ...[-1, 1].map((side) => ({
+          ...{ offset: side * (hw - 0.3), width: 0.36, dash: 1000, gap: 0 },
+          color: GUTTER,
+        })),
+      ],
+      paved: true,
+    };
+    PAVED.set(seg.type, paved);
+  }
+  return paved;
+}

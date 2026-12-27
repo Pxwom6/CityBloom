@@ -755,9 +755,10 @@ export class Street implements StreetHost {
   private call(): void {
     const { walker, game, place } = this;
     const { net, netState } = game.world;
+    const shut = game.world.closedToCars();
     const road = roadAt(game.world, walker, 40, (id) => {
       const seg = netState.segments.get(id);
-      return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type);
+      return !!seg && ROAD_TYPES[seg.type].lanes > 0 && !RAILS.has(seg.type) && !shut.has(id);
     });
     const next = nextCalled(this.self.colours.cap);
     const car = new OwnCar(next.kind, next.colour);

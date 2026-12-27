@@ -27,7 +27,28 @@ On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
 - **Seen in browsers and played by a finger, all five** (27 December, evening; the end of the plan says what came of it): the dig's four specs and the nine
   of the street and the rooms in both engines, the whole unit suite (572 files, 14,370 passed, 1 skipped), `xbrowser` in Chromium and WebKit, the live
   tests. Mended on the way: nobody could walk up to the ship's wheel, an empty hole of the teapot's showed bare earth, a corner of sugar came
-  through the cup. **What waits**: the full browser round.
+  through the cup.
+- **The full round** (night of 28 December 2026, all on the iMac, all on the one commit 993a78f8; the version before it is c3b36848):
+  - types, lint and format; the relay's live tests (28); the same city in Node, Chromium and WebKit (10; Firefox doesn't start there). The whole unit
+    suite was run on 619c7e0d, whose code is the same.
+  - Chromium: 172 files, 570 tests; 567 at the first go. The other three were the tests' own doing, mended in 5bbf9f69 and run again: a click on the map
+    fell on a notice (`fast-hands`, `m6-traffic`: a town with everything unlocked gets its flag at once, and "Clonk!" is one notice more in the
+    corner), and a street was sought while the view still glided (`first-hour-phone`; it misses now and then on c3b36848 too). A click on the map
+    after days gone by at once is `clickMap` (`e2e/phone.ts`). The six playthroughs: 16 tests.
+  - WebKit: 55 files, the dig's four among them. The same three as on c3b36848 fail five tests (`menu-tidy`, `menu-settings`, `owner-phone`); the
+    sixth to fail was `first-hour-phone`'s, mended. Two browsers joined directly, in WebKit: seven tests, all passed.
+  - Balance: two seeds, three mayors, twelve years: the same six cities as on c3b36848 but for the save's version (36 for 35): a flag is worked out
+    when it is asked for and nothing of it is kept. Challenge weeks 0 to 55 end on the same score; 48 careless runs of weeks 40 to 55, with houses on
+    fire pulled down and put back, replay to the same city.
+  - 83 old saves, scenarios and lessons (from save 10 on) open, play two days and open again as on c3b36848. Eight cities saved with two houses each
+    that burned for ever: there they burn on, here they are out within a day.
+  - Beside an open pit, by day and at night, and in the five halls a phone's screen keeps the 60 pictures a second it is held to in WebKit, as the street
+    without does. What a picture takes in Chromium let off its leash: 2.5 ms from the kerb with only the flag there, 2.6 to 3.1 beside a pit (the tram's is
+    the dearest); from the map no difference; in a hall 1.8 ms of work, in a home 1.6. A street, a room, the wheel and the dodgems keep their 60 as on
+    c3b36848, and the big city's ticks are as they were (0.68 ms with 105,000 residents).
+  - Before the menu a new player fetches 1,637 KB (1,629 before); 2,436 KB are kept for playing offline (2,341 before), 57 of them the finds' drawings,
+    which only a city with a flag or a pit asks for.
+- **Not run**: Firefox; `soak`; the rest of the files in WebKit; a real iPhone (the list "To try on the phone").
 - **`burning-undo`** (5664f6ca) is in: a house that burned for ever is put right as a city is opened. An old save goes through it and through 36
   (`tests/dig.test.ts`).
 - **Joined with `next-update-3`** (c3b36848): what hands do down there is `g` in the street's word (`d` is how a dodgem is driven). **Joined with

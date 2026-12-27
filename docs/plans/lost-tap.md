@@ -106,4 +106,8 @@ storage missing, full, slow or shut, and a late worker, 18 of 18 open; the graph
 open. (With storage shut the test build didn't open at first: it asked for a flag of its own unguarded, `main.ts`; the game
 itself never did.)
 
-**Weakest:** the 450 ms between two pages is a matter of how busy the computer is; it was over 30 jobs deep then.
+**The 450 ms between two pages** were the test's own, and not the computer's (looked into as this was joined to `next-update-3`): each
+page stood still while it looked for a spot to tap, 0.4 to 1.5 s in WebKit, and whichever was done first tapped while the other
+heard nothing. It was always the same rooms, the cat, the band and the castle's page, with 250 to 555 ms. Both look first now, and
+both fingers come down after it: 148 beginnings, 17 ms apart in the middle and 193 at most. With both halves truly at once, the
+frog's paint flew under its own words for one frame: `stir` looks twice as often through the first second now.

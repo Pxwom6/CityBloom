@@ -79,8 +79,8 @@ const settled = async (...pages: Page[]) => {
 /** The pedals of a room, or what stands for them: the toys that go by foot and stop by themselves. */
 const pedals = async (page: Page) =>
   (await room(page)).toys.flatMap((t, i) => (t.tread && t.kind === 'once' ? [i] : []));
-/** A finger on it, as near its middle as it can be found by one. */
-const press = async (page: Page, i: number) => {
+/** Where a finger finds it, as near its middle as can be. */
+const spotOf = async (page: Page, i: number) => {
   const { toys, free } = await room(page);
   const t = toys[i]!;
   const steps = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
@@ -93,7 +93,15 @@ const press = async (page: Page, i: number) => {
   const found = await page.evaluate((at) => window.__game!.getInside(at)!.found, at as [number, number][]);
   const k = found.indexOf(i);
   expect(k, `${t.name}: no spot of it for a finger`).toBeGreaterThanOrEqual(0);
-  await page.touchscreen.tap(at[k]![0]!, at[k]![1]!);
+  return at[k]! as [number, number];
+};
+/**
+ * A finger on each of them, at once. (The spots first, on every page: a page that looks for one stands still for as long, up
+ * to a second and a half in WebKit, and heard of a friend's tap only after it, so much later than the friend's page.)
+ */
+const press = async (...taps: [page: Page, i: number][]) => {
+  const at = await Promise.all(taps.map(([page, i]) => spotOf(page, i)));
+  await Promise.all(taps.map(([page], n) => page.touchscreen.tap(...at[n]!)));
 };
 /** Both pages have it going, and began it at the same moment. */
 const same = async (pages: readonly Page[], i: number, what: string) => {
@@ -172,7 +180,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
       expect(right, 'something for each of them').toBeDefined();
 
       // At once, one part each.
-      await Promise.all([press(ada, left), press(sam, right)]);
+      await press([ada, left], [sam, right]);
       await same(both, left, `${what}, Ada’s`);
       await same(both, right, `${what}, Sam’s`);
       // What they have done together is said on both pages, and stands clear of it: each looked at as soon as it is there.
@@ -238,7 +246,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
     await goOut(sam);
     await goIn(ada, 'C203-3', at);
     const [box] = await pedals(ada);
-    await press(ada, box!);
+    await press([ada, box!]);
     await expect.poll(async () => (await room(ada)).toys[box!]!.on).toBe(true);
     await goIn(sam, 'C203-3', at);
     await meet(...both);
@@ -259,7 +267,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
     await meet(...both);
     await settled(...both);
     const [left, right] = (await pedals(ada)) as [number, number];
-    await Promise.all([press(ada, left), press(sam, right)]);
+    await press([ada, left], [sam, right]);
     await same(both, right, 'Sam’s half');
     const { since } = (await room(ada)).toys[right]!;
     await goOut(sam);

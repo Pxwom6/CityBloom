@@ -211,21 +211,22 @@ export class Playing extends Bent {
     const way = new Vector3(b[0] - a[0], 0, b[2] - a[2]);
     const half = way.length() / 2;
     way.normalize();
-    const t = Math.tan((cam.fov * Math.PI) / 360);
-    const tall = this.aspect < 1;
-    // (All eight in four fifths of the picture: the nearest of them, held upright, is nearer by its share of the way back.)
-    const [out, up] = tall ? [0.3, 0.95] : [0.5, 0.87];
-    const off = tall
-      ? Math.max(2.7 / (t * this.aspect), (half * up) / (t * 0.8) + half * out) + 1
-      : Math.max(half / (t * this.aspect * 0.8), 3 / t) + 1;
-    const back = tall ? way.multiplyScalar(-1) : new Vector3(-way.z, 0, way.x);
-    return {
-      eye: mid
+    const right = new Vector3(-way.z, 0, way.x);
+    const to = (along: number, across: number, up: number) =>
+      mid
         .clone()
-        .addScaledVector(back, off * out)
-        .add(new Vector3(0, off * up, 0)),
-      at: mid,
-    };
+        .addScaledVector(way, along)
+        .addScaledVector(right, across)
+        .add(new Vector3(0, up, 0));
+    // Held upright: over the ribs from behind, low to high up the picture, and over them those who work to it.
+    if (this.aspect < 1) {
+      const far = Math.max(1, 0.46 / this.aspect);
+      return { eye: to(-7.5 * far, -2, 11.5 * far), at: to(1.7, 1, 0) };
+    }
+    // Sideways: all eight in four fifths of the picture, from left to right.
+    const t = Math.tan((cam.fov * Math.PI) / 360);
+    const off = Math.max(half / (t * this.aspect * 0.8), 3 / t) + 1;
+    return { eye: to(0, off * 0.5, off * 0.87), at: mid };
   }
 
   /** The rib under a finger, or the nearest to it in the picture. */

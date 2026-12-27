@@ -153,6 +153,8 @@ export abstract class Bent implements Lens {
   }
 
   aim(cam: PerspectiveCamera, dt: number): void {
+    // (Known before the first finger: which way round a picture is looked at goes by it.)
+    this.aspect = cam.aspect;
     const still = this.street.game.lessMotion;
     const step = dt / (this.leaving ? LEAN.out : LEAN.in);
     this.lean = still

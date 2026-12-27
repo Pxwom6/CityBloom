@@ -115,7 +115,6 @@ describe('the digger', () => {
       o.go();
       const lens = street.lens as Playing;
       expect(lens).toBeInstanceOf(Playing);
-      lens.aspect = aspect;
       const cam = new PerspectiveCamera(aspect < 1 ? 70 : 54, aspect, 0.1, 200);
       cam.position.set(-7, -2, 8);
       for (let t = 0; t < 2; t += 0.05) lens.aim(cam, 0.05);
@@ -130,6 +129,13 @@ describe('the digger', () => {
         lens.press(p.x, p.y);
         expect(did.at(-1)).toBe(r.k + 1);
       });
+      // (Held upright there is room over them for the head of the big one, who works to it.)
+      if (aspect < 1) {
+        const [x, y, z] = pieceAt(4, 0).at;
+        const p = new Vector3(x, y - 4, z).project(cam);
+        expect(Math.max(Math.abs(p.x), Math.abs(p.y))).toBeLessThan(0.85);
+        expect(p.y).toBeGreaterThan(Math.max(...ys));
+      }
       // (Low to high: from the bottom up, or from the left to the right.)
       ys.slice(1).forEach((y, k) => expect(y).toBeGreaterThan(ys[k]!));
       expect(lens.hint).toBeNull();

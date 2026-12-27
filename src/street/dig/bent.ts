@@ -91,10 +91,10 @@ export abstract class Bent implements Lens {
     return { out, all };
   }
 
-  /** What a finger does here, until the first one is out. */
+  /** What a finger does here, until they have had one out: whatever the diggers have done is no lesson. */
   get hint(): string | null {
     const d = this.effects.pit?.dig;
-    return d && !this.count.out ? FIND_WORDS[d.find].doing.how : null;
+    return d && !this.freed ? FIND_WORDS[d.find].doing.how : null;
   }
 
   /** The next piece with earth on it; false: there is none. */

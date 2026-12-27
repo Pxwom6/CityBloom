@@ -16,7 +16,8 @@ From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/t
 - **Every city gets a flag**: free land by a road, else an empty zoned lot, else a field behind the houses with a path to it
   (`src/render/dig/path.ts`). `npx tsx scripts/dev/digspots.ts <saves> [--zoned]` says where it stands in saved cities, and how long that takes.
 - For tests and pictures any find can be had: `{ type: 'cheat', cheat: 'dig', find, state, free }`.
-- Pictures: `docs/screenshots/the-dig/`. Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts`.
+- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`). Tests: `tests/dig*.test.ts`,
+  `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` (six of six in Chromium and in WebKit on the iMac).
 
 ## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
 From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):

@@ -158,7 +158,8 @@ export class DigEffects {
     this.tick = f.tick;
     this.find?.update(dt, f.camera);
     const dark = this.pit ? Math.max(0, Math.min(1, (f.night - 0.2) / 0.5)) : 0;
-    this.find?.lit(dark);
+    // (Seen from the map a night is darker than it is on foot.)
+    this.find?.lit(dark * (closeBy.on ? 1 : 2.2));
     this.lamps = dark;
     this.shone.update(dark);
     this.bulbs.update(f.time, dark, true, f.pxPerMetre);

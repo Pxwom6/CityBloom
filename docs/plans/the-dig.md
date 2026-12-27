@@ -219,6 +219,16 @@ the thing in that room that answers a tap, and has a half for each of two.
 | the same with the earth still on them | 2 | 3,600 |
 | on foot among them | 8 to 10 | 6,700 to 8,900 (10,600 in the middle of them with all the earth still on) |
 
+The same for the other two, in the last hole:
+
+| | Draw calls | Triangles |
+| --- | --- | --- |
+| the 8:14 from the map, near (60 m) | 4 to 5 | 5,500 to 6,000 |
+| the same from 130 m and more | 2 to 3 | 1,600 to 1,900 |
+| on foot beside it | 4 | 6,000 |
+| the digger from the map, near or far | 1 to 2 | 3,600 to 3,800 |
+| on foot under its nose, and by its ribs | 2 to 9 | 6,900 to 10,100 |
+
 The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the army is about one part in a hundred. On foot the two nearest have every
 button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.
 

@@ -191,6 +191,24 @@ describe('which street can be the High Street', () => {
     expect(busy(3_500)).not.toHaveProperty('no');
   });
 
+  it('nor when the way round is a long one', () => {
+    const sim = open();
+    for (const id of [pieceAt(sim, 240, -160), pieceAt(sim, 240, 230)])
+      must(sim, { type: 'bulldoze', target: { kind: 'segment', id } });
+    // A track out into the country and back again: a kilometre for a hundred metres.
+    const c = connectPoint(sim);
+    const far = [[192, -160], [192, -560], [288, -560], [288, -160]] as const; // prettier-ignore
+    for (let i = 0; i < 3; i++)
+      road(sim, [far[i]!, far[i + 1]!].map(([x, z]) => ({ x: c.x + x, z: c.z + z })), 'dirt'); // prettier-ignore
+    for (const id of avenue(sim)) sim.state.traffic.set(id, 400);
+    expect(stretchAt(sim, pieceAt(sim, 216, 0))).toMatchObject({
+      no: '400 cars a day would drive a long way round: build them a shorter one behind it first',
+    });
+    // For next to nobody it will do.
+    for (const id of avenue(sim)) sim.state.traffic.set(id, 60);
+    expect(stretchAt(sim, pieceAt(sim, 216, 0))).not.toHaveProperty('no');
+  });
+
   it('from three thousand residents, with shops on it, and once', () => {
     const sim = open();
     const small = Sim.fromSave(decodeSave(file));
@@ -415,8 +433,14 @@ describe('closed to cars', () => {
         expect(there.at(-1)!.seg).toBe(door.seg);
         expect(route(sim, door, home, kind)).not.toBeNull();
       }
-      expect(coverageNear(sim, sim.coverage, b.x, b.z, 'fire')).toBeGreaterThan(0);
     }
+    // As quickly as ever, so every station still looks after whom it did.
+    const plain = open();
+    for (const kind of ['fire', 'police', 'health', 'education', 'park'] as const)
+      for (const b of live(sim))
+        expect(coverageNear(sim, sim.coverage, b.x, b.z, kind)).toBe(
+          coverageNear(plain, plain.coverage, b.x, b.z, kind),
+        );
     // From one end to the other: a dustcart goes round by the back.
     const [west, east] = [pieceAt(sim, 60, 0), avenue(sim).at(-1)!];
     const cart = route(sim, { seg: west, s: 5 }, { seg: east, s: 5 }, 'garbage')!;

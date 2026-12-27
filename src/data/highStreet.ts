@@ -1,4 +1,4 @@
-import { ROAD_TYPES, type RoadTypeId } from './roads';
+import type { RoadTypeId } from './roads';
 
 /**
  * The High Street (docs/plans/high-street.md): the one street a town picks for its middle, in five steps paid one at a
@@ -14,20 +14,19 @@ export const HIGH = {
   /** How long it may be (m). Longer than this nobody carries their shopping. */
   long: [60, 260],
   /**
-   * How full the way round may be at the rush hour with everybody on it who drives through here now (1: full). In the
-   * towns this was tried in, people's way to work was at most a twentieth longer below this, and up to three times as
-   * long above it.
+   * How full the way round may be at the rush hour with everybody on it who drives through here now (1: full). Over it a
+   * town's way to work grew by up to three times, below it by a tenth at the most and mostly by nothing to speak of
+   * (`scripts/dev/highstreet.ts`).
    */
   full: 1,
   /** A road that would hardly notice them (this much fuller) may be as full as it likes. */
-  hardly: 0.03,
+  hardly: 0.1,
+  /** Nor may it be so many seconds longer than along the street. (Two minutes were: people left the town for it.) */
+  longer: 90,
+  /** So few cars a day may have it as long and as full as they like. */
+  few: 100,
   /** It has at least so many shops when it is picked. (Of 17 saved towns with 2,500 residents or more, 15 have one.) */
   shops: 3,
-  /**
-   * How fast an engine, an ambulance or a dustcart goes along it, past the tables (km/h). They are let in, whatever stands
-   * there: a street they went round had houses on it that nobody came to.
-   */
-  pace: 20,
   /** To those who are on no call it seems so many times as long: a dustcart comes for the bins, not to save a corner. */
   round: 4,
   /** And to a bus so many times: it goes round, unless its own stop or depot was left standing there. */
@@ -44,7 +43,3 @@ export type HighMark = 1 | 2;
 
 /** The streets that can be one: two pavements and houses along them. */
 export const STROLLS: ReadonlySet<RoadTypeId> = new Set(['street', 'avenue', 'boulevard']);
-
-/** How fast a road is driven when it is empty (km/h). */
-export const paceOf = (seg: { type: RoadTypeId; high?: HighMark }): number =>
-  seg.high === 2 ? Math.min(HIGH.pace, ROAD_TYPES[seg.type].speed) : ROAD_TYPES[seg.type].speed;

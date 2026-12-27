@@ -115,7 +115,7 @@ export function stretchAt(sim: Sim, id: number): Stretch | NoStretch {
   if (stuck) return { no: ONLY_WAY, at: at(sim, g.ids[stuck[1]]!) };
   const costs = costsNow(sim);
   let round = squeeze(sim, segs, costs);
-  if (round.full > HIGH.full) return tooNarrow(sim, round);
+  if (badWay(round)) return wayRound(sim, round, mid);
   const first = net.segment(id);
   const ends = [
     { node: first.a, seg: id },
@@ -132,7 +132,7 @@ export function stretchAt(sim: Sim, id: number): Stretch | NoStretch {
       on === null || long + more > HIGH.long[1] || noWayRound(net, g, longer)
         ? null
         : squeeze(sim, longer, costs);
-    if (on === null || !then || then.full > HIGH.full) {
+    if (on === null || !then || badWay(then)) {
       still++;
       continue;
     }
@@ -176,6 +176,8 @@ export interface Squeeze {
   full: number;
   /** Which piece that is, or -1. */
   seg: number;
+  /** How many seconds longer it is that way than along the street. */
+  longer: number;
 }
 
 /**
@@ -185,7 +187,7 @@ export interface Squeeze {
  */
 export function squeeze(sim: Sim, segs: ReadonlySet<number>, costs: Float64Array): Squeeze {
   const g = sim.graph();
-  const none = { through: 0, full: 0, seg: -1 };
+  const none = { through: 0, full: 0, seg: -1, longer: 0 };
   const ends = corners(sim.net, g, segs);
   if (ends.length < 2) return none;
   const cars = (id: number) => sim.state.traffic.get(id) ?? 0;
@@ -202,18 +204,29 @@ export function squeeze(sim: Sim, segs: ReadonlySet<number>, costs: Float64Array
       const d = DMath.hypot(p(u).x - p(v).x, p(u).z - p(v).z);
       if (u < v && d > far) [pair, far] = [[u, v], d];
     }
+  /** Seconds from the one to the other by these costs, or null; the way itself is in `dijkstra.pred`. */
+  const drive = (from: number, to: number, by: Float64Array): number | null => {
+    let took: number | null = null;
+    const visit = (n: number, t: number) => {
+      if (n === to) took = t;
+      return n !== to;
+    };
+    dijkstra.run(g, [{ node: from, cost: 0 }], Infinity, visit, by, true);
+    return took;
+  };
   // (Where there are one-way streets, the way back is another.)
   for (const [from, to] of g.hasOneWay ? [pair, [pair[1], pair[0]] as const] : [pair]) {
-    let there = false;
-    dijkstra.run(g, [{ node: from, cost: 0 }], Infinity, (n) => !(there = n === to), shut, true);
+    const along = drive(from, to, costs);
+    const round = drive(from, to, shut);
     // (Not today: a road is under water. Nor do they go through the street, then.)
-    if (!there) continue;
+    if (along === null || round === null) continue;
+    worst.longer = Math.max(worst.longer, round - along);
     for (let u = to; u !== from;) {
       const k = dijkstra.pred[u]!;
       const id = g.seg[k]!;
       const [peak, takes] = [TRAFFIC.peakShare, segCapacity(sim, id)];
       const full = ((cars(id) + through) * peak) / takes;
-      if (full > worst.full && (through * peak) / takes > HIGH.hardly) worst = { through, full, seg: id };
+      if (full > worst.full && (through * peak) / takes > HIGH.hardly) worst = { ...worst, full, seg: id };
       u = g.from[k]!;
     }
   }
@@ -222,12 +235,21 @@ export function squeeze(sim: Sim, segs: ReadonlySet<number>, costs: Float64Array
 /** (Not the costs kept for the page: a friend whose page has looked at the traffic map and one whose hasn't must agree.) */
 export const costsNow = (sim: Sim): Float64Array => congestedEdgeCosts(sim, sim.graph(), 1);
 
-function tooNarrow(sim: Sim, r: Squeeze): Required<NoStretch> {
-  const c = sim.net.curve(r.seg);
+const badWay = (r: Squeeze): boolean =>
+  r.through > HIGH.few && (r.full > HIGH.full || r.longer > HIGH.longer);
+
+/** What is wrong with the way round, and where. */
+function wayRound(sim: Sim, r: Squeeze, here: { x: number; z: number }): NoStretch {
   const cars = formatInt(Math.max(1, Math.round(r.through / 100)) * 100);
-  const { name } = sim.net.segment(r.seg);
+  if (r.full <= HIGH.full)
+    return {
+      no: `${cars} cars a day would drive a long way round: build them a shorter one behind it first`,
+      at: here,
+    };
+  const c = sim.net.curve(r.seg);
+  const by = sim.net.segment(r.seg).name ?? 'the road behind';
   return {
-    no: `${cars} cars a day would go round by ${name ?? 'the road behind'}, and it can’t take them: widen it, or build another road`,
+    no: `${cars} cars a day would go round by ${by}, and it can’t take them: widen it, or build another road`,
     at: c.pointAt(c.length / 2),
     narrow: r.seg,
   };
@@ -295,8 +317,9 @@ export function setHighStreet(sim: Sim, cmd: { step: number; seg?: number }, dry
     const stuck = noWayRound(sim.net, g, new Set(pieces));
     if (stuck) return fail(ONLY_WAY, { at: at(sim, g.ids[stuck[1]]!) });
     const round = squeeze(sim, new Set(pieces), costsNow(sim));
-    if (round.full > HIGH.full) {
-      const { no, at } = tooNarrow(sim, round);
+    if (badWay(round)) {
+      const mid = sim.net.curve(pieces[0]!);
+      const { no, at } = wayRound(sim, round, mid.pointAt(mid.length / 2));
       return fail(no, { at });
     }
   }

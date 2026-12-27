@@ -5,12 +5,12 @@ import type { RoadGraph } from './graph';
 
 /**
  * What a High Street closed to cars does to the roads (docs/plans/high-street.md). It stays in the graph: pipes and
- * cables run under it, engines and dustcarts drive along it at `HIGH.pace`, and nothing on it is ever cut off. Cars
- * go round. Whoever lives, works or shops there leaves theirs at the nearest corner and walks, and so do the goods.
+ * cables run under it, engines and dustcarts drive along it (the tables hop aside), and nothing on it is ever cut off.
+ * Cars go round. Whoever lives, works or shops there leaves theirs at the nearest corner and walks, and so do the goods.
  *
  * It is closed only as long as there is a way round. Take that away (a bulldozed back street, a flood, an arrow turned
- * round) and cars go along it again, at the same pace, until there is one: nobody has to see to it. All of it is
- * worked out from the roads as they are, with every graph, and kept nowhere.
+ * round) and cars go along it again until there is one: nobody has to see to it. All of it is worked out from the roads
+ * as they are, with every graph, and kept nowhere.
  *
  * (The graph itself needs this file, so it needs none of the town's: where a car is left at a house is `kerbs.ts`.)
  */

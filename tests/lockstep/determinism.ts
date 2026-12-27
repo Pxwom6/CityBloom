@@ -28,6 +28,7 @@ import { runParkSection, runParkTown } from '../park/parkSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
 import { runZooSection } from './zooSection';
 import { runDigSection } from './digSection';
+import { runHighSection } from './highSection';
 
 export interface DeterminismResult {
   months: string[];
@@ -79,6 +80,8 @@ export interface DeterminismResult {
   zoo: string[];
   /** Where something lies under the hill on every kind of land, and one of them dug up (`digSection.ts`). */
   dig: string[];
+  /** A street closed to cars, undone, forced open and closed again, with a day's traffic round it (`highSection.ts`). */
+  high: string[];
   used: CommandType[];
   refused: string[];
 }
@@ -783,6 +786,7 @@ export function runDeterminism(
   const dress = runDressSection(note);
   const zoo = runZooSection(note);
   const dig = runDigSection(note);
+  const high = runHighSection(note);
   return {
     months: hashes,
     population: sim.state.totals.population,
@@ -805,6 +809,7 @@ export function runDeterminism(
     dress,
     zoo,
     dig,
+    high,
     used: [...used].sort(),
     refused,
   };

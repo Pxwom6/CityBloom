@@ -1,6 +1,6 @@
 import { snowFactor } from '../../data/climate';
-import { HIGH, paceOf } from '../../data/highStreet';
-import { isRail } from '../../data/roads';
+import { HIGH } from '../../data/highStreet';
+import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
 import type { Curve, Vec2 } from '../geom';
 import type { Sim } from '../sim';
@@ -34,7 +34,7 @@ export interface Vehicle {
 export function segSpeed(sim: Sim, segId: number): number {
   const seg = sim.state.net.segments.get(segId);
   if (!seg) return 10;
-  return ((paceOf(seg) / 3.6) * sim.congestionFactor(segId)) / snowFactor(seg.snow);
+  return ((ROAD_TYPES[seg.type].speed / 3.6) * sim.congestionFactor(segId)) / snowFactor(seg.snow);
 }
 
 /**

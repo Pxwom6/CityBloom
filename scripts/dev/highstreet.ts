@@ -41,6 +41,8 @@ function open(file: string): Sim {
   sim.testMode = true;
   // (Money and size are no matter here.)
   sim.state.options.sandbox = true;
+  // (Nor is a scenario's goal, or whether it may be here.)
+  sim.state.scenario = null;
   sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
   return sim;
 }
@@ -84,6 +86,7 @@ interface Look {
   /** What was foretold of the way round. */
   squeeze?: number;
   through?: number;
+  longer?: number;
 }
 
 /** Some rounds of traffic where the town stands still: the way to work, the mean and the slowest twentieth. */
@@ -215,6 +218,7 @@ function compare(file: string, st: Found, say: boolean): [Look, Look] {
   const sq = squeeze(open0, street, open0.peakCosts());
   a.squeeze = sq.full;
   a.through = sq.through;
+  a.longer = sq.longer;
   const b = look(shut, street);
   if (say) {
     row('to work, mean (s)', a.commute, b.commute);
@@ -299,7 +303,7 @@ for (const file of files) {
       const [a, b] = compare(file, st, false);
       worse.push({ st, a, b });
       console.log(
-        `  ${name(st).padEnd(22)} ${f(st.long, 0).padStart(4)} m ${String(st.shops).padStart(3)} shops ${f(a.cars, 0).padStart(6)} cars a day, ${f(a.through!, 0)} right through, the way round ${f(a.squeeze!, 2)} full` +
+        `  ${name(st).padEnd(22)} ${f(st.long, 0).padStart(4)} m ${String(st.shops).padStart(3)} shops ${f(a.cars, 0).padStart(6)} cars a day, ${f(a.through!, 0)} right through, the way round ${f(a.squeeze!, 2)} full, ${f(a.longer!)} s longer` +
           `   to work ${f(a.commute)} to ${f(b.commute)} s   lorries ${f(a.lorry)} to ${f(b.lorry)}   engines here ${f(a.engineHere)} to ${f(b.engineHere)}` +
           `   over full ${a.jams} to ${b.jams}   not covered ${a.covered - b.covered}   buses ${f(a.bus, 0)} to ${f(b.bus, 0)}`,
       );

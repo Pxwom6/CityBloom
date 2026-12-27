@@ -47,6 +47,15 @@ describe('the cross-browser determinism script', () => {
     // (The whole script is played here, once for all of these: minutes, on a busy machine.)
   }, 900_000);
 
+  // The High Street: closed to cars at step two, open again undone, and the save loads to the same town a day on.
+  it('the high section closes a street, and saves it to the same town', () => {
+    const high = run().high;
+    expect(high.find((x) => x.startsWith('closed'))).toMatch(/^closed \d+(,\d+)* false \[\[/);
+    expect(high.find((x) => x.startsWith('undone'))).toMatch(/^undone {2}undefined \[\] /);
+    const [, a, b] = high.at(-1)!.split(' ');
+    expect(a).toBe(b);
+  });
+
   // A weekly challenge's run (M44): the town grew, the challenge ended, and the run replayed to the
   // same hash and score from the challenge alone (the browsers then compare all three).
   // Players' own buildings (M46): a landmark, a park and a fire station wearing models by hash (the

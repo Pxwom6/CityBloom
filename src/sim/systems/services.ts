@@ -1,6 +1,5 @@
 import { CIVIC, SERVICES, SERVICE_KINDS, type ServiceKind } from '../../data/civic';
 import { EDUCATION } from '../../data/balance';
-import { paceOf } from '../../data/highStreet';
 import { ROAD_TYPES } from '../../data/roads';
 import { ZONE_R } from '../../data/zones';
 import type { Sim } from '../sim';
@@ -40,12 +39,8 @@ export interface Coverage {
  * Pupils and those off to the park walk.
  */
 function byTheArrows(sim: Sim, g: RoadGraph, kind: ServiceKind): boolean {
-  return g.hasOneWay && !walkTo(kind) && !lifeForbids(sim);
+  return g.hasOneWay && kind !== 'education' && kind !== 'park' && !lifeForbids(sim);
 }
-const walkTo = (kind: ServiceKind): boolean => kind === 'education' || kind === 'park';
-/** What the way costs them: a High Street slows down whoever drives along it, and nobody on foot. */
-const waysTo = (g: RoadGraph, kind: ServiceKind): Float64Array | undefined =>
-  (walkTo(kind) && g.onFoot) || undefined;
 
 /** The junctions a civic building's road leads to, by the arrows or either way, and the seconds to each. */
 function civicStart(
@@ -53,12 +48,10 @@ function civicStart(
   g: RoadGraph,
   at: Civic['access'],
   arrows: boolean,
-  kind: ServiceKind,
 ): { node: number; cost: number }[] {
   const seg = at && sim.state.net.segments.get(at.seg);
   if (!seg) return [];
-  const pace = walkTo(kind) ? ROAD_TYPES[seg.type].speed : paceOf(seg);
-  return roadEnds(sim, g, at!, arrows ? 'out' : 'either', pace / 3.6);
+  return roadEnds(sim, g, at!, arrows ? 'out' : 'either', ROAD_TYPES[seg.type].speed / 3.6);
 }
 
 function samplesFor(len: number): number {
@@ -84,23 +77,17 @@ export function stationCoverage(
   const value = Math.min(1, eff);
   const times = new Map<number, number>();
   const arrows = byTheArrows(sim, g, svc.kind);
-  dijkstra.run(
-    g,
-    civicStart(sim, g, c.access, arrows, svc.kind),
-    range,
-    (node, t) => {
-      times.set(node, t);
-      return true;
-    },
-    waysTo(g, svc.kind),
-  );
+  dijkstra.run(g, civicStart(sim, g, c.access, arrows), range, (node, t) => {
+    times.set(node, t);
+    return true;
+  });
   const segs = new Set<number>([c.access.seg]);
   for (const node of times.keys()) for (const id of sim.net.segmentsAt(g.ids[node]!)) segs.add(id);
   for (const id of [...segs].sort((a, b) => a - b)) {
     const seg = sim.state.net.segments.get(id);
     if (!seg || !ROAD_TYPES[seg.type].access) continue;
     const len = sim.net.curve(id).length;
-    const v = (walkTo(svc.kind) ? ROAD_TYPES[seg.type].speed : paceOf(seg)) / 3.6;
+    const v = ROAD_TYPES[seg.type].speed / 3.6;
     const oneway = arrows ? (seg.oneway ?? 0) : 0;
     const ta = oneway === -1 ? Infinity : (times.get(g.index.get(seg.a) ?? -1) ?? Infinity);
     const tb = oneway === 1 ? Infinity : (times.get(g.index.get(seg.b) ?? -1) ?? Infinity);
@@ -205,19 +192,7 @@ export function applyServiceLoads(sim: Sim, cov: Coverage): void {
     const [need, have] =
       svc.kind === 'health' ? [sick, beds] : [want[(svc.level ?? 1) - 1]!, got[(svc.level ?? 1) - 1]!];
     const arrows = byTheArrows(sim, g, svc.kind);
-    const used = fill(
-      sim,
-      g,
-      c,
-      svc.kind,
-      arrows,
-      svc.range,
-      total,
-      arrows ? cameTo! : byNode,
-      onOneWay,
-      need,
-      have,
-    );
+    const used = fill(sim, g, c, arrows, svc.range, total, arrows ? cameTo! : byNode, onOneWay, need, have);
     sim.schoolUse.set(c.id, Math.round(used));
   }
   // Homes' school places (education coverage scaled by the seats they got) and hospital beds.
@@ -298,7 +273,6 @@ function fill(
   sim: Sim,
   g: RoadGraph,
   c: Civic,
-  kind: ServiceKind,
   arrows: boolean,
   range: number,
   capacity: number,
@@ -332,16 +306,10 @@ function fill(
     if (!serve(ahead)) return capacity;
   }
   const times = new Map<number, number>();
-  dijkstra.run(
-    g,
-    civicStart(sim, g, c.access, arrows, kind),
-    range,
-    (node, t) => {
-      times.set(node, t);
-      return serve(byNode.get(node) ?? []);
-    },
-    waysTo(g, kind),
-  );
+  dijkstra.run(g, civicStart(sim, g, c.access, arrows), range, (node, t) => {
+    times.set(node, t);
+    return serve(byNode.get(node) ?? []);
+  });
   if (left > 0 && !arrows) {
     const without = onOneWay.filter((b) => short(b) > 0);
     serve(upTheStreet(sim, g, times, range, without));

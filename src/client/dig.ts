@@ -23,6 +23,8 @@ export class DigClient {
   spot: DigSpot | null = null;
   private due = 0;
   private asking = false;
+  /** Is something else being told of just now? One thing at a time: the flag goes up after it (`HomeClient.first`). */
+  waits: () => boolean = () => false;
 
   constructor(private readonly game: Game) {
     game.world.on('stats', () => this.look());
@@ -50,6 +52,7 @@ export class DigClient {
       return this.stand(null);
     }
     if (game.mode !== 'play' || game.readOnly || !isOpen(world, DIG.from)) return this.stand(null);
+    if (!this.spot && this.waits()) return;
     const { tick } = world.stats;
     // (Somebody has built where it stands: another place, now.)
     const taken = !!this.spot && this.built(this.spot);
@@ -62,6 +65,7 @@ export class DigClient {
         if (at) this.due = tick + AGAIN.flag * TICKS_PER_HOUR;
         // (What is said of it comes with its part: no flag before there are words for it.)
         if (at) await DIG_PART.load();
+        if (!this.spot && this.waits()) return void (this.due = 0);
         this.stand(this.pit ? null : at);
       })
       .catch(() => undefined)

@@ -30,6 +30,7 @@ import { calendarSpan } from '../sim/time';
 import { plural } from '../sim/words';
 import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
+import { HOME_PART } from '../home/parts';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
 import { SEAT } from '../client/seatPart';
@@ -71,6 +72,11 @@ const CleanupBar = piece(
   (g) => g.tools.activeId === 'cleanup',
 );
 const EditorApp = piece(PANELS, (p) => p.EditorApp);
+const HomeCards = piece(
+  HOME_PART,
+  (p) => p.HomeCards,
+  (g) => g.home.offered || !!g.home.caller,
+);
 
 function Shortcuts({ game }: { game: Game }) {
   useEffect(() => {
@@ -199,6 +205,7 @@ export function TownApp({ game }: { game: Game }) {
               <LiveBar />
               <AtomCountdown />
               <SillyCard />
+              <HomeCards />
               <CleanupBar />
               <Friends />
               <MoneyBanner />

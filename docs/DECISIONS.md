@@ -4688,3 +4688,24 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   its hiss couldn't be heard on a phone.
 - *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
 - *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.
+
+## The mayor's house (December 2026)
+- *It is given, and only what is done to it costs money*: a house one had to save up for would be one more building. *One a city*, so that a shared city has one door to ring at.
+- *It pays nothing and costs nothing to keep*: a home that was worth it for the balance would be a business.
+- *"Have it put straight" never ends* and costs twice as much each time: it is the joke of the house, and where money goes once everything else is bought.
+- *It leans by pushing the picture over, not the model*: four models do for every way it can stand, and nobody downloads a fifth.
+- *A thing can't be put down wrong*: under the thumb lies the nearest place it fits. *Near a wall it turns its back to it*, which is what one wants nine times in ten.
+- *Whatever was touched last is still in hand*, so a drag on the bare floor moves it: held in two hands, a phone's far side is out of a thumb's reach.
+- *The tray is a column at the side held sideways, and a strip at the foot held upright*: at the foot it took a third of a sideways phone.
+- *The shelf is worked out, not kept*: it needs no state, friends see the same one, and a city that is years old finds it full.
+- *A guest book without a word in it*: a friend who rings brings a duck in their own colour. Nothing anybody wrote is ever shown.
+- *Its card opens as soon as it stands*, for there is one, and what comes next is going in.
+- *The bell's card lies over an open panel*: somebody at the door is only there for twenty seconds.
+- *Nobody's own model can stand in for it*: the slide begins at its window.
+- *What is on stays on when the room is furnished*, and whoever sits is moved with the chair: a room that is made anew takes over what was going on in the old one.
+- *A tap puts things too*: some thumbs would sooner point than pull. With something in hand, only what is really under the finger is picked up instead.
+- *The tray's pictures come along on one sheet* (52 KB, with the tray): drawn on the spot they cost ten frames.
+- *A call or a second finger undoes what is in the air*, never does it: nobody pays for something they were still carrying.
+- *A sale can be had back while one arranges, for what it fetched*: nothing is lost for good by a slip of the thumb. The house remembers its last eight sales, so every friend's city agrees.
+- *The present comes before the dig's flag, and the flag a month after it*: both begin at 2,000 residents. A present is free and answered in a moment; a dig costs $5,000 and goes on for months.
+- *`slideDown` is a command that changes nothing*: it is how friends who look from the map get to see who comes down.

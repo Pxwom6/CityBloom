@@ -22,7 +22,7 @@ export { shelve };
 
 /**
  * The kit as the worker that makes a city's buildings has it (src/client/designWorker.ts): what most cities are made
- * of from the start, and four shelves that come with the first building that has something from them. A first visit
+ * of from the start, and five shelves that come with the first building that has something from them. A first visit
  * fetches the worker before the menu, and an airport, a tank or a giraffe is in no town's first picture.
  *
  * In the built game this file stands in for `pieces.ts` in that worker (`fewerPieces` in scripts/vite-late.ts);
@@ -61,6 +61,7 @@ const LATER: Readonly<Record<string, () => Promise<object>>> = {
   dig: () => import('./shelves/dig'),
   digship: () => import('./shelves/digShip'),
   digteapot: () => import('./shelves/digTeapot'),
+  home: () => import('./shelves/home'),
 };
 
 /** Fetches what these pieces are on, if any of them isn't here yet. Null: there is nothing to wait for. */

@@ -28,6 +28,7 @@ import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/fr
 import type { FestivalId, FestivalSize } from '../data/festivals';
 import type { DressChoice } from '../data/dress';
 import type { FindId } from '../data/dig';
+import type { HomeWork } from '../data/home';
 import type { PaintId } from '../data/paints';
 import type { AnimalId } from '../data/zoo';
 
@@ -78,6 +79,26 @@ export type Command =
   /** Something under the hill: dig on (the next state, or the hall over it), and a piece brushed free by hand. */
   | { type: 'digOn'; civic: number }
   | { type: 'digBrush'; civic: number; piece: number }
+  /**
+   * The mayor's house: something done to it; a thing bought and put into a room, or (`n`) moved, or (`back`) had back that
+   * was only just sold; one sold; and somebody at the door.
+   */
+  | { type: 'homeDo'; civic: number; work: HomeWork | 'straight' }
+  | {
+      type: 'homePut';
+      civic: number;
+      n?: number;
+      back?: boolean;
+      kind?: string;
+      room: number;
+      x: number;
+      z: number;
+      turn: number;
+    }
+  | { type: 'homeSell'; civic: number; n: number }
+  | { type: 'ringBell'; civic: number }
+  /** `foot`: they are down in the street, where friends see them anyhow. */
+  | { type: 'slideDown'; civic: number; foot?: boolean }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -525,6 +546,11 @@ const COMMAND_KINDS = {
   zooPen: true,
   digOn: true,
   digBrush: true,
+  homeDo: true,
+  homePut: true,
+  homeSell: true,
+  ringBell: true,
+  slideDown: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,

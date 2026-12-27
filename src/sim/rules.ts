@@ -82,6 +82,10 @@ export const DEFAULT_PERMS: readonly Permission[] = [
 ];
 
 const NEED: Partial<Record<Command['type'], Permission>> = {
+  // (The mayor's house: everybody may go in and ring the bell; what is bought for it is a project.)
+  homeDo: 'projects',
+  homePut: 'projects',
+  homeSell: 'projects',
   trainUnit: 'defence',
   cancelTraining: 'defence',
   disbandUnit: 'defence',
@@ -261,7 +265,7 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   if ((cmd.type === 'paintPark' || cmd.type === 'paintPath') && !cmd.on && !may(rules, player, 'bulldoze'))
     return `The host hasn't let you take up the park. Undo takes back your own`;
   const def = cmd.type === 'placeBuilding' ? CIVIC.get(cmd.def) : undefined;
-  if ((def?.project || def?.dig || cmd.type === 'digOn') && !may(rules, player, 'projects'))
+  if ((def?.project || def?.dig || def?.home || cmd.type === 'digOn') && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;
 }

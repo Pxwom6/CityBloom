@@ -60,6 +60,8 @@ export function speaksOfAhead(cmd: Command): boolean {
   if (cmd.type === 'setCoaster' || cmd.type === 'removeRide') ids.push(cmd.id);
   if (cmd.type === 'setLook' || cmd.type === 'addModule' || cmd.type === 'zooPen') ids.push(cmd.civic);
   if (cmd.type === 'digOn' || cmd.type === 'digBrush') ids.push(cmd.civic);
+  if (cmd.type === 'homeDo' || cmd.type === 'homePut' || cmd.type === 'homeSell') ids.push(cmd.civic);
+  if (cmd.type === 'ringBell' || cmd.type === 'slideDown') ids.push(cmd.civic);
   if ('district' in cmd && typeof cmd.district === 'number') ids.push(cmd.district);
   return ids.some((id) => id !== undefined && id >= STAND_IN);
 }

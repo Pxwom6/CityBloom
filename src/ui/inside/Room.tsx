@@ -6,6 +6,7 @@ import { useGame, useGameUpdates } from '../hooks';
 import { tapsOfAnyFinger } from '../taps';
 import { IconBack } from '../icons';
 import { IconDance, IconJump, IconWave } from '../street/icons';
+import { FURNISH } from '../../home/parts';
 import { Hands, keep, kept } from './hands';
 import { RoomStage } from './stage';
 import { Words } from './words';
@@ -93,6 +94,8 @@ export function RoomScreen() {
     game.insideProbe = (finger) => stage.state(finger);
     game.insideLeave = async () => {
       if (over_) return;
+      // (Back, or Escape, from the tray is to the room.)
+      if (stage.home?.arranging) return stage.home.end();
       over_ = true;
       clearTimeout(resting);
       h.stop();
@@ -133,8 +136,9 @@ export function RoomScreen() {
   }, [told, stage]);
 
   if (!stage) return null;
-  const { site, phase, said } = stage;
-  const words = stage.handWords;
+  const { site, phase, said, home } = stage;
+  const arranging = !!home?.arranging;
+  const words = arranging ? '' : stage.handWords;
   const name = site ? stage.name : '';
   const side = game.settings.leftHanded ? 'right' : 'left';
   const swap = () => {
@@ -155,6 +159,7 @@ export function RoomScreen() {
       data-touch={touch || undefined}
       data-foot={stage.onFoot || undefined}
       data-calm={game.lessMotion || undefined}
+      data-arranging={arranging || undefined}
     >
       <div class="ins-back" />
       <div ref={canvas} class="ins-canvas" data-testid="inside-canvas" />
@@ -187,12 +192,16 @@ export function RoomScreen() {
         )}
         <div class="ins-gap" />
         {phase === 'open' && <Mates stage={stage} />}
+        {phase === 'open' && home?.may && (
+          <button class="ins-next" data-testid="inside-arrange" onClick={() => home.begin()}>
+            <span>Arrange</span>
+            <small>things</small>
+          </button>
+        )}
         {site && site.doors > 1 && phase === 'open' && (
           <button class="ins-next" data-testid="inside-next" onClick={() => void stage.enter(site.door + 1)}>
-            <span>Next door</span>
-            <small>
-              {site.door + 1} of {site.doors}
-            </small>
+            <span>{!site.home ? 'Next door' : site.home.room ? 'Downstairs' : 'Upstairs'}</span>
+            <small>{site.home ? 'the stairs creak' : `${site.door + 1} of ${site.doors}`}</small>
           </button>
         )}
         {phase === 'open' && (
@@ -273,6 +282,7 @@ export function RoomScreen() {
           </div>
         </div>
       )}
+      {arranging && FURNISH.here && <FURNISH.here.Furnish room={home} />}
       {phase === 'coming' && (
         <p class="ins-wait" role="status">
           Knock, knock…

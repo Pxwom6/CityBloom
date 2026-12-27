@@ -35,6 +35,7 @@ import { pumpWouldGive } from '../systems/utilities';
 import { ZOO } from '../../data/zoo';
 import { isZoo, joinedPieces, touches } from './zooPlan';
 import { digLock, newDig, type Dig } from '../systems/dig';
+import { homeForbids, homeIn, newHome, type Home } from '../systems/home';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -91,6 +92,8 @@ export interface Civic {
   star?: string;
   /** Something under the hill (docs/plans/the-dig.md): how far the pit is dug, and what is in it. Absent on every other. */
   dig?: Dig;
+  /** The mayor's house (docs/plans/mayors-house.md): what is done to it and what is in it. Absent on every other. */
+  home?: Home;
 }
 
 /** A day of garbage collection at one facility: units unloaded, rounds finished, their minutes and stops. */
@@ -443,6 +446,10 @@ export function checkPlacement(
   if (def.dig && !ignoreCivic) {
     const lock = digLock(sim, def.id);
     if (lock) return { ...res, reason: lock };
+  }
+  if (def.home && !ignoreCivic) {
+    const no = homeForbids(sim) ?? (homeIn(sim.state) ? 'The mayor has a house already' : null);
+    if (no) return { ...res, reason: no };
   }
   // Military buildings (M34) only where war is on: rival neighbours, or a region at war.
   if (def.military && !sim.state.war)
@@ -823,6 +830,7 @@ export function placeCivic(
       ...(warProject(def) && s.war ? { clock: stageClock(sim) } : {}),
     };
   if (def.dig) civ.dig = newDig(sim);
+  if (def.home) civ.home = newHome();
   for (const id of chk.demolish) sim.removeBuilding(id);
   sim.addCivic(civ);
   sim.spend(price, def.project || def.dig ? 'projects' : 'construction');

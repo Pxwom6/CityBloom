@@ -51,6 +51,7 @@ describe('news of a blackout tower', () => {
       },
       audio: null,
       dig: { heard: () => {} },
+      home: { heard: () => {} },
       toast: (text: string) => said.push(text),
       notify: () => {},
     });

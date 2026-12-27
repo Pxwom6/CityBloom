@@ -2507,6 +2507,18 @@
   "digteapot_steam": {
    "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digteapot_steam\",\"at\":[0,0,0],\"o\":{\"n\":3,\"r\":1,\"skin\":\"trim\"}}]}",
    "hash": "1c951a3a912624bd"
+  },
+  "home_slide": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"home_slide\",\"at\":[0,0,0],\"o\":{\"h\":3.75,\"out\":7,\"post\":\"trim\",\"rail\":\"sign\",\"skin\":\"awning\",\"w\":1.25,\"waves\":true}}]}",
+   "hash": "1208254e0e0719ca"
+  },
+  "home_bell": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"home_bell\",\"at\":[0,0,0],\"o\":{\"bell\":\"sign\",\"h\":1.75,\"roof\":\"roof\",\"skin\":\"wood\"}}]}",
+   "hash": "a3473b10488e5a82"
+  },
+  "home_chimney": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"home_chimney\",\"at\":[0,0,0],\"o\":{\"h\":4,\"off\":0.3,\"pots\":\"metal\",\"skin\":\"accent\",\"slab\":\"trim\",\"w\":1}}]}",
+   "hash": "f15832b909864ce9"
   }
  },
  "built": {

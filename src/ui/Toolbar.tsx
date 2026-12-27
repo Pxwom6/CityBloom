@@ -613,7 +613,9 @@ export function Toolbar() {
           {CIVIC_DEFS.filter(
             (d) =>
               d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
-              onBuildMenu(d, game.world.stats),
+              onBuildMenu(d, game.world.stats) &&
+              // (One a city.)
+              (!d.home || game.home.due),
           ).map((def) => {
             if (def.project) return <ProjectButton key={def.id} def={def} />;
             // (On the islands and in the desert a building or two opens early, at a price of its own.)
@@ -638,7 +640,7 @@ export function Toolbar() {
                 {locked ? <IconLock /> : null}
                 <span class="tool-label">
                   {d.name}
-                  {!locked && <small class="tool-price">{formatMoney(d.cost)}</small>}
+                  {!locked && <small class="tool-price">{d.cost ? formatMoney(d.cost) : 'Free'}</small>}
                 </span>
               </ToolButton>
             );

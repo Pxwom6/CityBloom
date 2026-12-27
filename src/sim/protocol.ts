@@ -29,6 +29,7 @@ import type { BusStop, TransitMode } from './systems/transit';
 import type { FestivalsSummary } from './systems/festivals';
 import type { ParkNow } from './systems/themePark';
 import type { Dig } from './systems/dig';
+import type { Home } from './systems/home';
 import type { ParkThing } from './park/plan';
 import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
@@ -486,6 +487,8 @@ export interface CivicData {
   star?: string;
   /** Something under the hill: how far it is dug, and which pieces are free. */
   dig?: Dig;
+  /** The mayor's house: what has been done to it, what stands in it, and whose ducks are on its pond. */
+  home?: Home;
 }
 
 export interface VehicleData {
@@ -640,6 +643,8 @@ export type Query =
   | { type: 'supply' }
   /** Where something is down there (`DigSpot`), or null: asked now and then, and worked out as asked. */
   | { type: 'digSpot' }
+  /** What is on the mayor's shelf (docs/plans/mayors-house.md): worked out from what the city remembers. */
+  | { type: 'homeShelf' }
   /** City history (M16): the recorded figures, their spacing and the timeline events. */
   | { type: 'chronicle' }
   | { type: 'civic'; id: number }

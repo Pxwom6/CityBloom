@@ -286,6 +286,7 @@ describe('a scenario that ends in a shared city', () => {
       watchingRun: null,
       health: { again: () => undefined },
       dig: { heard: () => {} },
+      home: { heard: () => {} },
     });
     const over = () =>
       (g as unknown as { onEvents(list: object[]): void }).onEvents([

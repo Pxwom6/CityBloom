@@ -13,6 +13,7 @@ import { assets } from '../render/assets/registry';
 import { handmade } from '../render/assets/handmade';
 import { ROLES } from '../models/roles';
 import type { BakedModel } from '../models/baked';
+import type { HomeShelf } from '../sim/systems/home';
 import type { HomeFacts } from '../sim/systems/homeFacts';
 import type { TripSample } from '../sim/systems/traffic';
 import { dateOf, hourOfDay, TICKS_PER_HOUR } from '../sim/time';
@@ -203,6 +204,13 @@ export async function siteAt(game: Game, on: Door, door = 0): Promise<Site | nul
     doors: 1,
     where: game.names.address(c.x, c.z),
   };
+  if (c.home) {
+    // (Two rooms, one over the other: the one upstairs is filed under the design with the slide, which begins in it.)
+    const room = ((door % 2) + 2) % 2;
+    const shelf = await game.client.query<HomeShelf>({ type: 'homeShelf' });
+    const design = room ? 'mayorhouse-2' : 'mayorhouse';
+    return { ...site, design, door: room, doors: 2, home: { civic: c.id, room, shelf } };
+  }
   site.guests = await atWork(game, town, site, { id: c.id, x: c.x, z: c.z }, tick);
   return site;
 }

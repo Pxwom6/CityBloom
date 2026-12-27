@@ -182,6 +182,7 @@ export class Page {
         ...{ scene: new Group(), lampsToo: new Set(), canvas: { ...element(), parentElement: element() } },
         ...{ life: { park: { picture: null, busy: null } }, calm: { soft: false } },
         ...{ camera: { position: new Vector3(0, 500, 0) }, traffic: { flow: { strangers: [] } } },
+        home: { deep: () => 0 },
       },
       ...{ notify: nothing, drawNow: nothing },
     } as unknown as Game;

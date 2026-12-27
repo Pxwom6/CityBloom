@@ -1,0 +1,84 @@
+/* The mayor's house (src/ui/home/HomeCard.tsx): what can be done to it, and the cards that come up by themselves. */
+.home-works {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) 0;
+}
+.home-work {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--color-text) 6%, transparent);
+}
+.home-work > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.3;
+}
+.home-work > div span {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+#ui .home-work .btn {
+  flex: none;
+  min-width: 5.6rem;
+  min-height: 40px;
+  font-weight: var(--font-weight-bold);
+}
+#ui[data-phone] .home-work .btn,
+#ui[data-phone] .home-ring {
+  min-height: 44px;
+}
+.home-done {
+  flex: none;
+  font-weight: var(--font-weight-bold);
+  color: var(--color-ok, #2c7a4b);
+}
+#ui .home-ring {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.home-ring svg {
+  width: 22px;
+  height: 22px;
+}
+.home-card {
+  width: min(26rem, calc(100vw - 2rem));
+}
+/* Somebody at the door is only there for a moment: never behind an open panel, and beside it where there is no room between. */
+#ui:not([data-phone]) .home-card {
+  z-index: calc(var(--z-panel) + 1);
+}
+#ui:not([data-phone]):is([data-width='s'], [data-width='xs']):has(aside.panel:is(.advisors, .budget))
+  .home-card {
+  left: auto;
+  right: var(--space-3);
+  transform: none;
+  max-width: calc(100vw - 25rem - 4 * var(--space-3));
+}
+.home-card-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.home-card-head svg {
+  flex: none;
+}
+.home-card-head p {
+  margin: 0;
+  line-height: 1.35;
+}
+#ui .home-card .btn.primary,
+#ui .home-work .btn.primary {
+  border-color: var(--color-accent-strong);
+  background: var(--color-accent-strong);
+  color: #fff;
+}

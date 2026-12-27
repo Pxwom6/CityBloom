@@ -153,6 +153,22 @@ export class Goings {
     return twin;
   }
 
+  /**
+   * The room has been made again with something in it moved: whatever was going there goes on here, at the same moment.
+   * `was`: the number each of these toys had there (−1: it is new).
+   */
+  carry(from: Goings, was: readonly number[]): void {
+    this.time = from.time;
+    const its = (g: Goings, toy: number) => g.cues.filter((_, k) => g.turns[k]!.toy === toy);
+    was.forEach((w, i) => {
+      const old = from.toys[w];
+      if (!old || !this.toys[i]) return;
+      Object.assign(this.toys[i]!, old);
+      const cues = its(from, w);
+      its(this, i).forEach((c, k) => cues[k] && Object.assign(c, cues[k]));
+    });
+  }
+
   /** `dt` seconds on. `now`: whatever is on its way is there at once. */
   step(dt: number, now = false): void {
     this.time += dt;
@@ -224,6 +240,8 @@ export interface Moment {
   /** How high the walls are. */
   h: number;
   calm: boolean;
+  /** What somebody has picked up, by its mover: where that is now. */
+  held?: ReadonlyMap<number, Mat>;
 }
 
 /** Where every mover stands: `put(number, its matrix, how far its toy has got)`, in their own order. */
@@ -303,6 +321,7 @@ export function moves(
         break;
       }
       case 'still':
+        own = now.held?.get(i) ?? IDENTITY;
         break;
     }
     const all = v.on >= 0 ? mul(done[v.on]!, own) : own;

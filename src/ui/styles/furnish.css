@@ -1,0 +1,221 @@
+/*
+ * Furnishing the mayor's house (docs/plans/mayors-house.md): the room, and a tray of things under one thumb. Held sideways
+ * the tray is a column at the side; upright, a strip along the foot.
+ */
+.fur {
+  --fur-tray: 176px;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.fur-pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.fur-pad:active {
+  cursor: grabbing;
+}
+.fur-top {
+  position: absolute;
+  top: calc(var(--in-top, 8px) + 0px);
+  left: calc(var(--in-left, 8px) + 5.5rem);
+  right: calc(var(--in-right, 8px) + var(--fur-tray) + 0.5rem);
+  display: flex;
+  justify-content: center;
+}
+.fur-hand {
+  margin: 0;
+  padding: 0.5rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.92);
+  box-shadow: var(--shadow-sm, 0 1px 3px rgba(20, 30, 40, 0.18));
+  font-size: var(--font-size-sm);
+  line-height: 1.25;
+}
+.fur .fur-done {
+  position: absolute;
+  top: var(--in-top, 8px);
+  left: var(--in-left, 8px);
+  height: 46px;
+  padding: 0 1.2rem;
+  border-radius: 23px;
+  pointer-events: auto;
+  background: var(--color-accent-strong, #1f6aa6);
+  color: #fff;
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+}
+/* What there is to spend: under Done, or, held upright, over the tray. */
+.fur-money {
+  position: absolute;
+  top: calc(var(--in-top, 8px) + 54px);
+  left: var(--in-left, 8px);
+  margin: 0;
+  padding: 0.3rem 0.8rem;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.92);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+/* What was sold last can be had back: under the money, or, held upright, at the other end of its row. */
+.fur .fur-back {
+  position: absolute;
+  top: calc(var(--in-top, 8px) + 92px);
+  left: var(--in-left, 8px);
+  max-width: 116px;
+  min-height: 46px;
+  padding: 5px 12px;
+  border-radius: 16px;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  text-align: left;
+  background: #ffdf8a;
+  color: #24303c;
+  box-shadow: var(--shadow-md);
+  font-size: var(--font-size-sm);
+  line-height: 1.2;
+}
+.fur-back span {
+  font-size: 11.5px;
+}
+.fur-tray {
+  position: absolute;
+  top: var(--in-top, 8px);
+  right: var(--in-right, 8px);
+  bottom: var(--in-bottom, 8px);
+  width: var(--fur-tray);
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.94);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  overflow: hidden;
+}
+.fur-tray ul {
+  margin: 0;
+  padding: 8px;
+  list-style: none;
+  height: 100%;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  align-content: start;
+}
+.fur-tray ul::-webkit-scrollbar {
+  display: none;
+}
+.fur .fur-tile {
+  width: 100%;
+  min-height: 92px;
+  padding: 4px 4px 6px;
+  border-radius: 12px;
+  background: #f4eee1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  font-size: 11.5px;
+  line-height: 1.15;
+  text-align: center;
+  touch-action: inherit;
+}
+.fur-tile:active {
+  background: #eae0ca;
+}
+.fur-tile i {
+  width: 59px;
+  height: 50px;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.fur-tile b {
+  font-weight: var(--font-weight-bold);
+}
+.fur-tile span {
+  color: var(--ins-soft, #4e5a66);
+}
+.fur-tile[data-dear] {
+  opacity: 0.45;
+}
+/* Something is carried: the tray is where it is sold. */
+.fur-sell {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  margin: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  text-align: center;
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-bold);
+  background: rgba(255, 253, 248, 0.96);
+  color: var(--ins-soft, #4e5a66);
+}
+.fur-tray[data-over] .fur-sell {
+  background: #ffdf8a;
+  color: #24303c;
+}
+@media (orientation: portrait) {
+  .fur-tray {
+    top: auto;
+    left: var(--in-left, 8px);
+    width: auto;
+    height: 118px;
+  }
+  .fur-tray ul {
+    display: flex;
+    overflow-x: auto;
+    overflow-y: hidden;
+    touch-action: pan-x;
+  }
+  .fur-tray li {
+    flex: 0 0 84px;
+  }
+  .fur-top {
+    right: var(--in-right, 8px);
+  }
+  .fur-money {
+    top: auto;
+    bottom: calc(var(--in-bottom, 8px) + 126px);
+  }
+  .fur .fur-back {
+    top: auto;
+    left: auto;
+    right: var(--in-right, 8px);
+    bottom: calc(var(--in-bottom, 8px) + 126px);
+    max-width: 60%;
+  }
+}
+
+/* Notices keep off the tray: beside it, or, held upright on a laptop, above it. (A phone held upright has them at the top.) */
+#ui#ui:not([data-phone]):has(.fur) .toasts {
+  right: calc(176px + 24px);
+  bottom: 16px;
+}
+#ui#ui[data-phone][data-orient='landscape']:has(.fur) .under-bar {
+  right: calc(max(12px, var(--safe-right, 0px)) + 176px + 12px);
+}
+@media (orientation: portrait) {
+  #ui#ui:not([data-phone]):has(.fur) .toasts {
+    right: 16px;
+    bottom: calc(118px + 24px);
+  }
+}

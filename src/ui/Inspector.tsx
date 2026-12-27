@@ -5,6 +5,7 @@ import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
 import { DIG_PART } from '../render/digShow';
+import { HOME_PART } from '../home/parts';
 import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
@@ -42,6 +43,7 @@ const LookChooser = piece(PANELS, (p) => p.LookChooser);
 const ParkCard = piece(PARK_PART, (p) => p.ParkCard);
 const ZooSection = piece(PANELS, (p) => p.ZooSection);
 const DigCard = piece(DIG_PART, (p) => p.DigCard);
+const HomeSection = piece(HOME_PART, (p) => p.HomeSection);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
@@ -874,6 +876,8 @@ function CivicInspector({ id }: { id: number }) {
     failed: () => game.noAnswer('selected'),
   });
   if (!d) return null;
+  const house = game.world.civics.get(d.id);
+  const mayors = !!house?.home;
   const UNIT: Record<string, string> = { power: 'Power', water: 'Water', sewage: 'Sewage handled' };
   return (
     <aside class="inspector panel" data-testid="inspector">
@@ -895,6 +899,7 @@ function CivicInspector({ id }: { id: number }) {
         </button>
       </header>
       <GoInside what={{ civic: d.id }} />
+      {house?.home && <HomeSection c={house} />}
       {!d.access && !(d.zoo && d.zoo.part !== 'gate') && (
         <div class="warn">
           {d.transit?.mode === 'train'
@@ -1175,15 +1180,19 @@ function CivicInspector({ id }: { id: number }) {
             <dd>{game.world.stats.visitors.toLocaleString('en-US')}/day</dd>
           </>
         )}
-        <dt>Upkeep</dt>
-        <dd>
-          ${d.upkeep.toLocaleString('en-US')}/month ({d.funding}% funding)
-        </dd>
+        {!mayors && (
+          <>
+            <dt>Upkeep</dt>
+            <dd>
+              ${d.upkeep.toLocaleString('en-US')}/month ({d.funding}% funding)
+            </dd>
+          </>
+        )}
       </dl>
       {d.military && <MilitarySection civicId={d.id} m={d.military} />}
       {d.zoo && <ZooSection civicId={d.id} z={d.zoo} refund={d.refund} />}
       <LookChooser civicId={d.id} def={d.def} />
-      <MakeItMine what={{ civic: d.id }} />
+      {!mayors && <MakeItMine what={{ civic: d.id }} />}
       <ModuleList civicId={d.id} def={d.def} />
       {/* The regional rail link stays put: it belongs to the regional railway (Phase 2 review). */}
       {!d.railLink && (

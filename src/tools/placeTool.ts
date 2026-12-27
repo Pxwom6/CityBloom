@@ -684,6 +684,8 @@ export class PlaceTool implements Tool {
           if (this.moving === moving) this.stopMove();
           return;
         }
+        // There is one of these, and its card is what comes next.
+        if (cmd.type === 'placeBuilding' && cmd.def === 'mayorhouse') return this.game.home.stands();
         // By touch it is put down: one finger moves the map again, and the row stays open for the next.
         // (Still in hand it read "Overlaps another building" over the building just built.) Unless the
         // player has something else in hand by now.

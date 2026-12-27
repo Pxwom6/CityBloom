@@ -118,6 +118,7 @@ export class Player {
         canvas: { ...element(), parentElement: element() },
         ...{ camera: { position: new Vector3(0, 90, 0) }, traffic: { flow: { strangers: [] } } },
         life: { park: { picture: null, busy: null } },
+        home: { deep: () => 0 },
       },
       ...{ notify: noop, drawNow: noop },
     };

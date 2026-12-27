@@ -1,5 +1,39 @@
 # PROGRESS
 
+## The mayor's house (branch `mayors-house`, 27 December 2026): the first slice stands, to be looked at before more is made
+On `the-dig` (619c7e0d, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
+- **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window
+  ($8,000), a duck pond it ends in ($12,000), "have it put straight" ($500, then twice as much each time: it leans the other way), and
+  thirty-three things from $100 to $8,000 to furnish it with by thumb. Rules in `src/sim/systems/home.ts` (`Civic.home`; commands `homeDo`,
+  `homePut`, `homeSell`, `ringBell`, `slideDown`), figures in `src/data/home.ts` and `homeThings.ts`.
+- **Saves 37, protocol 18**; `STREET_PROTOCOL` stays 13. A city without the house hashes, saves and plays as before; none in challenges,
+  matches and scenarios while they are played.
+- **Furnishing** by a drag or by taps; what was sold can be had back while one arranges (`homePut` with `back`, `Home.sold`). What is on stays
+  on when things are moved (`src/inside/carried.ts`). The tray's pictures are one sheet (`src/home/tray.webp`, taken by
+  `node scripts/dev/homepictures.mjs`; a test says when they are out of date), and a clumsy finger, or two friends' at once, is tried on a real
+  city by `tests/homeThumb.test.ts` (`THUMB_ROUNDS=40` for more).
+- **One thing at a time at 2,000 residents**: the present first, and the flag of the dig waits until its card is answered or the house stands, and a
+  month more (`HomeClient.first`, `DigClient.waits`, `tests/homeFirst.test.ts`).
+- **The shelf** in the front room fills by itself (the front page, the fair's wheel, a jar with the first disaster, a gnome): worked out from
+  what the city remembers, no state of its own. **The bell** at the gate is heard by the whole city; a friend's first ring brings a duck in a hat.
+- **Drawn and said** by two late parts (`src/late/home.ts`, `furnish.ts`). `game.home` (`src/client/home.ts`) is what the page knows of it.
+- Pictures: `docs/screenshots/mayors-house/` (`the-house.jpg`, `inside.jpg`, `down-the-slide.jpg`).
+- Tests: `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts` (four of four in Chromium and
+  in WebKit: by a finger both ways up, by keys on foot, two friends).
+  `e2e/mayors-furnish.spec.ts` (corners, taps, a call, no money; two friends at once) passes in both as well.
+  Both again on the joined branch (e692dcaa, 27 December) with "Put it back": six of six in Chromium and in WebKit; the button was looked at sideways,
+  upright and on a laptop. The tray's first opening was traced: it isn't the tray that loses frames there (docs/plans/mayors-house.md, "Weak points").
+  The room's and the dig's specs on the joined branch (`inside`, `inside-words`, `mates-inside`, `lost-tap`, `mates-toys`, `step-inside`, `door`, `the-dig*`,
+  `two-in-a-car`): 38 of 38 in Chromium, 37 in WebKit (e692dcaa); the other (`the-dig-teapot`, "let go of") was the test's, mended with 619c7e0d. On 6f3f34fc
+  the house's two and the teapot's again, all eight in both. "Two friends furnish" had failed twice in fourteen: it reached for the chair before the room
+  had come to rest (`still` in the spec waits for that); sixteen of sixteen since.
+  The house's chimney is a piece of its own since then (`home_chimney`): the crooked cottage is known by the other (`tests/kitTech.test.ts`).
+- **Run whole on the iMac, 27 December, on 6f3f34fc** (the dig's 619c7e0d joined): the unit suite, 14,531 passed, 1 skipped, none failed; `XB_FIREFOX=0 npm run
+  xbrowser` green in Chromium and WebKit, the house's section in it (Firefox's engine isn't on the iMac: `xbrowser.yml` has it). Types and lint clean.
+- **Joined with `the-dig`** (8406fbaf, 4e40c0df with her ship's hall mended, then 619c7e0d; 27 December): types, lint and 173 named unit files of the house, the
+  dig, the street, the rooms, the builder, the lockstep, the war and the old saves, green. Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
+- **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
+
 ## Something under the hill (branch `the-dig`, 27 December 2026): five finds stand, each from the flag to the room
 On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
 - **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,

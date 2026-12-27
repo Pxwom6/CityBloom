@@ -6,6 +6,7 @@ import * as civic from './shelves/civic';
 import * as dig from './shelves/dig';
 import * as digShip from './shelves/digShip';
 import * as digTeapot from './shelves/digTeapot';
+import * as home from './shelves/home';
 import * as factories from './shelves/factories';
 import * as flats from './shelves/flats';
 import * as highstreet from './shelves/highstreet';
@@ -48,6 +49,7 @@ export const PIECES = shelve([
   dig,
   digShip,
   digTeapot,
+  home,
 ]);
 
 /** They are all here: there is nothing to fetch. (`latePieces.ts` has some that aren't.) */

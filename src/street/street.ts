@@ -1157,10 +1157,12 @@ export class Street implements StreetHost {
         blobs.add(p.x, p.y, p.z, p.heading, b.size.half * 1.08, b.size.wide * 1.22, p.pitch, 0, b.roll);
     }
     if ((!car && !this.guest) || this.hop) {
-      this.figure.set(walker.x, walker.y, walker.z, walker.heading, {
+      const deep = game.renderer.home.deep(walker.x, walker.y, walker.z);
+      this.figure.set(walker.x, walker.y - deep, walker.z, walker.heading, {
         gone: walker.gone,
         speed: this.hop ? 0 : walker.speed,
         air: !walker.grounded || !!this.hop,
+        ...(this.indoors.slides ? { sit: true } : {}),
         wave: this.wave,
         time: this.clock,
         still,

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 import type { Game } from '../src/game';
 import { BState } from '../src/sim/world/buildings';
 import { noEntry } from '../src/client/entry';
+import { Ride } from '../src/home/ride';
 import { CityPlace, type NearBuilding } from '../src/street/cityPlace';
 import { Carry, Controls } from '../src/street/controls';
 import { doorBy, doorOf, doorstep } from '../src/street/doors';
@@ -24,7 +25,9 @@ beforeAll(async () => void (town = await streetTown('Saves/Ashton.citybloom')), 
 const ROOM: Behind = { kind: 'R', pieces: ['in_fridge', 'in_fireplace'], people: 2, hour: 18 };
 
 /** Somebody in the street with a room behind every door that opens when it is told to. */
-function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?: boolean } = {}) {
+function street(
+  o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?: boolean; ride?: Ride } = {},
+) {
   const place = new CityPlace(town.city);
   const controls = new Controls();
   const walker = new Walker();
@@ -47,6 +50,8 @@ function street(o: { hiding?: boolean; still?: boolean; refuse?: boolean; slow?:
       opening?.left?.();
     },
     drawNow: () => undefined,
+    // (Out by the mayor's window, where there is one.)
+    home: { way: () => (o.ride ? { ride: o.ride, landed: () => heard.push('splash') } : null) },
   };
   const s = {
     ...{ place, controls, walker, view, car: null, live: true, rests: 0 },
@@ -159,6 +164,37 @@ describe('through a door', () => {
     expect(Math.hypot(t.walker.x - way.x, t.walker.z - way.z)).toBeLessThan(0.4);
     expect(t.walker.y).toBeCloseTo(way.y, 2);
   });
+
+  it.each([false, true])(
+    'out by the mayor’s window: down the slide, and on their feet in the pond (still: %s)',
+    (still) => {
+      const t = street({ still });
+      const { b, door, way } = aDoor(t);
+      // (A house of the mayor's round the back of this one: a slide needs no more than the ground it ends on.)
+      const lot = { x: way.x - Math.cos(way.out) * 6, y: way.y, z: way.z - Math.sin(way.out) * 6, yaw: 0.7 };
+      const ride = new Ride(lot, { did: ['slide', 'pond'], straight: 0 });
+      const on = street({ still, ride });
+      on.walker.put(on.place, t.walker.x, t.walker.z, t.walker.y + 0.5, t.walker.heading);
+      on.indoors.enter(b, door);
+      on.run(1);
+      on.room()!.entered!(ROOM);
+      on.game.comeOut();
+      if (!still) {
+        expect(on.indoors.slides).toBe(true);
+        expect(on.walker.y - lot.y).toBeGreaterThan(3);
+        on.run(1.5);
+        expect(on.walker.y - lot.y).toBeLessThan(3);
+        expect(on.indoors.phase).toBe('leaving');
+        on.run(3);
+        expect(on.heard).toContain('splash');
+      }
+      expect(on.indoors.phase).toBe('out');
+      expect(on.indoors.slides).toBe(false);
+      expect(Math.hypot(on.walker.x - ride.end.x, on.walker.z - ride.end.z)).toBeLessThan(0.01);
+      expect(on.walker.speed).toBe(0);
+      expect(on.walker.grounded).toBe(true);
+    },
+  );
 
   it('nobody opens: they stand where they stood, and nothing had to rest', () => {
     const t = street();

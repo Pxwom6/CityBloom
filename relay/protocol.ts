@@ -79,8 +79,11 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * car every few seconds, and nobody in the seat), and whoever drives a dodgem as somebody who sits in a car a guest has.
  * 17: two more commands a shared city may have, `digOn` and `digBrush`, and two buildings (docs/plans/the-dig.md); and one more
  * field in the street's word, `g`, what somebody's hands have just done down there. A region takes 5 to 17.
+ * 18: five more, `homeDo`, `homePut` (with `back`, a thing sold a moment ago is had back), `homeSell`, `ringBell` and
+ * `slideDown`, and a building (docs/plans/mayors-house.md). Nothing new in the street's word: what is on in its rooms goes
+ * the way any room's does, and who comes down the slide is a command. A region takes 5 to 18.
  */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 /** The oldest page a region still serves (no live battles for it). */
 export const MIN_REGION_PROTOCOL = 5;
 /** The first protocol with live battles. */

@@ -55,6 +55,10 @@ describe('the first download', () => {
     ['the builder, and the shelves it builds from', /^src\/(builder\/|models\/(kit\/shelves|recipes)\/)/],
     ['the zoo’s animals', /^src\/render\/zoo(Animals|Herd|Pens|View)/],
     ['what is under the hill', /^src\/((render|street)\/dig\/|ui\/Dig\.|data\/dig(Words\.|s\/))/],
+    [
+      'the mayor’s house: its rooms, its tray, its ducks and what is said there',
+      /^src\/((render|street|ui)\/home\/|data\/homeWords|home\/(homeRoom|arrange|tray|rooms|settle|house|ride))/,
+    ],
     ['a friend’s room, which only its host runs', /^relay\/room\.ts/],
   ])('has nothing of %s', (_, not) => {
     expect(page.filter((f) => not.test(f))).toEqual([]);

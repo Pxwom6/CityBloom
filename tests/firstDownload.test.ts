@@ -57,7 +57,7 @@ describe('the first download', () => {
     ['what is under the hill', /^src\/((render|street)\/dig\/|ui\/Dig\.|data\/dig(Words\.|s\/))/],
     [
       'the mayor’s house: its rooms, its tray, its ducks and what is said there',
-      /^src\/((render|street|ui)\/home\/|data\/homeWords|home\/(homeRoom|arrange|pictures|rooms|settle|house|ride))/,
+      /^src\/((render|street|ui)\/home\/|data\/homeWords|home\/(homeRoom|arrange|tray|rooms|settle|house|ride))/,
     ],
     ['a friend’s room, which only its host runs', /^relay\/room\.ts/],
   ])('has nothing of %s', (_, not) => {

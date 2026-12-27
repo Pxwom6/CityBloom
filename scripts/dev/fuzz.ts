@@ -920,6 +920,7 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
     case 'homeSell':
       return { type, civic: homeIn(s)?.id ?? civic(), n: r.int(20) };
     case 'ringBell':
+    case 'slideDown':
       return { type, civic: homeIn(s)?.id ?? civic() };
     case 'disaster':
       return {

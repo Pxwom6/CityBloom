@@ -401,10 +401,13 @@ export class RoomView {
   /** What is drawn over the room for whoever furnishes it: where a thing will stand. */
   readonly over = new Group();
 
-  /** Another room: the last one's memory is given back first. `same`: it is this one, with something in it moved. */
-  show(room: Built, same = false): void {
-    const { folds, go } = this;
-    this.clearRoom();
+  /**
+   * Another room: the last one's memory is given back first. `was`: it is this one with something in it moved, and each of
+   * its toys was that one (−1: none); what is going goes on, and whoever is in it is still there.
+   */
+  show(room: Built, was: readonly number[] | null = null): void {
+    const { folds, go, hushed } = this;
+    this.clearRoom(!!was);
     this.lifted.clear();
     this.boxes.clear();
     this.room = room;
@@ -428,12 +431,12 @@ export class RoomView {
     this.addPanes(room);
     this.addHalos(room);
     this.go = new Goings(room.toys, room.cues);
-    this.hushed = 0;
-    this.folds = same ? folds : room.walls.map(() => 0);
+    this.hushed = was ? hushed : 0;
+    this.folds = was ? folds : room.walls.map(() => 0);
     this.shadeFloor(room);
     this.fitLights(room);
-    if (same) {
-      this.go.time = go.time;
+    if (was) {
+      this.go.carry(go, was);
       return this.setWhen(this.when);
     }
     this.started = -1;
@@ -449,23 +452,26 @@ export class RoomView {
     this.scene.add(m);
   }
 
-  private clearRoom(): void {
+  /** `but` for the people in it, and the lights on the floor round whoever dances. */
+  private clearRoom(but = false): void {
     for (const m of this.meshes) {
       this.scene.remove(m);
       m.geometry.dispose();
     }
     this.meshes = [];
-    this.endDisco();
     this.body?.dispose();
     this.glass?.dispose();
+    this.body = this.glass = this.halos = null;
+    this.room = null;
+    if (but) return;
+    this.endDisco();
     this.crowd?.dispose();
-    this.body = this.glass = this.crowd = null;
+    this.crowd = null;
     if (this.crowdMesh) this.scene.remove(this.crowdMesh);
     this.loseYou();
-    this.crowdMesh = this.halos = null;
+    this.crowdMesh = null;
     this.cast = [];
     this.drawn = [];
-    this.room = null;
   }
 
   private addPanes(room: Built): void {

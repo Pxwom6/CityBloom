@@ -117,6 +117,15 @@ export const HOME_LIMITS = {
   tris: 190,
 } as const;
 
+/** Is there room in the room for one more of these? */
+export function roomFor(things: readonly HomeThing[], room: number, k: HomeKind): boolean {
+  const there = things.filter((t) => t.room === room);
+  const tris = there.reduce((s, t) => s + (HOME_KIND.get(t.kind)?.tris ?? 0), k.tris);
+  return there.length < HOME_LIMITS.things && tris <= HOME_LIMITS.tris;
+}
+/** What is said when there isn't. */
+export const ROOM_FULL = 'The room is full. Something has to go first';
+
 /** The ground a thing takes, standing there. */
 export function rectOf(k: HomeKind, x: number, z: number, turn: number): HomeRect {
   const [w, d] = turn % 2 ? [k.d, k.w] : [k.w, k.d];

@@ -96,6 +96,8 @@ export type Command =
     }
   | { type: 'homeSell'; civic: number; n: number }
   | { type: 'ringBell'; civic: number }
+  /** `foot`: they are down in the street, where friends see them anyhow. */
+  | { type: 'slideDown'; civic: number; foot?: boolean }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -547,6 +549,7 @@ const COMMAND_KINDS = {
   homePut: true,
   homeSell: true,
   ringBell: true,
+  slideDown: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,

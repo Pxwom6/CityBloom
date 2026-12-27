@@ -1,12 +1,5 @@
 import { HOME, HOME_WORKS, straightCost, type HomeWork } from '../../data/home';
-import {
-  fitsThere,
-  HOME_KIND,
-  HOME_LIMITS,
-  HOME_ROOMS,
-  type HomeKind,
-  type HomeThing,
-} from '../../data/homeThings';
+import { fitsThere, HOME_KIND, HOME_ROOMS, ROOM_FULL, roomFor, type HomeThing } from '../../data/homeThings';
 import { CIVIC } from '../../data/civic';
 import { fail, ok, type Command, type CommandResult } from '../commands';
 import type { Sim } from '../sim';
@@ -104,13 +97,6 @@ export function homeDo(sim: Sim, cmd: Extract<Command, { type: 'homeDo' }>, dryR
   return ok(cost);
 }
 
-/** Is there room in the room for one more of these? */
-function roomFor(home: Home, room: number, k: HomeKind): boolean {
-  const there = home.things.filter((t) => t.room === room);
-  const tris = there.reduce((s, t) => s + (HOME_KIND.get(t.kind)?.tris ?? 0), k.tris);
-  return there.length < HOME_LIMITS.things && tris <= HOME_LIMITS.tris;
-}
-
 /** Buy a thing and put it somewhere, or (`n`) put one that is there somewhere else (`homePut`). */
 export function homePut(
   sim: Sim,
@@ -124,8 +110,7 @@ export function homePut(
   if (n !== undefined && !had) return fail('Somebody has sold it');
   const kind = HOME_KIND.get(had?.kind ?? cmd.kind ?? '');
   if (!kind || (!had && kind.old)) return fail('There is no such thing');
-  if ((!had || had.room !== room) && !roomFor(home, room, kind))
-    return fail('The room is full. Something has to go first');
+  if ((!had || had.room !== room) && !roomFor(home.things, room, kind)) return fail(ROOM_FULL);
   if (!fitsThere(room, kind, { x, z, turn }, home.things, n)) return fail('There is something there already');
   const cost = had ? 0 : kind.cost;
   if (poor(sim, cost)) return fail('Not enough money');
@@ -173,6 +158,15 @@ export function ringBell(sim: Sim, id: number, by: number, dryRun: boolean): Com
     sim.civicLooks(id);
   }
   sim.events.push({ kind: 'homeBell', id, info: { by, first: first ? 1 : 0 } });
+  return ok(0);
+}
+
+/** Somebody is on the slide (`slideDown`): the city is none the richer for it, but whoever is looking sees them come down. */
+export function slideDown(sim: Sim, id: number, by: number, foot: boolean, dryRun: boolean): CommandResult {
+  const home = homeOf(sim, id);
+  if (typeof home === 'string') return fail(home);
+  if (!home.did.includes('slide')) return fail('There is no slide there yet');
+  if (!dryRun) sim.events.push({ kind: 'homeSlide', id, info: { by, foot: foot ? 1 : 0 } });
   return ok(0);
 }
 
@@ -239,7 +233,7 @@ export function repairHomes(s: SimState): void {
       if (!whole(t.room, 0, HOME_ROOMS.length - 1) || !whole(t.turn, 0, 3)) continue;
       if (!Number.isInteger(t.x) || !Number.isInteger(t.z)) continue;
       const { n, kind, room, x, z, turn } = t;
-      if (!roomFor(home, room, k) || !fitsThere(room, k, { x, z, turn }, things)) continue;
+      if (!roomFor(home.things, room, k) || !fitsThere(room, k, { x, z, turn }, things)) continue;
       things.push({ n, kind, room, x, z, turn });
     }
     home.next = 1 + things.reduce((m, t) => Math.max(m, t.n), whole(o.next, 1, 2e9) ? o.next - 1 : 0);

@@ -24,6 +24,22 @@ const bundle = await build({
     jsxImportSource: 'preact',
     // (The styles are put into the page below.)
     loader: { '.css': 'empty' },
+    // (`?inline`, as the game's own build has it.)
+    plugins: [
+      {
+        name: 'inline',
+        setup(b) {
+          b.onResolve({ filter: /\?inline$/ }, (a) => ({
+            path: join(a.resolveDir, a.path.slice(0, -7)),
+            namespace: 'inline',
+          }));
+          b.onLoad({ filter: /.*/, namespace: 'inline' }, (a) => ({
+            contents: readFileSync(a.path),
+            loader: 'dataurl',
+          }));
+        },
+      },
+    ],
   },
 });
 const css = ['tokens', 'inside', 'furnish'].map((f) =>
@@ -117,7 +133,6 @@ console.log(
       log: window.trial.log.join(' '),
       things: window.trial.things(),
       remake: window.trial.spent.remake.map((v) => Math.round(v)),
-      pictures: Math.round(window.trial.pictures),
       stats: window.trial.view.stats,
     })),
     null,

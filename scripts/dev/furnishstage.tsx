@@ -4,7 +4,6 @@
 import { render } from 'preact';
 import type { HomeThing } from '../../src/data/homeThings';
 import { NEW } from '../../src/home/arrange';
-import { nextPictures, pictureOf } from '../../src/home/pictures';
 import { furnished, homeRecipe } from '../../src/home/rooms';
 import { buildRoom } from '../../src/inside/recipe';
 import type { When } from '../../src/inside/sky';
@@ -67,7 +66,7 @@ const host: FurnishRoom = {
   view,
   arranger: null,
   money: full ? 90_000 : 9_000,
-  picture: pictureOf,
+  whyNot: (k) => (k.cost > (full ? 90_000 : 9_000) ? 'Not enough money for that yet.' : null),
   fit: (w, h, free) => view.resize(w, h, free),
   end: () => void log.push('done'),
   room: up ? 1 : 0,
@@ -76,7 +75,9 @@ const host: FurnishRoom = {
     const t0 = performance.now();
     const made = furnished(base, host.room, more ? [...things, more] : things);
     piece = made.piece;
-    view.show(buildRoom(made.recipe, { loose: true }), !!view.room);
+    const built = buildRoom(made.recipe, { loose: true });
+    // (Nothing in here is on that goes off again: which toy was which is the game's to know, `HomeRoom`.)
+    view.show(built, view.room ? built.toys.map((_, i) => i) : null);
     spent.remake.push(performance.now() - t0);
   },
   moverOf: (n) => view.room?.loose?.[piece.get(n) ?? -1]?.mover ?? -1,
@@ -103,9 +104,6 @@ const host: FurnishRoom = {
 const when = (w: When) => view.setWhen(w);
 view.resize(innerWidth, innerHeight, { x: 0, y: 0, w: innerWidth, h: innerHeight });
 view.setWhen({ hour: 15, season: 'summer', weather: 'clear' });
-const t0 = performance.now();
-while (nextPictures(view)) continue;
-const pictures = performance.now() - t0;
 view.show(buildRoom(furnished(base, host.room, things).recipe, { loose: true }));
 host.remake();
 view.setPose({ yaw: 0.2, tilt: 0.86, near: 1 });
@@ -127,7 +125,6 @@ Object.assign(window, {
     when,
     log,
     spent,
-    pictures,
     things: () => things,
     at: (n: number) => {
       const box = view.boxOf(host.moverOf(n))!;

@@ -18,6 +18,8 @@ import { parkMay } from './roomForPark';
 const TOLD = { key: 'citybloom.mayorhouse', most: 60 };
 /** How long "Somebody is at the door" stays to be pressed (ms). */
 const RINGS = 20_000;
+/** A friend's splash is heard from so far off (m). */
+const HEARD = 170;
 
 export class HomeClient {
   /** The town has a house for its mayor, and says so: until they have looked where, or said later. */
@@ -114,6 +116,7 @@ export class HomeClient {
   /** What the sim says has happened to it. */
   heard(events: NonNullable<FrameDiff['events']>): void {
     for (const e of events) {
+      if (e.kind === 'homeSlide') this.friendSlides(Number(e.info?.by) || 0, e.info?.foot === 1);
       if (e.kind !== 'homeDone' && e.kind !== 'homeBell') continue;
       const c = this.game.world.civics.get(e.id);
       const at = c && { x: c.x, z: c.z };
@@ -174,12 +177,26 @@ export class HomeClient {
     const part = HOME_PART.here;
     if (part) controller.setPose(part.overGarden(c, controller.goal), false);
     const shirt = myColour(game.mates.line?.color);
-    const go = () =>
-      game.renderer.home.effects?.slide(shirt, (pond) => {
-        game.audio?.play(pond ? 'splash' : 'click');
-      });
+    const go = () => {
+      game.renderer.home.effects?.slide(shirt, (pond) => game.audio?.play(pond ? 'splash' : 'click'));
+      this.tell(id);
+    };
     // (Once the room has faded out, and the camera is on its way.)
     setTimeout(go, game.lessMotion ? 0 : 650);
+  }
+
+  /** Friends see it as well, from the map or from the street. */
+  private tell(civic: number, foot?: true): void {
+    if (this.game.net) void this.game.dispatch({ type: 'slideDown', civic, ...(foot ? { foot } : {}) });
+  }
+  /** A friend is on it. (On foot they are there to be seen already, and only the splash is wanting.) */
+  private friendSlides(by: number, foot: boolean): void {
+    const { game } = this;
+    if (!game.net || by === game.net.session.you) return;
+    const landed = (pond: boolean, off: number) => {
+      if (pond && off < HEARD) game.audio?.play('splash');
+    };
+    game.renderer.home.effects?.slide(this.colourOf(by), landed, foot);
   }
 
   /** For the street, as they come out: the way down, if that is how they left. Asked once. */
@@ -189,6 +206,7 @@ export class HomeClient {
     const part = HOME_PART.here;
     if (!c?.home || !part) return null;
     const ride = new part.Ride({ x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) }, c.home);
+    this.tell(c.id, true);
     return { ride, landed: () => this.game.renderer.home.effects?.landed() };
   }
 }

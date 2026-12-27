@@ -17,7 +17,7 @@ export interface HomeView {
     home: NonNullable<CivicData['home']>;
   } | null;
   /** What is drawn about it: ducks, those with a hat on, somebody on the slide, drops of water. Null: its part isn't here. */
-  shown: { ducks: number; hats: number; rider: boolean; drops: number } | null;
+  shown: { ducks: number; hats: number; rider: boolean; riders: number; drops: number } | null;
 }
 
 export function homeView(game: Game): HomeView {

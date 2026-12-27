@@ -1,22 +1,24 @@
-import { HOME_KIND, type HomeThing } from '../data/homeThings';
+import { HOME_KIND, ROOM_FULL, roomFor, type HomeKind, type HomeThing } from '../data/homeThings';
 import type { Game } from '../game';
+import { carriedOver, type Carried } from '../inside/carried';
 import { openSite, type Opened, type Site } from '../inside/site';
-import type { RoomRecipe } from '../inside/recipe';
+import type { Built, RoomRecipe } from '../inside/recipe';
 import type { RoomSound } from '../inside/sounds';
 import type { Rect, RoomView } from '../inside/view';
 import type { Command, CommandResult } from '../sim/commands';
 import type { CivicData } from '../sim/protocol';
 import type { FurnishRoom } from '../ui/home/Furnish';
 import { NEW, type Arranger } from './arrange';
-import { nextPictures, pictureOf } from './pictures';
 import { furnished, homeRecipe } from './rooms';
 import type { Stand } from './settle';
 
 /** What of the room's screen a room of the mayor's house works on (`RoomStage`). */
 export interface HomeStage {
   readonly view: RoomView | null;
-  /** The room is another now: what is drawn, walked on and tapped. */
-  redo(opened: Opened): void;
+  /** The room is another now: what is drawn, walked on and tapped. `was`: what of it was there before. */
+  redo(opened: Opened, was: Carried): void;
+  /** The player's hands and feet rest. */
+  rest(): void;
   play(sound: RoomSound, note?: number): void;
   /** The picture has its usual place on the screen again. */
   refit(): void;
@@ -41,9 +43,12 @@ export class HomeRoom implements FurnishRoom {
   private waiting = 0;
   /** The last number given to something that has only just been bought. */
   private fresh = -10;
+  /** The room as it was last made: its recipe's piece for each thing, and how many of its pieces are nobody's. */
   private piece = new Map<number, number>();
+  private own = 0;
+  private built: Built | null = null;
+  private did = '';
   private slid = false;
-  private rest = 0;
 
   constructor(
     private readonly game: Game,
@@ -64,10 +69,15 @@ export class HomeRoom implements FurnishRoom {
   /** The room as it is, with `more` in it that nobody has bought yet. */
   open(more?: HomeThing | null): Opened {
     const { home } = this.site;
-    const empty = homeRecipe(this.base, this.room, this.now?.did ?? [], home!.shelf);
+    const did = this.now?.did ?? [];
+    const empty = homeRecipe(this.base, this.room, did, home!.shelf);
     const { recipe, piece } = furnished(empty, this.room, more ? [...this.mine, more] : this.mine);
     this.piece = piece;
-    return openSite(this.site, recipe, true);
+    this.own = empty.pieces.length;
+    this.did = did.join();
+    const opened = openSite(this.site, recipe, true);
+    this.built = opened.built;
+    return opened;
   }
 
   /** May this player move things about? (Whoever only looks at the city can't.) */
@@ -78,20 +88,29 @@ export class HomeRoom implements FurnishRoom {
     const { world } = this.game;
     return world.options.sandbox ? null : world.stats.treasury;
   }
-  picture(kind: string): string | undefined {
-    return pictureOf(kind);
+  /** Why one of these can't be bought, or null. */
+  whyNot(k: HomeKind): string | null {
+    const { money } = this;
+    if (money !== null && money < k.cost) return 'Not enough money for that yet.';
+    return roomFor(this.mine, this.room, k) ? null : `${ROOM_FULL}.`;
   }
 
   /** Every frame: has the city got other things in here by now? */
   look(): void {
     const { now } = this;
-    if (now === this.last || this.waiting || this.arranger?.busy) return;
-    const was = JSON.stringify([this.last?.things, this.last?.did]);
+    if (now === this.last || this.waiting) return;
     this.last = now;
-    if (was === JSON.stringify([now?.things, now?.did])) return;
+    const was = this.mine;
     this.mine = [...(now?.things ?? [])];
-    this.remake();
+    // (What this player has done comes back from the city: it is shown already.)
+    if (this.inHere(was) === this.inHere(this.mine) && this.did === (now?.did ?? []).join()) return;
+    if (this.arranger) this.arranger.others();
+    else this.remake();
     this.stage.notify();
+  }
+  private inHere(things: readonly HomeThing[]): string {
+    const here = things.filter((t) => t.room === this.room).sort((a, b) => a.n - b.n);
+    return here.map(({ n, kind, x, z, turn }) => [n, kind, x, z, turn].join()).join(';');
   }
 
   /** For the tests: what stands in here, and where on the canvas. */
@@ -112,13 +131,13 @@ export class HomeRoom implements FurnishRoom {
   begin(): void {
     const { view } = this;
     this.arranging = true;
-    this.stage.redo(this.open());
+    this.stage.rest();
     view.setPose({ yaw: 0.2, tilt: 0.86, near: 1 });
     this.stage.notify();
   }
   end(): void {
     this.arranging = false;
-    this.stage.redo(this.open());
+    this.remake();
     this.stage.refit();
     this.stage.notify();
   }
@@ -128,14 +147,6 @@ export class HomeRoom implements FurnishRoom {
   }
   frame(dt: number): void {
     this.look();
-    // (The tray's pictures, a few at a time, between two pictures of the room and while no thumb is at work.)
-    if ((this.rest += dt) > 0.12 && this.arranger && !this.arranger.busy) {
-      this.rest = 0;
-      if (nextPictures(this.view)) {
-        this.remake();
-        this.stage.notify();
-      }
-    }
     this.arranger?.frame(dt);
   }
 
@@ -148,7 +159,13 @@ export class HomeRoom implements FurnishRoom {
     return this.mine;
   }
   remake(more?: HomeThing | null): void {
-    this.stage.redo(this.open(more));
+    const { piece, own, built } = this;
+    const opened = this.open(more);
+    if (!built) return;
+    // Which piece each one was: the room's own by their order, the things by their numbers.
+    const pieces = opened.recipe.pieces.map((_, i) => (i < own && i < this.own ? i : -1));
+    for (const [n, i] of this.piece) pieces[i] = piece.get(n) ?? -1;
+    this.stage.redo(opened, carriedOver(built, opened.built, pieces));
   }
   moverOf(n: number): number {
     return this.view.room?.loose?.[this.piece.get(n) ?? -1]?.mover ?? -1;

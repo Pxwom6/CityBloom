@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useReducer, useRef } from 'preact/hooks';
 import { HOME_KINDS, type HomeKind } from '../../data/homeThings';
 import { Arranger, type ArrangeHost } from '../../home/arrange';
+import sheet from '../../home/tray.webp?inline';
+import { pictureAt, sheetOf } from '../../home/trayPlaces';
 import type { Rect } from '../../inside/view';
 
 /**
@@ -16,7 +18,6 @@ export interface FurnishRoom extends ArrangeHost {
   arranger: Arranger | null;
   /** What there is to spend, or null where nothing is counted. */
   readonly money: number | null;
-  picture(kind: string): string | undefined;
   /** Where on the screen the room may be, beside the tray. */
   fit(w: number, h: number, free: Rect): void;
   end(): void;
@@ -60,18 +61,23 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
     const down = (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && e.button) return;
       el.setPointerCapture(e.pointerId);
+      // (The first finger on the glass: whatever the last one was doing, it is gone.)
+      if (e.isPrimary) arranger.lost();
       arranger.press(e.pointerId, ...at(e), e.pointerType !== 'mouse');
     };
     // (Told of by the window: a thing dragged out of the tray began on a button there.)
     const move = (e: PointerEvent) =>
       arranger.moved(e.pointerId, ...at(e), !!arranger.carrying && overTray(e));
     const up = (e: PointerEvent) => arranger.released(e.pointerId, e.type === 'pointercancel');
+    const hidden = () => document.hidden && arranger.lost();
     el.addEventListener('pointerdown', down);
+    document.addEventListener('visibilitychange', hidden);
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
     window.addEventListener('pointercancel', up);
     return () => {
       el.removeEventListener('pointerdown', down);
+      document.removeEventListener('visibilitychange', hidden);
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
       window.removeEventListener('pointercancel', up);
@@ -81,16 +87,24 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
     };
   }, [arranger]);
 
-  const { carrying, over, hand } = arranger;
+  const { carrying, over, hand, note } = arranger;
   const have = host.money;
   return (
     <div class="fur" data-testid="furnish">
+      <style>{`.fur-tile i{${sheetOf(sheet)}}`}</style>
       <div class="fur-pad" ref={pad} data-testid="furnish-pad" />
       <div class="fur-top">
-        {hand && !carrying && (
-          <p class="fur-hand" data-testid="furnish-hand">
-            <b>{hand.name}</b> Tap to turn it, drag to move it.
+        {note ? (
+          <p class="fur-hand" data-testid="furnish-note" role="status">
+            <b>{note}</b>
           </p>
+        ) : (
+          hand &&
+          !carrying && (
+            <p class="fur-hand" data-testid="furnish-hand">
+              <b>{hand.name}</b> Drag it, or tap where it goes. Tap it to turn it.
+            </p>
+          )
         )}
       </div>
       <button class="fur-done" data-testid="furnish-done" ref={done} onClick={() => host.end()}>
@@ -119,14 +133,7 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
         ) : null}
         <ul aria-hidden={!!carrying}>
           {HOME_KINDS.filter((k) => !k.old).map((k) => (
-            <Tile
-              key={k.id}
-              kind={k}
-              arranger={arranger}
-              pad={pad}
-              picture={host.picture(k.id)}
-              dear={have !== null && have < k.cost}
-            />
+            <Tile key={k.id} kind={k} arranger={arranger} pad={pad} dear={!!host.whyNot(k)} />
           ))}
         </ul>
       </div>
@@ -144,6 +151,7 @@ const bound = (h: ArrangeHost): Omit<ArrangeHost, 'changed'> => ({
   move: (n, to) => h.move(n, to),
   buy: (k, at) => h.buy(k, at),
   sell: (n) => h.sell(n),
+  whyNot: (k) => h.whyNot(k),
   play: (s, n) => h.play(s, n),
 });
 
@@ -151,7 +159,6 @@ function Tile(p: {
   kind: HomeKind;
   arranger: Arranger;
   pad: { current: HTMLDivElement | null };
-  picture?: string;
   dear: boolean;
 }) {
   const from = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -186,11 +193,11 @@ function Tile(p: {
         onPointerUp={() => (from.current = null)}
         onPointerCancel={() => (from.current = null)}
         onClick={() => {
-          if (took.current || dear) return;
-          arranger.bring(kind, null);
+          // (Of what can't be had it says why.)
+          if (!took.current) arranger.bring(kind, null);
         }}
       >
-        {p.picture ? <img src={p.picture} alt="" draggable={false} /> : <i />}
+        <i style={pictureAt(kind.id)} />
         <b>{kind.name}</b>
         <span>{dollars(kind.cost)}</span>
       </button>

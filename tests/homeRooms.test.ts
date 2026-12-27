@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera } from 'three';
+import { describe, expect, it, vi } from 'vitest';
 import { checkRoom } from '../scripts/lib/roomCheck';
 import { DISASTER_KINDS } from '../src/sim/systems/disasters';
 import {
@@ -21,7 +22,9 @@ import down from '../src/models/recipes/inside/town/mayorhouse';
 import up from '../src/models/recipes/inside/town/mayorhouse-2';
 import { JARS } from '../src/models/recipes/inside/town/_home';
 import { Pond } from '../src/render/home/ducks';
+import { HomeEffects } from '../src/render/home/show';
 import { leant } from '../src/render/leaning';
+import type { CivicData } from '../src/sim/protocol';
 import type { HomeShelf } from '../src/sim/systems/home';
 
 /** The mayor's rooms, what a thumb puts into them, and the garden (docs/plans/mayors-house.md). */
@@ -164,6 +167,53 @@ describe('the garden', () => {
       if (wet) expect(off).toBeLessThan(0.75);
       expect(far).toBeGreaterThan(SLIDE.out);
     }
+  });
+
+  it('one after the other on the slide, whoever they are; and nobody who was to come down while nobody looked', () => {
+    const show = new HomeEffects(() => '#ff0000');
+    const house = {
+      ...{ id: 1, def: 'mayorhouse', x: 0, y: 0, z: 0, angle: 0, side: 1 },
+      home: { did: ['slide', 'pond'], straight: 0, things: [], ducks: [] },
+    } as unknown as CivicData;
+    show.look(house);
+    const camera = new PerspectiveCamera();
+    camera.position.set(20, 30, 20);
+    let time = 0;
+    const run = (seconds: number, each: () => void = () => undefined) => {
+      for (let k = 0; k < seconds * 60; k++) {
+        show.update({ camera, time: (time += 1 / 60) } as never);
+        each();
+      }
+    };
+    run(0.1);
+    const splashes: number[] = [];
+    const landed = (pond: boolean, off: number) => {
+      expect([pond, off < 60]).toEqual([true, true]);
+      splashes.push(time);
+    };
+    for (let k = 0; k < 6; k++) show.slide('#00ff00', landed);
+    show.slide('#0000ff', landed, true);
+    expect(show.state.riders).toBe(4);
+    let most = 0;
+    run(9, () => (most = Math.max(most, show.state.drops)));
+    // (Six at once: four of them go, never two in one place.)
+    expect(splashes).toHaveLength(4);
+    for (let k = 1; k < 4; k++) expect(splashes[k]! - splashes[k - 1]!).toBeGreaterThan(0.7);
+    expect(most).toBeGreaterThan(10);
+    expect(show.state.riders).toBe(0);
+    // A friend on foot is drawn already: of them there is the splash.
+    show.slide('#0000ff', landed, true);
+    run(0.5);
+    expect(show.state.riders).toBe(0);
+    run(4);
+    expect(splashes).toHaveLength(5);
+    // Told of while the page was in a room: by the time they are out, it is over.
+    const now = vi.spyOn(performance, 'now').mockReturnValue(performance.now());
+    show.slide('#00ff00', landed);
+    now.mockReturnValue(performance.now() + 3_000);
+    run(4);
+    now.mockRestore();
+    expect(splashes).toHaveLength(5);
   });
 
   it('whoever stands in the pond is in it to the knees, and nobody else is', () => {

@@ -1,6 +1,7 @@
 import type { Game } from '../../game';
 import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
+import { samePlace, type Carried } from '../../inside/carried';
 import { blocked } from '../../inside/ground';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
@@ -368,33 +369,51 @@ export class RoomStage {
     get view() {
       return s.view;
     },
-    redo: (opened: Opened) => s.redo(opened),
+    redo: (opened: Opened, was: Carried) => s.redo(opened, was),
     play: (name: RoomSound, note = 0) => s.sound(name, note),
     refit: () => s.refit(),
+    rest: () => s.rest(),
     notify: () => s.notify(),
   }))(this);
 
-  /** The same room with something else in it, or somewhere else: whoever is in it stays where they are. */
-  private redo(opened: Opened): void {
-    const { site, walker, view } = this;
-    if (!site || !walker) return;
+  /**
+   * The same room with something else in it, or somewhere else: whoever is in it stays where they are, and what is on stays
+   * on, and a chair that is moved takes whoever sits on it along.
+   */
+  private redo(opened: Opened, was: Carried): void {
+    const { walker, view, said } = this;
+    if (!this.site || !walker || !this.opened) return;
+    const now = (toy: number) => was.toys.indexOf(toy);
+    const { places } = this.opened.ground;
+    const seat = this.seat === null ? -1 : samePlace(opened.ground.places, places, this.seat, was);
+    if (seat < 0) this.getUp();
     this.opened = opened;
     this.floor = new RoomPlace(opened.ground);
     this.crowd = new Crowd(opened.ground, opened.cast, this.calm);
+    const under = [...this.on].map(now).filter((i) => i >= 0);
     this.on.clear();
-    this.due = [];
-    this.seat = this.sitAt = this.hand = this.said = null;
-    this.stroll = null;
+    for (const i of under) this.on.add(i);
+    this.due = this.due.map((d) => ({ ...d, toy: now(d.toy) })).filter((d) => d.toy >= 0);
+    if (said && 'toy' in said.over) {
+      const toy = now(said.over.toy);
+      this.said = toy < 0 ? null : { ...said, over: { toy } };
+    }
+    this.sitAt = this.hand = this.stroll = null;
     this.used.forget();
-    view?.show(opened.built, true);
+    this.seat = seat < 0 ? null : seat;
+    view?.show(opened.built, was.toys);
+    this.company?.refurnished(opened, was.toys);
     if (this.home?.arranging) return;
     // (Something stands where they stood: they are on the mat again.)
     if (blocked(opened.ground, walker.x, walker.z, walker.y, BODY.r)) {
       const { start } = opened.ground;
       Object.assign(walker, { x: start.x, z: start.z, vx: 0, vz: 0 });
     }
-    this.part();
-    this.gather(site.door);
+  }
+  /** Things are about to be put about: nobody is on their way anywhere, and nothing is in reach. */
+  private rest(): void {
+    this.stroll = this.sitAt = this.hand = this.said = null;
+    this.controls.release();
   }
   private refit(): void {
     this.near = 0;
@@ -411,8 +430,7 @@ export class RoomStage {
     const room = 'building' in door ? ([0, door.building, n] as const) : ([1, door.civic, n] as const);
     const ear: CompanyEar = {
       toy: (i, on, ago, nth) => {
-        // (Things are being put about in here, or a friend's room has something more in it than ours, for a moment.)
-        if (this.home?.arranging || !this.opened!.built.toys[i]) return;
+        if (!this.opened!.built.toys[i]) return;
         this.view!.set(i, on, ago);
         this.heard(i, on, ago, nth);
         // (The two of us have done it: that is said on both pages.)

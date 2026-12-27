@@ -9,7 +9,7 @@ import { middleOf, settle, type Stand } from './settle';
  * Furnishing by thumb (docs/plans/mayors-house.md): what a finger on the room's picture does while it is being furnished.
  * A thing that is dragged comes off the floor and goes with the finger; under it lies the place where it will stand,
  * which is always one it fits. A tap turns it. Whatever was touched last is in hand: a drag on the bare floor moves that,
- * so that no thumb has to reach across the phone.
+ * so that no thumb has to reach across the phone, and a tap there sends it to that spot, for a thumb that would rather tap.
  */
 
 export interface ArrangeHost {
@@ -25,6 +25,8 @@ export interface ArrangeHost {
   move(n: number, to: Stand): void;
   buy(kind: string, at: Stand): void;
   sell(n: number): void;
+  /** Why one of these can't be bought just now, or null. */
+  whyNot(kind: HomeKind): string | null;
   play(sound: RoomSound, note?: number): void;
   /** Something is in hand, or no longer; or over the tray, where it is sold. */
   changed(): void;
@@ -36,8 +38,14 @@ const REACH = { mouse: 4, touch: 20 };
 /** How high something is carried (m), and how it swings behind the thumb. */
 const CARRY = 0.34;
 const SWING = 0.055;
+/** How far beyond its walls a spot of the floor is still in the room (m); how long a word stays (s). */
+const BESIDE = 0.35;
+const NOTE = 2.8;
 /** Nobody has bought it yet. */
 export const NEW = -2;
+
+const standOf = ({ x, z, turn }: Stand): Stand => ({ x, z, turn });
+const sameStand = (a: Stand, b: Stand): boolean => a.x === b.x && a.z === b.z && a.turn === b.turn;
 
 /** Something that isn't where it stands: carried, turning, or on its way down. */
 interface Loose {
@@ -79,6 +87,9 @@ export class Arranger {
   picked: number | null = null;
   /** What is carried is over the tray: let go, and it is sold (or, not yet bought, put back). */
   over = false;
+  /** A word about what has just not happened, for a moment. */
+  note: string | null = null;
+  private noted = 0;
   private loose: Loose | null = null;
   private finger: Finger | null = null;
   private readonly mark: Mesh<PlaneGeometry, ShaderMaterial>;
@@ -119,6 +130,13 @@ export class Arranger {
     this.host.view.over.remove(this.mark);
     this.mark.geometry.dispose();
     this.mark.material.dispose();
+  }
+
+  private say(words: string): void {
+    this.note = words;
+    this.noted = NOTE;
+    this.host.play('thump');
+    this.host.changed();
   }
 
   private thing(n: number | null): HomeThing | null {
@@ -170,14 +188,28 @@ export class Arranger {
     this.finger = null;
     if (f.as === 'carry') return this.letGo(cancelled);
     if (f.as !== 'wait' || cancelled) return;
-    if (f.on === null) {
-      if (this.picked !== null) this.host.play('swish');
-      this.picked = null;
-      this.host.changed();
-      return;
+    // (It may have been sold while the finger was on it; and a rug is floor to whatever is in hand, unless that is a rug.)
+    const flat = (n: number | null) => !!HOME_KIND.get(this.thing(n)?.kind ?? '')?.flat;
+    const floor = flat(f.on) && !!this.thing(this.picked) && !flat(this.picked);
+    if (this.thing(f.on) && !floor) {
+      this.picked = f.on;
+      return this.turnIt();
     }
-    this.picked = f.on;
-    this.turnIt();
+    const at = this.host.view.floorAt(f.x, f.y);
+    if (at && this.picked !== null && this.inside(at)) return this.sendTo({ x: at[0], z: at[1] });
+    if (this.picked !== null) this.host.play('swish');
+    this.picked = null;
+    this.host.changed();
+  }
+
+  /** No finger is there any more, whatever became of it (a call came, or the page went away): nothing has happened. */
+  lost(): void {
+    if (this.finger) this.released(this.finger.id, true);
+  }
+
+  private inside([x, z]: readonly [number, number]): boolean {
+    const r = HOME_ROOMS[this.host.room]!;
+    return Math.abs(x) < r.w / HU / 2 + BESIDE && Math.abs(z) < r.d / HU / 2 + BESIDE;
   }
 
   /** The thing under a finger: the one a line of sight meets first, or the nearest that is a finger's width away. */
@@ -258,19 +290,78 @@ export class Arranger {
 
   private letGo(cancelled: boolean): void {
     const l = this.loose;
-    if (!l) return;
+    const { over } = this;
+    this.over = false;
+    if (!l) return this.host.changed();
     l.carried = false;
-    if (this.over || (cancelled && l.n === NEW)) {
-      this.over = false;
+    if ((over && !cancelled) || (cancelled && l.n === NEW)) {
       this.loose = null;
       this.picked = null;
       if (l.n === NEW) this.host.remake();
       else this.host.sell(l.n);
       return this.host.changed();
     }
-    if (cancelled) l.to = l.from;
+    // (Where the city has it: it may have been on its way there when the thumb took it up again.)
+    const is = this.thing(l.n);
+    if (cancelled && is) l.to = standOf(is);
     if (l.n === NEW) this.host.buy(l.kind.id, l.to);
-    else if (l.to !== l.from) this.host.move(l.n, l.to);
+    else if (is && !sameStand(is, l.to)) this.host.move(l.n, l.to);
+    this.host.changed();
+  }
+
+  /** What is in hand goes to a spot of the floor by itself, with a hop. */
+  private sendTo(spot: { x: number; z: number }): void {
+    this.land();
+    const t = this.thing(this.picked);
+    const kind = t && HOME_KIND.get(t.kind);
+    if (!t || !kind) return;
+    const { room } = this.host;
+    const to = settle(room, kind, spot, t.turn, this.host.things(), { but: t.n, last: t });
+    this.loose = this.off(t.n, kind, t, middleOf(room, kind, t));
+    const goes = to && !sameStand(t, to);
+    this.loose.vy = goes ? 2.8 : 1.4;
+    if (goes) {
+      this.loose.to = to;
+      this.host.move(t.n, to);
+    }
+    this.host.play(goes ? 'pop' : 'thump');
+    this.host.changed();
+  }
+
+  /**
+   * Somebody else has bought, moved or sold something in here (or what was wanted was not to be had): the picture is made
+   * again of what there is, and what is in the air stays there, if nobody has sold it.
+   */
+  others(): void {
+    const l = this.loose;
+    if (this.picked !== NEW && !this.thing(this.picked)) {
+      if (this.picked !== null && this.finger) this.say('Somebody has sold it.');
+      this.picked = null;
+    }
+    const is = l && this.thing(l.n);
+    if (!l || (l.n !== NEW && !is)) {
+      this.loose = null;
+      this.over = false;
+      if (this.finger?.as === 'carry') this.finger.as = 'none';
+      this.host.view.lifted.clear();
+      this.host.remake();
+      return this.host.changed();
+    }
+    if (is) {
+      l.from = standOf(is);
+      if (!l.carried) l.to = l.from;
+    }
+    const { kind } = l;
+    this.host.remake(l.n === NEW ? { n: NEW, kind: kind.id, room: this.host.room, ...l.from } : null);
+    this.host.view.liftShade(this.host.moverOf(l.n));
+    // (Something may stand by now where it was going to.)
+    if (l.carried) {
+      const to = settle(this.host.room, kind, this.wish, l.to.turn, this.host.things(), {
+        but: l.n,
+        last: l.to,
+      });
+      if (to) l.to = to;
+    }
     this.host.changed();
   }
 
@@ -294,14 +385,20 @@ export class Arranger {
   /** Something out of the tray, at a finger or (none) in the middle of the room: it is bought when it is let go of. */
   bring(kind: HomeKind, finger: { id: number; x: number; y: number } | null): boolean {
     const { view, room } = this.host;
+    const no = this.host.whyNot(kind);
+    if (no) {
+      this.say(no);
+      return false;
+    }
     this.land();
     const at = finger && view.floorAt(finger.x, finger.y);
     const spot = at ? { x: at[0], z: at[1] } : { x: 0, z: 0 };
     const to = settle(room, kind, spot, 0, this.host.things());
     if (!to) {
-      this.host.play('thump');
+      this.say('There’s no room for that in here.');
       return false;
     }
+    this.note = null;
     this.host.remake({ n: NEW, kind: kind.id, room, ...to });
     const l = (this.loose = this.off(NEW, kind, to, finger ? spot : middleOf(room, kind, to)));
     this.picked = NEW;
@@ -324,8 +421,10 @@ export class Arranger {
   bought(n: number | null, was = NEW): void {
     if (this.picked === was) this.picked = n;
     if (this.loose?.n === was) {
-      if (n === null) this.loose = null;
-      else this.loose.n = n;
+      if (n === null) {
+        this.loose = null;
+        this.over = false;
+      } else this.loose.n = n;
     }
     if (n === null) {
       this.host.view.lifted.clear();
@@ -345,6 +444,10 @@ export class Arranger {
   // ---- a frame
 
   frame(dt: number): void {
+    if (this.note && (this.noted -= dt) <= 0) {
+      this.note = null;
+      this.host.changed();
+    }
     const l = this.loose;
     const { view, room } = this.host;
     const t = l ? null : this.thing(this.picked);

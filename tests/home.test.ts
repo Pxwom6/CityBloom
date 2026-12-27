@@ -244,6 +244,21 @@ describe('what becomes of it', () => {
     expect(sim.events.filter((e) => e.kind === 'homeBell').map((e) => e.info!.first)).toEqual([1, 0, 1, 0]);
   });
 
+  it('whoever goes down the slide is seen by everybody, once there is one, and the city is as it was', () => {
+    const { sim, id } = housed();
+    const slide: Command = { type: 'slideDown', civic: id };
+    expect(why(sim, slide)).toBe('There is no slide there yet');
+    must(sim, { type: 'homeDo', civic: id, work: 'slide' });
+    sim.shared = true;
+    sim.events.length = 0;
+    const was = checksum(sim);
+    must(sim, slide, 2);
+    must(sim, { ...slide, foot: true }, 3);
+    expect(checksum(sim)).toBe(was);
+    const seen = sim.events.filter((e) => e.kind === 'homeSlide').map((e) => e.info);
+    expect(seen).toEqual([{ by: 2, foot: 0 }, { by: 3, foot: 1 }]); // prettier-ignore
+  });
+
   it('is saved, and plays on to the same city', () => {
     const { sim, id } = housed();
     must(sim, { type: 'homeDo', civic: id, work: 'slide' });

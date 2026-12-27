@@ -273,6 +273,10 @@ const CHECKS: Record<CommandType, Check> = {
   },
   homeSell: (c) => (isInt(c.civic) && isInt(c.n) ? { type: 'homeSell', civic: c.civic, n: c.n } : BAD),
   ringBell: (c) => (isInt(c.civic) ? { type: 'ringBell', civic: c.civic } : BAD),
+  slideDown: (c) =>
+    isInt(c.civic) && (c.foot === undefined || isBool(c.foot))
+      ? { type: 'slideDown', civic: c.civic, ...(c.foot ? { foot: true } : {}) }
+      : BAD,
   // `size` and `heading` are for tests and never come from a player's tools: they're left out.
   disaster: (c) => {
     const at = vec(c.at);

@@ -71,6 +71,14 @@ export class Toybox {
     });
   }
 
+  /** The same things in a room something was moved in (`was`: each one's number in `from`, −1: new): nothing is forgotten. */
+  carry(from: Toybox, was: readonly number[]): void {
+    was.forEach((w, i) => {
+      const h = from.had.get(w);
+      if (h) this.had.set(i, h);
+    });
+  }
+
   /** This player has touched one, and it is on now, or off. */
   touched(i: number, on: boolean, now: number): void {
     const n = Math.min(ROOM_TOYS.touches, (this.had.get(i)?.n ?? 0) + 1);

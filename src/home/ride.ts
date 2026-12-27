@@ -47,6 +47,10 @@ export class Ride {
   get heading(): number {
     return -this.lot.yaw;
   }
+  /** How long they have been at it (s). */
+  get time(): number {
+    return this.t;
+  }
   get done(): boolean {
     return this.t >= T.ready + T.down + T.fly + T.sits;
   }

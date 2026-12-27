@@ -51,6 +51,24 @@ interface Drop {
   dust: boolean;
 }
 
+/** So many can be on the slide at once, and so far apart (s): what comes after that is let go. */
+const RIDERS = 4;
+const APART = 0.75;
+/** Nobody has looked for so long (ms): whoever was to come down then has done so. */
+const STALE = 2500;
+
+interface Rider {
+  ride: Ride;
+  shirt: Color;
+  /** Still to wait at the top (s); how long they have been down; and when they were told of (page clock, ms). */
+  wait: number;
+  after: number;
+  at: number;
+  begun: boolean;
+  /** Somebody who is drawn already: a friend on foot. */
+  foot: boolean;
+}
+
 export class HomeEffects {
   readonly group = new Group();
   quality: Quality = 'high';
@@ -61,10 +79,12 @@ export class HomeEffects {
   private readonly bits: InstancedMesh;
   private readonly hats: InstancedMesh;
   private readonly spray: InstancedMesh;
-  private readonly crowd = new Crowd(1, 0);
+  private readonly crowd = new Crowd(RIDERS, 0);
   private drops: Drop[] = [];
-  /** Somebody seen from the map on their way down, and what they have on. */
-  private rider: { ride: Ride; shirt: Color; after: number } | null = null;
+  /** Whoever is on their way down, the first of them first, and what they have on. */
+  private riders: Rider[] = [];
+  /** How far off the camera is (m). */
+  private off = Infinity;
   private time = 0;
   private straight = 0;
   private asked = true;
@@ -112,17 +132,20 @@ export class HomeEffects {
 
   // ---- what happens
 
-  /** Somebody comes down the slide, seen from the map; `landed`: when they do. */
-  slide(shirt: string, landed: (pond: boolean) => void): void {
+  /** Somebody comes down the slide, seen from the map; `landed`: when they do, and how far off that is. */
+  slide(shirt: string, landed: (pond: boolean, off: number) => void, foot = false): void {
+    const { riders } = this;
     const home = this.house?.home;
-    if (!home) return;
+    if (!home || riders.length >= RIDERS) return;
     if (this.asked) this.again();
     const ride = new Ride(this.lot!, home);
     ride.onLand = () => {
       this.landed();
-      landed(home.did.includes('pond'));
+      landed(home.did.includes('pond'), this.off);
     };
-    this.rider = { ride, shirt: new Color(shirt), after: 0 };
+    // (Never two on one spot: the next waits till the last one is on their way.)
+    const wait = foot ? 0 : Math.max(0, ...riders.map((r) => (r.foot ? 0 : APART + r.wait - r.ride.time)));
+    riders.push({ ride, shirt: new Color(shirt), wait, after: 0, at: performance.now(), begun: false, foot });
   }
 
   /** Somebody has come down off the slide, whoever drew them: a splash, or some grass. */
@@ -185,9 +208,10 @@ export class HomeEffects {
     const dt = Math.min(0.05, Math.max(0, f.time - this.time));
     this.time = f.time;
     const { lot, house } = this;
-    const far = !lot || f.camera.position.distanceTo(TMP.set(lot.x, lot.y, lot.z)) > SEEN;
+    this.off = lot ? f.camera.position.distanceTo(TMP.set(lot.x, lot.y, lot.z)) : Infinity;
+    const far = this.off > SEEN;
     this.group.visible = !far;
-    if (far || !house?.home) return void (this.rider = null);
+    if (far || !house?.home) return void (this.riders.length = 0);
     const calm = prefersReducedMotion();
     this.swim(dt, calm);
     this.ride(dt);
@@ -239,16 +263,22 @@ export class HomeEffects {
   }
 
   private ride(dt: number): void {
-    const { rider, crowd } = this;
+    const { crowd } = this;
+    const now = performance.now();
     crowd.begin();
-    if (rider) {
-      const at = rider.ride.on(dt);
-      if (rider.ride.done) rider.after += dt;
+    this.riders = this.riders.filter((r) => {
+      if (!r.begun && now - r.at > STALE) return false;
+      r.begun = true;
+      r.wait -= dt;
+      if (r.wait > 0) return true;
+      const at = r.ride.on(dt);
+      if (r.ride.done) r.after += dt;
+      if (r.foot) return !r.ride.done;
       // (Then they stand there, dripping, and are off home.)
-      const size = Math.min(1, Math.max(0, (1.6 - rider.after) / 0.25));
-      crowd.add(at.x, at.y, at.z, -at.heading, rider.shirt, 0, size, rider.ride.sits ? -0.85 : 0);
-      if (!size) this.rider = null;
-    }
+      const size = Math.min(1, Math.max(0, (1.6 - r.after) / 0.25));
+      crowd.add(at.x, at.y, at.z, -at.heading, r.shirt, 0, size, r.ride.sits ? -0.85 : 0);
+      return size > 0;
+    });
     crowd.end(this.time);
   }
 
@@ -279,8 +309,10 @@ export class HomeEffects {
   }
 
   /** For the tests: the ducks that are drawn, and whether somebody is on the slide. */
-  get state(): { ducks: number; hats: number; rider: boolean; drops: number } {
-    return { ducks: this.bodies.count, hats: this.hats.count, rider: !!this.rider, drops: this.drops.length };
+  get state(): { ducks: number; hats: number; rider: boolean; riders: number; drops: number } {
+    const riders = this.riders.filter((r) => !r.foot).length;
+    const { bodies, hats, drops } = this;
+    return { ducks: bodies.count, hats: hats.count, rider: riders > 0, riders, drops: drops.length };
   }
 }
 

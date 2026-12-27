@@ -109,7 +109,7 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   flies. Too soon and it says pff. At the very last moment two go at once. Whoever can't let go at all has it go off under the thumb. A friend
   by the same heap holds another hole shut, and it fills nearly twice as fast.
 - *Afterwards, and for two:* the lid has two ropes, six steps apart. One opens a chink ("Occupied!"); two, or one with quick legs, lift it right
-  off: four moles are having a bath, and splash whoever let the draught in. Pull at the spout and it bows and pours, a bit more into the cup each
+  off, and whoever helped has a look in over the rim: four moles are having a bath, and splash whoever let the draught in. Pull at the spout and it bows and pours, a bit more into the cup each
   time; one gets into that cup by way of the biscuit, and is tea. When it is full somebody very big drinks it. "Bit weak."
 - *The hall:* the pot in a cosy, knitted by all the grandmothers in town, its spout pouring into a cup, with a queue of cups to the door.
   *Inside* the cosy the walls are knitted. There is a loose thread, and a whole stripe of the wall comes off with it; under it is the pot. A machine

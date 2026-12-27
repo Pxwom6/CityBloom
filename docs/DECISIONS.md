@@ -4606,6 +4606,9 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   sent or saved, and a friend sees the same as they have the same city.
 - *Two ropes six steps apart hold for four seconds*: enough for two who shout, and for one who runs. A thing for two that one can't do at all is
   a thing most players never see.
+- *Whoever has the lid off is lifted to its rim for four seconds* (`Peek`): from beside a pot three floors high one would hear of moles and never see one. A
+  finger ends it, and a friend who only stands there keeps their own view.
+- *The town on the pot is high and low by turns*: in a city of towers the nearest and biggest of each side made a blue fence.
 - *Whoever sits in the cup is tea, and the cup is the way to be in it*: no rule, no seat and no message; the biscuit is a ramp, and the tea has a floor.
 - *A noise is measured before it is kept* (`peak` and loudness beside the street's own): the pot's moo, toot and slurp were louder than a bus's horn, and
   its hiss couldn't be heard on a phone.

@@ -4,12 +4,14 @@ import { pullAt } from '../src/render/dig/teapotPieces';
 import { digTown } from './digTown';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { insets, ownersPhone } from './phone';
+import { net, player } from './rides';
 import { openTown } from './smallTown';
+import { settings } from './ui';
 
 /**
  * The giant's teapot under the hill (docs/plans/the-dig.md), on a phone: a thumb on the last of its steam, up it comes, and
- * whoever has quick legs gets its lid off by themselves; and in its hall the big cup is filled by two. (How the steam
- * feels, and what the lid does: tests/digTeapot.test.ts.)
+ * whoever has quick legs gets its lid off by themselves, two friends without running; and in its hall the big cup is filled
+ * by two. (How the steam feels, and what the lid does: tests/digTeapot.test.ts.)
  */
 closeContextsAfterEach();
 const held = ownersPhone('landscape');
@@ -17,6 +19,14 @@ test.use({ ...held.use, serviceWorkers: 'block', actionTimeout: 30_000 });
 test.beforeEach(({ page }) => insets(page, held.insets));
 
 const seen = (page: Page) => page.evaluate(() => window.__game!.getDig());
+/** Down there, in the lot's own metres. */
+const go = (page: Page, at: { x: number; z: number }) =>
+  page.evaluate((o) => {
+    const g = window.__game!;
+    const p = g.getDig().pit!;
+    const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
+    g.street.put(p.x + o.x * c + o.z * s, p.z - o.x * s + o.z * c, 0, p.y - 3.6);
+  }, at);
 const anyOf = (words: readonly string[]) =>
   new RegExp(words.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'));
 
@@ -87,22 +97,17 @@ test('the teapot is let go of, comes up, and has moles in it', async ({ page }) 
   await page.getByTestId('brush-leave').tap();
   await expect(page.getByTestId('brush')).toHaveCount(0);
 
-  const go = (at: { x: number; z: number }) =>
-    page.evaluate((o) => {
-      const g = window.__game!;
-      const p = g.getDig().pit!;
-      const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
-      g.street.put(p.x + o.x * c + o.z * s, p.z - o.x * s + o.z * c, 0, p.y - 3.6);
-    }, at);
   // One rope, and off to the other one: the lid is off, and one has a look in.
   const peek = page.getByTestId('peek');
   await expect
     .poll(
       async () => {
         for (const side of ['l', 'r'] as const) {
-          await go(pullAt(side, 5.6));
+          await go(page, pullAt(side, 5.6));
           await expect(act).toHaveText(/Pull/, { timeout: 30_000 });
           await act.tap();
+          // (That one is down: what is offered next is the other one.)
+          await expect(act).toHaveCount(0);
         }
         // (A slow page may be too late with the second one.)
         return peek.waitFor({ timeout: 5000 }).then(
@@ -147,4 +152,60 @@ test('the big cup in its hall is filled by two', async ({ page }) => {
   const { both } = await press('the big cup');
   await expect.poll(async () => both.includes((await room()).said ?? ''), { timeout: 20_000 }).toBe(true);
   errs.check();
+});
+
+test('a lid for two: each has a rope, and both have a look in', async ({ browser }) => {
+  test.setTimeout(600_000);
+  const playing = (p: Page) =>
+    expect.poll(async () => (await net(p).catch(() => null))?.state, { timeout: 120_000 }).toBe('playing');
+  const both = [await player(browser, 'Ada', 0, true), await player(browser, 'Sam', 3, true)] as const;
+  const [ada, sam] = both;
+  const errs = both.map((p) => watchErrors(p));
+  // (They have walked before: a newcomer's thumbs are shown the way first, and the buttons come after.)
+  for (const p of both) await settings(p, { streetCard: true });
+  await openTown(ada, digTown(), false);
+  await expect.poll(async () => (await seen(ada)).spot, { timeout: 90_000 }).not.toBeNull();
+  // It stands there with its lid on. (Asked for before he comes: nobody cheats in a room.)
+  await ada.evaluate(async () => {
+    const g = window.__game!;
+    const { cost: _, on: __, ...at } = g.getDig().spot!;
+    await g.dispatch({ type: 'placeBuilding', def: 'dig', ...at });
+    await g.dispatch({ type: 'cheat', cheat: 'dig', find: 'teapot', state: 4, free: 31 });
+  });
+  await ada.getByTestId('menu-button').tap();
+  await ada.getByTestId('pause-invite').tap();
+  await playing(ada);
+  await sam.goto(`./?join=${(await net(ada))!.invite}`);
+  await playing(sam);
+  for (const p of both) {
+    await expect
+      .poll(async () => (await seen(p)).pit?.dig ?? null, { timeout: 60_000 })
+      .toMatchObject({ find: 'teapot', state: 4, free: 31 });
+    const id = (await seen(p)).pit!.id;
+    await p.evaluate((id) => window.__game!.street.game().select({ kind: 'civic', id }), id);
+    await p.getByTestId('dig-down').tap();
+    await expect
+      .poll(() => p.evaluate(() => window.__game!.street.now()?.phase), { timeout: 240_000 })
+      .toBe('on');
+  }
+  await go(ada, pullAt('l', 5.6));
+  await go(sam, pullAt('r', 5.6));
+  // (On a slow machine a rope may be up again before the other one is down: then they try once more.)
+  await expect
+    .poll(
+      async () => {
+        for (const p of both) await expect(p.getByTestId('street-offer')).toHaveText(/Pull/, { timeout: 60_000 }); // prettier-ignore
+        await Promise.all(both.map((p) => p.getByTestId('street-offer').tap()));
+        const looks = both.map((p) =>
+          p.getByTestId('peek').waitFor({ timeout: 8000 }).then(
+            () => true,
+            () => false,
+          ),
+        ); // prettier-ignore
+        return (await Promise.all(looks)).every(Boolean);
+      },
+      { timeout: 180_000 },
+    )
+    .toBe(true);
+  for (const e of errs) e.check();
 });

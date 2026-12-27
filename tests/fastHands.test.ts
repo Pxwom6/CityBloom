@@ -256,6 +256,7 @@ function stand() {
     question: null as ToolQuestion | null,
     // (Nobody is followed: no names over the streets.)
     life: { people: { tagAt: () => null } },
+    dig: { hit: () => false },
     renderer: {
       canvas,
       ghost: quiet,

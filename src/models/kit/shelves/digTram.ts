@@ -59,7 +59,8 @@ export const digTramRoof = piece({
     const { l, w, h } = o;
     const [x, z] = [l / 2 + Math.min(0.6, l * 0.03), w / 2 + Math.min(0.5, w * 0.06)];
     const [a, b] = [w * 0.3, h * 0.42];
-    const up = l / 2 - w * 0.16;
+    // (On a roof wider than it is long the upper tier is still there, and its lamps fit on it.)
+    const up = Math.max(l * 0.3, l / 2 - w * 0.16);
     m.part('roof', o.skin, (t) => {
       prismX(t, [[-z, 0], [-z, h * 0.12], [-a, b], [a, b], [z, h * 0.12], [z, 0]], -x, x); // prettier-ignore
       prismX(t, [[-a - w * 0.05, h * 0.78], [-a * 0.6, h], [a * 0.6, h], [a + w * 0.05, h * 0.78]], -up - 0.2, up + 0.2); // prettier-ignore
@@ -79,9 +80,12 @@ export const digTramRoof = piece({
       if (o.board) {
         const [bw, bh] = [Math.min(l * 0.3, h * 2.6), h * 0.62];
         m.part('board', 'door', (t) => box(t, -bw / 2, bw / 2, -h * 0.1, bh, -z - 0.3, -z));
-        m.stay(() => m.part('time', 'trim', (t) => time(t, bh * 0.44, -z - 0.33, bh * 0.66)));
+        // (Four figures are 2.7 times as wide as they are high.)
+        m.stay(() =>
+          m.part('time', 'trim', (t) => time(t, bh * 0.44, -z - 0.33, Math.min(bh * 0.66, bw * 0.31))),
+        );
       }
-      const r = o.lamps * 0.55;
+      const r = Math.min(o.lamps * 0.55, up * 0.45);
       if (r > 0)
         for (const s of [-1, 1]) {
           const at = s * (up + 0.2 - r);

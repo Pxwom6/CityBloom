@@ -26,7 +26,7 @@ const recipe: Recipe = {
     { p: 'hs_round_hall', at: [0, 0, 4], o: { r: 11, h: 6, sides: 12, awnings: false } },
     { p: 'move_hard_hat', at: [0, 6, 4], o: { r: 12, h: 10.5, brim: 2, skin: 'sign' } },
     { p: 'lens_window', at: [0, 9.75, -6.75], o: { r: 2.25, out: 1.5, skin: 'metal', ring: 'trim' } },
-    { p: 'door', at: [0, 0.1, -7], o: { w: 3, h: 3, top: 'round', glass: 'light', leaves: 2 } },
+    { p: 'door', at: [0, 0.1, -7.15], o: { w: 3, h: 3, top: 'round', glass: 'light', leaves: 2 } },
 
     { p: 'dig_ribs', at: [0, 0.05, -13.5], o: { w: 7.5, h: 6, n: 4, apart: 2.5 } },
     { p: 'dig_tail', at: [10, 0, 7], o: { r: 9, turn: 5, thick: 1.5, high: 3.5 } },

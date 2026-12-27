@@ -16,7 +16,7 @@ import {
   v,
   type Tris,
 } from '../../../../inside/shapes';
-import { around, bx, half, lit, mouse, ring, rod, shiny, TAU } from './_town';
+import { around, bx, disc, half, lit, mouse, ring, rod, shiny, TAU } from './_town';
 
 /**
  * Inside the 8:14 (docs/plans/the-dig.md). It hasn't got anywhere to go, so the street goes past instead: it is painted on
@@ -24,6 +24,12 @@ import { around, bx, half, lit, mouse, ring, rod, shiny, TAU } from './_town';
  */
 
 const matt = { gloss: 0 };
+
+/** A mat to stand on: whoever steps on it does what is over it. */
+function mat(m: RoomMaker, x: number, z: number): void {
+  m.part('tomato', (t) => disc(t, x, 0.02, z, 0.33, 20), { crease: 0, casts: false, pad: true });
+  m.part('snow', (t) => ring(t, x, 0.026, z, 0.25, 0.29, 20), { crease: 0, casts: false });
+}
 
 /** A flat patch that looks at whoever comes in. */
 const facingYou = (t: Tris, x0: number, x1: number, y0: number, y1: number, z: number): void =>
@@ -146,6 +152,7 @@ export const saloon = piece({
         secs: RIDE,
         sound: 'bell',
         note: 5,
+        tread: true,
         then: [
           ['bell', 0.3, 5],
           ['squeak', 1.1, 5],
@@ -162,6 +169,7 @@ export const saloon = piece({
         ],
       },
       () => {
+        mat(m, 3.6, z - 1.15);
         m.move({ k: 'open', way: [0, -0.16, 0], time: 0.12 }, () => {
           m.part('biscuit', (t) => pipe(t, [v(3.6, 2.75, z - 0.75), v(3.6, 1.78, z - 0.75)], 0.018, 5), { casts: false }); // prettier-ignore
           m.part('tomato', (t) => {
@@ -207,6 +215,7 @@ export const saloon = piece({
         kind: 'once',
         secs: RIDE,
         sound: 'clunk',
+        tread: true,
         then: [['tick', 0.2, -4], ['tick', 0.45, -2], ['hum', 0.8, 4]], // prettier-ignore
         says: [
           'It won’t go before somebody rings. Rules are rules.',
@@ -215,6 +224,7 @@ export const saloon = piece({
         ],
       },
       () => {
+        mat(m, dx, dz - 0.72);
         m.move({ k: 'open', axis: [0, 1, 0], at: [dx, 1.1, dz], by: 2.3, time: 0.5 }, () => {
           m.part('sunflower', (t) => {
             pipe(t, [v(dx, 1.04, dz), v(dx, 1.16, dz)], [0.05, 0.05], 9);

@@ -12,14 +12,15 @@ import { VehicleRenderer } from '../src/render/vehicles';
 import { Sim } from '../src/sim/sim';
 
 /**
- * A saved city with everything that moves in it, wired as the game wires it (render/renderer.ts) but
+ * A saved city, or one a test has grown, with everything that moves in it, wired as the game wires it (render/renderer.ts) but
  * without a screen: `step(dt)` moves the display clock on by `dt` ticks and the sim with it. Which
  * trips the cars take is drawn from a seed, so every run is the same.
  */
-export function streets(file: string | URL, seed = 7) {
-  const sim = Sim.fromSave(
-    decodeSave(new Uint8Array(readFileSync(file))) as Parameters<typeof Sim.fromSave>[0],
-  );
+export function streets(file: string | URL | Sim, seed = 7) {
+  const sim =
+    file instanceof Sim
+      ? file
+      : Sim.fromSave(decodeSave(new Uint8Array(readFileSync(file))) as Parameters<typeof Sim.fromSave>[0]);
   const world = new ClientWorld(sim.snapshot());
   world.applyFrame(sim.collectFrame());
   const h = (seg: number, s: number, x: number, z: number) => world.roadHeight(seg, s, x, z);

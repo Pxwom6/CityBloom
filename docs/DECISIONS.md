@@ -4709,3 +4709,58 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *A sale can be had back while one arranges, for what it fetched*: nothing is lost for good by a slip of the thumb. The house remembers its last eight sales, so every friend's city agrees.
 - *The present comes before the dig's flag, and the flag a month after it*: both begin at 2,000 residents. A present is free and answered in a moment; a dig costs $5,000 and goes on for months.
 - *`slideDown` is a command that changes nothing*: it is how friends who look from the map get to see who comes down.
+
+## The High Street (docs/plans/high-street.md)
+
+- *Engines and dustcarts drive into a closed street*: kept out, there would be houses that nobody comes to. They go as fast as ever: at a walk,
+  as first built, whoever lived there was as good as further from the fire station and the clinic, and was gloomier for it in 23 small towns.
+- *Closed only as long as there is a way round, and worked out afresh with every road*: a rule against each thing that could take the way round
+  away would have had to forbid a flood. So nobody can be trapped, and there is nothing to mend.
+- *The street says no before it is paid for when the way round would jam or is a long one*: in Town20k some streets made the way to work three
+  times as long. The "no" names the road to widen, because that is what a mayor can do about it.
+- *A car is left at the nearest corner one can also drive home from*, not the nearest: with an arrow behind it, one could get there and never leave.
+- *What a street would do is worked out from the roads as they are, never from the page's kept costs*: a friend whose page has looked at the traffic
+  map and one whose hasn't would otherwise come to two answers.
+- *The step is one number for the whole town, and undone only while nothing came after it*: a friend who has paid for the market can't have the
+  street opened to cars from under it, and two who press at once pay once.
+- *Stops, trams and stations aren't moved for the player*: it would move the houses' way to work without a word.
+- *One a town, from 3,000 residents, with three shops*: with four, one more of fifteen saved towns had no street for it.
+- *Given back, a quarter comes back*, as with whatever is bulldozed.
+- *A town without one saves, hashes and plays to the bit as before* (the peace, war and challenge goldens haven't moved).
+- *A street that is refused lights up three that wouldn't be*: a plain no is a riddle in a town where 39 pieces of 88 get one. The road that
+  would jam is lit up too, since that is what to widen.
+- *What is in the clock goes by the street's name, not by dice*: a street made wider keeps its goose, and a friend's street has something else.
+- *Fairs and match stalls keep off the High Street*, though the plan had them move in: its own stalls stand there, and two rows of stalls in one place
+  are none.
+- *No street lamps, no benches of the city's there*: it brings its own, and they stood in one another.
+- *All one does there is on the one button there is*: one sits, serves or plays until one walks off. Nothing has a menu, nothing can be lost, nothing is
+  paid for or paid out. If serving paid, somebody would stand behind the counter for it.
+- *At a stall for two, one hears and can only point*: with words alone it would be a game for friends on a call.
+- *Which customers come is worked out on both pages, and only what is handed over is sent*: no new message, no new protocol, and a page can't make the other's say
+  anything.
+- *A friend's drum sounds on the next beat*: word of it takes a tenth of a second or two, and on the beat late is wrong and a beat later is right.
+- *Whoever sits in the fountain is put out as the siren comes*, before it goes down: nobody is ever under the street.
+- *The bulldozer asks before a piece of the High Street goes, by mouse as well*: five steps of it were paid for, and a click is quick.
+- *The townsfolk leave every third table free*: the nearest chairs are the first to be taken, and then there was never one for two friends.
+- *Each kind of people has its share of the phone's 54*: a long market had them all behind its stalls, and nobody sat, listened or strolled.
+- *Cars are off a street the moment it is paved*, also in a city that is paused: they stood about among the tables until somebody pressed play.
+- *One sits in the fountain with one's back to the rim*, feet to the fish: the other way round one's legs went through the stone.
+- *One crowd in the street, not one each for passers-by, zoo, park and High Street*: the nearest six have a round body and a face, on a phone, whoever sent them, and
+  all the others the same body made plainer. By number and not by distance alone, because round a dog with an accordion everybody is near.
+- *The plainer body has the round one's outline and square eyes*, not a box's: the change from one to the other at 9 m should be hard to see, and a face without eyes isn't funny.
+- *Seven would be one too many*: whoever is one of the six stays one until two others are nearer, so two people who overtake each other don't flicker.
+- *Whoever meets an engine steps away from it*, not to the nearer kerb: at the kerb of a wide street is the engine's own lane, and that is where they went.
+- *Nobody turns round on the High Street*: engines and dustcarts drive on to the next corner. Eight metres of engine across a street of tables hit a stall and up to three people. The way
+  home gets a little longer.
+- *A dead end can be the High Street, and keeps its last 15 m empty for an engine to turn in*, not refused: refusing was simpler and took the only street that nearly would do from
+  most small towns.
+- *Of two friends on one place the one who came into the room later moves over*, by itself: both pages know who that is without a word between them, and a question would be longer than the matter.
+- *Who is near is asked of the camera, and only of those in the picture*: with the player's back to a crowd the plain ones stood right before the lens.
+- *An awning over the camera fades*, the camera doesn't duck: it would bob at every stall one walks past.
+- *Its noises are as loud as the street's others, as measured*, but for the clock: it is one's own, and strikes once a day.
+- *What lies on a stall is what its buttons sell, in their order*: one looks down and has what the customer means under one's thumb.
+- *It shines a little by itself*: an awning's shade is honest and hides everything one is there for.
+- *Behind a counter the friends' number goes*: it lay over what the customer says, and the friend stands beside one.
+- *The street's name keeps out of its middle on the map*: there is the fountain.
+- *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
+  are back it is worth what flags are worth, or the way round would be nobody's business.

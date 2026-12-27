@@ -5,6 +5,7 @@ import type { CivicData, FrameDiff } from '../sim/protocol';
 import type { DigSpot } from '../sim/systems/dig';
 import { TICKS_PER_HOUR } from '../sim/time';
 import { isOpen } from './opensAt';
+import { firstTime, QUIET } from './toldOnce';
 
 /**
  * Something under the hill (docs/plans/the-dig.md) as the page knows it: where the flag stands, asked of the sim now
@@ -16,8 +17,8 @@ import { isOpen } from './opensAt';
 const AGAIN = { flag: 4, none: 24 };
 /** So near the flag a pointer is right on it, and so near it means it if there is nothing else there (px). */
 const REACH = { finger: { on: 7, near: 40 }, mouse: { on: 4, near: 20 } } as const;
-/** The cities whose first clonk was told of on this device, the newest last; no more than this many are kept. */
-const TOLD = { key: 'citybloom.clonk', most: 60 };
+/** The cities whose first clonk was told of on this device. */
+const TOLD = 'citybloom.clonk';
 
 export class DigClient {
   spot: DigSpot | null = null;
@@ -25,6 +26,10 @@ export class DigClient {
   private asking = false;
   /** Is something else being told of just now? One thing at a time: the flag goes up after it (`HomeClient.first`). */
   waits: () => boolean = () => false;
+  /** The sim has said where the flag may stand, or that it can't. */
+  private answered = false;
+  /** When this city was first told of it (tick). */
+  private told = -Infinity;
 
   constructor(private readonly game: Game) {
     game.world.on('stats', () => this.look());
@@ -35,6 +40,14 @@ export class DigClient {
   get pit(): CivicData | null {
     for (const c of this.game.world.civics.values()) if (c.dig) return c;
     return null;
+  }
+
+  /** It is the flag's turn, or was only just: whatever comes after it waits (`HomeClient.first`, which goes before it). */
+  get first(): boolean {
+    const { world, settings } = this.game;
+    if (!settings.tips || this.pit || !isOpen(world, DIG.from)) return false;
+    const since = world.stats.tick - this.told;
+    return !this.answered || (since >= 0 && since < QUIET * TICKS_PER_HOUR);
   }
 
   /** Does anything of it show on the map: a flag, a pit, a hall? */
@@ -66,6 +79,7 @@ export class DigClient {
         // (What is said of it comes with its part: no flag before there are words for it.)
         if (at) await DIG_PART.load();
         if (!this.spot && this.waits()) return void (this.due = 0);
+        this.answered = true;
         this.stand(this.pit ? null : at);
       })
       .catch(() => undefined)
@@ -95,25 +109,12 @@ export class DigClient {
     if (game.selected?.kind === 'dig') game.select(null);
     if (at && part) {
       const street = game.names.address(at.x, at.z);
-      if (this.first()) game.notice('dig', part.clonk(street), 'info', at);
-      else if (was) game.notice('dig', part.further(street), 'info', at, false);
+      if (firstTime(TOLD, game.city.id)) {
+        this.told = game.world.stats.tick;
+        game.notice('dig', part.clonk(street), 'info', at);
+      } else if (was) game.notice('dig', part.further(street), 'info', at, false);
     }
     game.notify();
-  }
-
-  /** Is this the first this device hears of it in this city? */
-  private first(): boolean {
-    const id = this.game.city.id;
-    try {
-      const list = (JSON.parse(localStorage.getItem(TOLD.key) ?? '[]') as unknown[]).filter(
-        (v): v is string => typeof v === 'string',
-      );
-      if (list.includes(id)) return false;
-      localStorage.setItem(TOLD.key, JSON.stringify([...list, id].slice(-TOLD.most)));
-    } catch {
-      // (No room to remember it in: told again, then.)
-    }
-    return true;
   }
 
   /** The map has been taken to this place ("Show me"): if it is the flag's or the pit's, its card is what one came for. */

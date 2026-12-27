@@ -116,6 +116,8 @@ export interface CityStats {
   gateCost: number;
   /** The zoo as it was at the last hour; null in a city without a zoo gate. */
   zoo: ZooState | null;
+  /** How many of the High Street's steps are paid for (0: none has been picked); null where there can be none. */
+  highStreet: number | null;
 }
 
 export interface ElectionSummary {
@@ -391,6 +393,8 @@ export interface SegmentData {
   oneway?: 1 | -1;
   /** Tram track (M20). */
   tram?: true;
+  /** The High Street, see RoadSegment.high. */
+  high?: 1 | 2;
 }
 export interface BlockData {
   id: number;
@@ -645,6 +649,8 @@ export type Query =
   | { type: 'digSpot' }
   /** What is on the mayor's shelf (docs/plans/mayors-house.md): worked out from what the city remembers. */
   | { type: 'homeShelf' }
+  /** Which streets could be the High Street, and what of the one with this piece (`HighChoices`). */
+  | { type: 'highStreets'; seg?: number }
   /** City history (M16): the recorded figures, their spacing and the timeline events. */
   | { type: 'chronicle' }
   | { type: 'civic'; id: number }

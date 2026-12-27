@@ -372,6 +372,7 @@ import { gateOf, parkBox, parkUnder, type ParkThing } from './park/plan';
 import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
+import { highChoices, highForbids, highStreetNow, setHighStreet } from './systems/highStreet';
 import { digBrush, digCheat, digHour, digIn, digOn, digSpot } from './systems/dig';
 import {
   copyHome,
@@ -1277,7 +1278,7 @@ export class Sim {
 
   graph(): RoadGraph {
     if (!this.graphCache) {
-      this.graphCache = new RoadGraph(this.net, this.blockedSegments());
+      this.graphCache = new RoadGraph(this.net, this.blockedSegments(), 'road', this.state.highway.connect);
       this.highwayComponent = this.graphCache.componentOfNode(this.state.highway.connect);
     }
     return this.graphCache;
@@ -1312,7 +1313,7 @@ export class Sim {
       return g;
     }
     if (!this.fullGraphCache) {
-      this.fullGraphCache = new RoadGraph(this.net);
+      this.fullGraphCache = new RoadGraph(this.net, undefined, 'road', this.state.highway.connect);
       this.fullHighwayComponent = this.fullGraphCache.componentOfNode(this.state.highway.connect);
     }
     return this.fullGraphCache;
@@ -1462,6 +1463,7 @@ export class Sim {
     this.tramGraphCache = null;
     this.blockedCache = null;
     this.disastersDirty = true;
+    highStreetNow(this);
     // A damaged road that was bulldozed or rebuilt is no longer damaged.
     for (const id of [...this.state.roadDamage.keys()])
       if (!this.state.net.segments.has(id)) this.state.roadDamage.delete(id);
@@ -1932,6 +1934,8 @@ export class Sim {
         return ringBell(this, cmd.civic, this.actor, dryRun);
       case 'slideDown':
         return slideDown(this, cmd.civic, this.actor, !!cmd.foot, dryRun);
+      case 'highStreet':
+        return setHighStreet(this, cmd, dryRun);
       case 'renameCity': {
         // A weekly challenge's run is replayed for everyone to watch (M44): nothing typed goes in it.
         if (challengeDef(this)) return fail(NO_NAMES);
@@ -2404,6 +2408,7 @@ export class Sim {
       case 'setLook':
       case 'zooPen':
       case 'digOn':
+      case 'highStreet':
         return FULL_SCOPE;
       default:
         return null;
@@ -2481,6 +2486,8 @@ export class Sim {
         return cmd.animal ? 'new animal' : 'new name';
       case 'digOn':
         return 'digging';
+      case 'highStreet':
+        return 'High Street';
       default:
         return cmd.type;
     }
@@ -3039,6 +3046,7 @@ export class Sim {
       park: this.state.park ? { ...this.state.park.now } : null,
       gateCost: gateCost(this.state),
       zoo: this.state.zoo ? { ...this.state.zoo } : null,
+      highStreet: this.state.highStreet?.step ?? (highForbids(this) ? null : 0),
     };
   }
 
@@ -3587,6 +3595,8 @@ export class Sim {
         return digSpot(this);
       case 'homeShelf':
         return homeShelf(this.state);
+      case 'highStreets':
+        return highChoices(this, q.seg);
       case 'supply':
         return supplyBalance(this);
       case 'civic':

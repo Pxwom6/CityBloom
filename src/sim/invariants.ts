@@ -9,6 +9,7 @@ import { TICKS_PER_HOUR } from './time';
 import { buildingCapacity } from './world/buildings';
 import { CIVIC } from '../data/civic';
 import { dugOut } from './systems/dig';
+import { highTrouble } from './systems/highStreet';
 
 export class InvariantError extends Error {}
 
@@ -47,6 +48,8 @@ export function checkInvariants(sim: Sim): void {
     if (!c.home !== !CIVIC.get(c.def)?.home)
       throw new InvariantError(`civic ${c.id} (${c.def}) home ${!!c.home}`);
   }
+  const high = highTrouble(s);
+  if (high) throw new InvariantError(high);
   for (const loan of e.loans)
     if (!Number.isFinite(loan.balance) || loan.balance < 0)
       throw new InvariantError(`loan balance ${loan.balance}`);

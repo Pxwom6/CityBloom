@@ -1,25 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DigClient } from '../src/client/dig';
+import { HighClient } from '../src/client/high';
 import { HomeClient } from '../src/client/home';
 import { DIG } from '../src/data/dig';
+import { HIGH } from '../src/data/highStreet';
 import { HOME } from '../src/data/home';
 import type { Game } from '../src/game';
 import { HOME_PART } from '../src/home/parts';
 import { DIG_PART } from '../src/render/digShow';
+import { HIGH_PART } from '../src/render/highShow';
 import type { DigSpot } from '../src/sim/systems/dig';
 import { TICKS_PER_HOUR } from '../src/sim/time';
 
 /**
  * At 2,000 residents two things begin: the town gives its mayor a house, and a spade goes clonk under a hill
- * (docs/plans/mayors-house.md, docs/plans/the-dig.md). One at a time: the present first, and the flag a month after it.
+ * (docs/plans/mayors-house.md, docs/plans/the-dig.md); at 3,000 one of its streets could be the High Street
+ * (docs/plans/high-street.md). One at a time: the present first, the flag a month after it, the street a month after that.
  */
 
 const SPOT = { x: 100, z: 200, angle: 0, side: 1, cost: 5_600 } as DigSpot;
+const STREET = { seg: 3, segs: [3], name: 'Mill Lane', x: 40, z: 50 };
 
-function page(settings: { tips: boolean }) {
+function page(settings: { tips: boolean }, spot: DigSpot | null = SPOT) {
   const on: (() => void)[] = [];
   const world = {
-    stats: { tick: 0, peak: HOME.from - 1, unlockAll: false, treasury: 9_000 },
+    stats: {
+      ...{ tick: 0, peak: HOME.from - 1, population: 0, unlockAll: false, treasury: 9_000 },
+      highStreet: null as number | null,
+    },
     options: {},
     civics: new Map<number, object>(),
     buildings: new Map(),
@@ -32,7 +40,11 @@ function page(settings: { tips: boolean }) {
   const game = {
     ...{ world, settings, notices, mode: 'play', readOnly: false, city: { id: 'c1' }, selected: null },
     screen: null as string | null,
-    client: { query: vi.fn(() => Promise.resolve(SPOT)) },
+    client: {
+      query: vi.fn((q: { type: string }) =>
+        Promise.resolve<unknown>(q.type === 'digSpot' ? spot : { others: [STREET] }),
+      ),
+    },
     renderer: { dig: { flag: null as DigSpot | null }, home: {} },
     names: { address: () => 'Mill Lane' },
     tools: {
@@ -54,12 +66,14 @@ function page(settings: { tips: boolean }) {
   };
   const dig = new DigClient(game as unknown as Game);
   const home = new HomeClient(Object.assign(game, { dig }) as unknown as Game);
+  const high = new HighClient(game as unknown as Game);
+  high.waits = () => home.first || dig.first;
   /** Some game hours later, one after the other. */
   const go = async (hours: number) => {
     for (let h = 0; h < Math.max(1, hours); h++) {
       if (hours) world.stats.tick += TICKS_PER_HOUR;
       for (const l of on) l();
-      await Promise.all([HOME_PART.load(), DIG_PART.load()]);
+      await Promise.all([HOME_PART.load(), DIG_PART.load(), HIGH_PART.load()]);
       for (let k = 0; k < 8; k++) await Promise.resolve();
     }
   };
@@ -158,6 +172,40 @@ describe('one thing at a time at 2,000 residents', () => {
     await go(30);
     expect(dig.spot).toBe(SPOT);
     expect(notices).toEqual(['mayorhouse', 'dig']);
+  });
+
+  it('the High Street comes a month after the flag, in a town that has been big enough for all three all along', async () => {
+    const { home, world, notices, go } = page({ tips: true });
+    world.stats.peak = HIGH.from;
+    world.stats.highStreet = 0;
+    await go(30);
+    expect(notices).toEqual(['mayorhouse']);
+    home.done();
+    await go(25);
+    expect(notices).toEqual(['mayorhouse', 'dig']);
+    await go(22);
+    expect(notices).toEqual(['mayorhouse', 'dig']);
+    await go(3);
+    expect(notices).toEqual(['mayorhouse', 'dig', 'high']);
+  });
+
+  it('and doesn’t wait for a flag that has nowhere to stand', async () => {
+    const { home, world, notices, go } = page({ tips: true }, null);
+    world.stats.peak = HIGH.from;
+    world.stats.highStreet = 0;
+    await go(1);
+    home.done();
+    await go(27);
+    expect(notices).toEqual(['mayorhouse', 'high']);
+  });
+
+  it('where no cards are wanted it waits for neither of them', async () => {
+    const { world, notices, go } = page({ tips: false });
+    world.stats.peak = HIGH.from;
+    world.stats.highStreet = 0;
+    await go(0);
+    await go(0);
+    expect(notices.toSorted()).toEqual(['dig', 'high', 'mayorhouse']);
   });
 
   it('a city that knows of its present from another day has its flag at once', async () => {

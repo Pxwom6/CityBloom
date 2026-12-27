@@ -68,7 +68,7 @@ export class CityMap {
   private readonly search = new Dijkstra();
   readonly shape: RoadShape;
   private seen = '';
-  /** Roads nobody can drive on now: damaged, or under water. */
+  /** Roads nobody can drive on now: damaged, under water, or the High Street. */
   private closed = new Set<number>();
 
   constructor(
@@ -87,7 +87,7 @@ export class CityMap {
     const seen = `${world.roadsVersion}/${damaged.join()}/${flooded.join()}`;
     if (seen === this.seen) return false;
     this.seen = seen;
-    this.closed = new Set([...damaged, ...flooded]);
+    this.closed = new Set([...damaged, ...flooded, ...world.closedToCars()]);
     this.shape.refresh();
     this.graph = new RoadGraph(world.net, this.closed);
     return true;

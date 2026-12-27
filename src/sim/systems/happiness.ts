@@ -16,6 +16,7 @@ import { festivalMood, festivalNow } from './festivals';
 import { beachMood } from './waterLeisure';
 import { parkMood } from './themePark';
 import { zooMood } from './zoo';
+import { highMood } from './highGains';
 
 const ZONE_LETTER = ['R', 'R', 'C', 'I'] as const;
 
@@ -122,6 +123,8 @@ export function happinessFactors(sim: Sim, b: Building): Factor[] {
     if (park >= 0.005) f.push({ label: 'Theme park nearby', value: park });
     const zoo = zooMood(sim, b);
     if (zoo >= 0.005) f.push({ label: 'Zoo nearby', value: zoo });
+    const high = highMood(sim, b);
+    if (high >= 0.005) f.push({ label: 'High Street nearby', value: high });
   } else {
     svc('Fire station', b.covFire, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);
     svc('Police', b.covPolice, HAPPINESS.bizServiceGain, HAPPINESS.bizServiceLoss);

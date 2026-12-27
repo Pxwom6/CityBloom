@@ -393,6 +393,15 @@ export const MIND: readonly { on: RegExp; lines: readonly Line[] }[] = [
     ],
   },
   {
+    on: /high street nearby/i,
+    lines: [
+      'I only went out for bread. That was three hours ago.',
+      grown('I sat down for one coffee. They brought me somebody’s birthday cake.'),
+      grown('I’ve walked up and down it twice, and I’d do it again.'),
+      kid('I got wet in the fountain. It was an accident. Both times.'),
+    ],
+  },
+  {
     on: /beach nearby/i,
     lines: [
       'There’s still sand in my shoes. Worth it.',

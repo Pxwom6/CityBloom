@@ -45,5 +45,12 @@ export const onLot = (at: Lot, x: number, z: number): { x: number; z: number } =
   return { x: dx * c - dz * s, z: dx * s + dz * c };
 };
 
+/** On the pavement by the bell, where whoever has heard it comes out: they look at the house. */
+export function gateOf(lot: Lot): { x: number; z: number; facing: number } {
+  const at = onMap(lot, BELL.x - 0.5, BELL.z - 2);
+  const to = onMap(lot, BELL.x - 0.5, BELL.z);
+  return { ...at, facing: Math.atan2(to.z - at.z, to.x - at.x) };
+}
+
 /** The water's middle, how far it goes each way for whoever swims on it, and how high it stands. */
 export const WATER = { x: POND.x, z: POND.z, rx: POND.w / 2 - 0.95, rz: POND.d / 2 - 0.95, y: 0.2 } as const;

@@ -190,7 +190,7 @@ class Lane {
 
 const drivable = (world: ClientWorld, id: number): boolean => {
   const s = world.netState.segments.get(id);
-  return !!s && !isRail(s.type) && ROAD_TYPES[s.type].lanes > 0;
+  return !!s && !isRail(s.type) && ROAD_TYPES[s.type].lanes > 0 && !world.closedToCars().has(id);
 };
 
 /** The road a car drives along, or, looked for up to `far` metres off, the nearest that goes about its way. */

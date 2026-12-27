@@ -35,7 +35,8 @@ import { ModelBuilder } from './assets/builder';
 import { Crowd, SHIRTS } from './crowd';
 import { Bulbs, Drift, Pools } from './festivalLights';
 import { DRESS, Merger, PART, stall } from './festivalModels';
-import { onStreet, streetOf, type Street } from './festivalPlan';
+import { onStreet, type Street } from './festivalPlan';
+import { freeStreetOf } from './streetOf';
 import type { FestivalQuality, Guests } from './festivals';
 import { walksTo } from './festivalWalks';
 import { matchClock, scoreAt, type Scoreline } from './scoreline';
@@ -346,7 +347,7 @@ export class MatchEffects {
     const civic = m && this.world.civics.get(m.civic);
     if (!m || !civic) return;
     const yaw = buildingYaw(civic);
-    const street = streetOf(this.world, civic, yaw, 95);
+    const street = freeStreetOf(this.world, civic, yaw, 95);
     const home = clubOf(this.world.stats.cityName);
     const away = clubOf(m.name, home);
     const shirts = {

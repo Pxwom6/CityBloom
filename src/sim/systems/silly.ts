@@ -9,7 +9,8 @@ import { Rng } from '../rng';
 import type { Sim } from '../sim';
 import type { SimState } from '../state';
 import { START_TICK_OFFSET, TICKS_PER_HOUR, TICKS_PER_MONTH, dateOf } from '../time';
-import { BState, accessOf, footprint, type Building } from '../world/buildings';
+import { BState, footprint, type Building } from '../world/buildings';
+import { kerbOf } from './kerbs';
 import { civicDef, civicOnline, civicRect, type Civic } from '../world/civic';
 import { chronicleEvent } from './chronicle';
 import {
@@ -450,7 +451,7 @@ function wishList(sim: Sim, at: Vec2): Loot[] {
     add('gone', b, b?.id);
   }
   const parked = pick([...near]);
-  const kerb = parked && accessOf(sim, parked);
+  const kerb = parked && kerbOf(sim, sim.graph(), parked);
   if (kerb) add('car', sim.net.curve(kerb.seg).pointAt(kerb.s));
   const home = houses.length > 1 ? pick(houses) : undefined;
   if (home) {

@@ -1,5 +1,40 @@
 # PROGRESS
 
+## The High Street (branch `high-street`, 28 December 2026): done, and tested through the page in Chromium and WebKit; a real phone is still to come
+On `next-update-4` (a61131a3), for the update after the mayor's house (docs/plans/high-street.md, with what a closed street does to a town):
+- **One street a town, five steps** (`highStreet {step, seg?}`, step 0 gives it back): from the second on it is closed to cars. Which street, prices
+  and undo in `src/sim/systems/highStreet.ts`, what closing does to the roads in `highWays.ts`, where a car is left at a house in `kerbs.ts`,
+  figures in `src/data/highStreet.ts`. Permission `projects`; none in challenges, scenarios while they are played, matches and maps.
+- **Saves 38, protocol 19** (36/17 are the dig's, 37/18 the mayor's house's; the migrations to 37 and 38 change nothing).
+- **Measured** in three saved towns and, nine months on, in 23 small ones: nobody cut off, nobody out of work, about 5 % longer to work.
+- **The page** (40e07fbe): `ClientWorld.closedToCars()`, paving in `roadStyle.ts`, people on to their door in `src/render/toTheDoor.ts`, guide, rescue and jobs.
+- **Its looks and its card** (56ef2854): `src/render/high/` (late part `high`, `renderer.high`), `src/ui/HighStreet.tsx`, `src/ui/HighButton.tsx` (`tool-high`),
+  `src/client/high.ts` (`game.high`); the `highStreets` query says why not and which streets would do.
+- **On foot** (e0108e82): `src/street/high/` (late part `highDown`, stub `src/street/highPart.ts`): lanterns, tables, fountain, stall, band, benches, noon.
+  `StreetHost.settle(Stay)` is new: somebody stays put, sitting or standing, until they walk off. Test API `getHighStreet()` (`drawn`, `counter`).
+- **Drawn in one call** (`src/render/high/standing.ts`, `thin.ts`): whatever stands still is one mesh, thin from far off; what an engine makes move leaves it
+  while it moves. A phone draws 7,300 to 8,400 triangles of it from the map (it was 41,600) and about 12,000 on foot, before the goods had a shape.
+- **One crowd** (`src/street/people.ts`, `src/street/plain.ts`): on foot, on a phone, the six people in the picture nearest the camera, within 12 m, are round and have a face (1,680 triangles), everybody else has a plainer
+  body (328, one draw call), for passers-by, zoo, park and dig as well. By the dog 18,900 triangles instead of 73,400 (counted).
+- **Goods with a shape** on its stalls (`src/render/high/goods.ts`), lit a little by themselves (`fairMaterial(lights)`, `LIT`); meals of slices, rings and scoops.
+- **An engine** comes down it, on a wide street and a narrow one, at 1× and 3×, and nothing and nobody is in its way (`tests/highStreetEngine.test.ts`): strollers step away from it
+  (they had stepped under it), and nobody turns round between the tables (`onward` in `src/sim/systems/vehicles.ts`). In a street that leads nowhere the last 15 m stay empty for it
+  to turn in (`leadsNowhere` in `highWays.ts`, `HIGH.turn`), and the card says so.
+- **Two friends on one place**: whoever came into the room later moves over (`MakesWay` in `src/street/high/play.ts`). An awning over the camera fades (`seeUnder` in `seeThrough.ts`).
+- **What a town gains** (`src/sim/systems/highGains.ts`, `HIGH.gain`), weighed in 23 small towns over nine months: people +0.4 % (give or take 0.5), mood +1.6 points
+  in 100, about $470 a month. Six balance cities without one are to the bit what they were.
+- Tests: `tests/highStreet*.test.ts` (rules, gains, page, looks, on foot, fuzz with `SEED= RUNS= STEPS=`), `bulldozeTool`, `tests/lockstep/highSection.ts`;
+  probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
+- **Looked at** in headless Chromium on the iMac's graphics, by day and night, from the map and on foot, sideways and upright: the card and its five steps, a dead end, a fire engine, an ambulance and a
+  police car coming through, the fountain, a table, every kind of stall, the band; and two friends at one table, one stall and the band.
+- **Run** (28 December): `e2e/high-street.spec.ts` 3 of 3 in Chromium and in WebKit; the unit suite whole: 14,523 of 14,526 in 581 files, one skipped, and two that
+  asked for the save and protocol numbers of before (Learn's towns are at saves 38 now, `scripts/lessons.ts --resave`; both pass since); the cross-browser test: 10 of 10 in Chromium and WebKit, the two for
+  the SpiderMonkey shell skipped (the iMac has none).
+- **What it costs**, on a phone's screen on the iMac's graphics with no cap: from the map 1 to 2 % of the pictures a second and 7,000 to 9,000 triangles; on foot by the band both hold the
+  walk's 60, with 0.5 ms more of work a frame and 32,000 triangles more, two thirds of them people.
+- **Its noises** measured beside the street's (`streetCheck.ts`) and brought to -25 to -36 dB (`HIGH_TRIM`); the clock strikes at -20. Nobody has heard them.
+- **Later** (the plan's last list): a real phone, the clock out of the picture from right under it at noon, a bench beside a stall.
+
 ## The mayor's house (branch `mayors-house`, 27 December 2026): the first slice stands, to be looked at before more is made
 On `the-dig` (619c7e0d, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
 - **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window

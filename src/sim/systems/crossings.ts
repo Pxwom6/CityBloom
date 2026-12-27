@@ -5,6 +5,7 @@ import { DMath } from '../dmath';
 import type { Sim } from '../sim';
 import { civicDef, civicOnline, type Civic } from '../world/civic';
 import type { Building } from '../world/buildings';
+import { roundTheCorner, walkFrom } from './kerbs';
 import { ferryLines, ferryWays, type FerryWay } from './ferries';
 import { RoadGraph, type Dijkstra } from './graph';
 import { busTime, busShare, type BusLine } from './transit';
@@ -184,6 +185,8 @@ function pierNode(sim: Sim, g: RoadGraph, id: number): { node: number; walk: num
   const acc = sim.state.civics.get(id)?.access;
   const seg = acc && sim.state.net.segments.get(acc.seg);
   if (!seg) return null;
+  const kerb = roundTheCorner(sim, g, acc);
+  if (kerb) return { node: kerb.node, walk: walkFrom(kerb) };
   const len = sim.net.curve(seg.id).length;
   const node = g.index.get(acc.s <= len / 2 ? seg.a : seg.b);
   return node === undefined ? null : { node, walk: Math.min(acc.s, len - acc.s) / TRANSIT.walkSpeed };
@@ -374,6 +377,7 @@ export class Crossings {
     const l = this.links[via.link]!;
     const leaves = l.na === via.from ? l.a : l.b;
     const stop = this.lines[l.line]!.stops[end ? (leaves === l.a ? l.b : l.a) : leaves]!;
-    return this.sim.state.civics.get(stop)?.access ?? null;
+    const at = this.sim.state.civics.get(stop)?.access ?? null;
+    return at && (roundTheCorner(this.sim, this.g, at) ?? at);
   }
 }

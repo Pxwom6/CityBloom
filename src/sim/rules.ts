@@ -265,7 +265,8 @@ export function roomRefusal(rules: SharedRules | null, player: number, cmd: Comm
   if ((cmd.type === 'paintPark' || cmd.type === 'paintPath') && !cmd.on && !may(rules, player, 'bulldoze'))
     return `The host hasn't let you take up the park. Undo takes back your own`;
   const def = cmd.type === 'placeBuilding' ? CIVIC.get(cmd.def) : undefined;
-  if ((def?.project || def?.dig || def?.home || cmd.type === 'digOn') && !may(rules, player, 'projects'))
+  const big = cmd.type === 'digOn' || cmd.type === 'highStreet';
+  if ((def?.project || def?.dig || def?.home || big) && !may(rules, player, 'projects'))
     return `The host hasn't let you ${WORDS.projects}`;
   return null;
 }

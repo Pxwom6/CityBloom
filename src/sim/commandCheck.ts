@@ -39,6 +39,7 @@ import { FINE_SIZE, LAND_SIZE, type Turn } from './park/plan';
 import { readRing } from './park/ring';
 import { isCalled, isLook, readSquares, type CoasterWish } from './systems/themePark';
 import { ANIMALS, isZooName } from '../data/zoo';
+import { HIGH_STEPS } from '../data/highStreet';
 
 /**
  * Commands only this page's own game sends, never another player: cheats, a region's news and
@@ -277,6 +278,10 @@ const CHECKS: Record<CommandType, Check> = {
   slideDown: (c) =>
     isInt(c.civic) && (c.foot === undefined || isBool(c.foot))
       ? { type: 'slideDown', civic: c.civic, ...(c.foot ? { foot: true } : {}) }
+      : BAD,
+  highStreet: (c) =>
+    isInt(c.step) && c.step >= 0 && c.step <= HIGH_STEPS && (c.seg === undefined || isInt(c.seg))
+      ? { type: 'highStreet', step: c.step, ...(c.seg === undefined ? {} : { seg: c.seg }) }
       : BAD,
   // `size` and `heading` are for tests and never come from a player's tools: they're left out.
   disaster: (c) => {

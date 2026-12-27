@@ -1,6 +1,6 @@
 /** The mayor's house on the map (`HomeShow`), in its card, and what is said of it (`HomeClient`). */
 import '../ui/styles/home.css';
-import { BELL, onMap, SLIDE, WATER } from '../home/plot';
+import { gateOf, onMap, SLIDE, WATER } from '../home/plot';
 import { buildingYaw } from '../render/buildings';
 import type { CivicData } from '../sim/protocol';
 import type { CameraPose } from '../render/camera';
@@ -11,12 +11,8 @@ export { HomeCards, HomeSection } from '../ui/home/HomeCard';
 export { done, rings, WORDS } from '../data/homeWords';
 
 /** On the pavement by the bell, looking at the house. */
-export function atGate(c: CivicData): { x: number; z: number; facing: number } {
-  const lot = { x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) };
-  const at = onMap(lot, BELL.x - 0.5, BELL.z - 2);
-  const to = onMap(lot, BELL.x - 0.5, BELL.z);
-  return { ...at, facing: Math.atan2(to.z - at.z, to.x - at.x) };
-}
+export const atGate = (c: CivicData): { x: number; z: number; facing: number } =>
+  gateOf({ x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) });
 
 /** How near one is to see who comes down the slide (m), and how far round from the garden's side one may stand. */
 const NEAR = 62;

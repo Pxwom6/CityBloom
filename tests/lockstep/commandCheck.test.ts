@@ -46,6 +46,7 @@ const SAMPLES: Record<CommandType, Command> = {
   homeSell: { type: 'homeSell', civic: 7, n: 3 },
   ringBell: { type: 'ringBell', civic: 7 },
   slideDown: { type: 'slideDown', civic: 7, foot: true },
+  highStreet: { type: 'highStreet', step: 1, seg: 3 },
   setFestival: { type: 'setFestival', festival: 'harvest', size: 'small', at: 7 },
   setClub: { type: 'setClub', size: 'big' },
   paintBeach: {

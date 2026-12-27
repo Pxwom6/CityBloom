@@ -265,7 +265,7 @@ export class StreetProps {
           .map((g) => `${g.d.toFixed(1)}${g.side}`)
           .join()
       : '';
-    return `${seg.type}|${trims}|${this.world.net.curve(id).length.toFixed(1)}|${front(seg.left)}|${front(seg.right)}|${stops}|${flags}`;
+    return `${seg.type}${seg.high ?? ''}|${trims}|${this.world.net.curve(id).length.toFixed(1)}|${front(seg.left)}|${front(seg.right)}|${stops}|${flags}`;
   }
 
   private flush(): void {
@@ -330,7 +330,8 @@ export class StreetProps {
     const buf = new GeoBuffer(1024);
     const flag = townFlag();
     let count = 0;
-    for (const side of [1, -1] as const) {
+    // (The High Street has things of its own.)
+    for (const side of seg.high ? [] : ([1, -1] as const)) {
       const blk = st.blocks.get((side === 1 ? seg.left : seg.right) ?? -1);
       if (!blk) continue;
       // Along the pavement's back, the bench's back to the lots.

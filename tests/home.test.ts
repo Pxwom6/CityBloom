@@ -325,7 +325,7 @@ describe('what becomes of it', () => {
   });
 
   it('an older save has none, and a spoilt one keeps what is sound', () => {
-    expect(SAVE_VERSION).toBe(37);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(37);
     const s = Sim.fromSave({ ...packed(open()), version: 36 });
     expect(homeIn(s.state)).toBeNull();
     expect(migrations[36]!({ a: 1 } as never)).toEqual({ a: 1 });

@@ -3,11 +3,12 @@ import { CIVIC } from '../../data/civic';
 import { ROAD_TYPES } from '../../data/roads';
 import { NEIGHBOUR_KIND, REGION } from '../../data/region';
 import type { Sim } from '../sim';
-import { accessOf, BState, type Building } from '../world/buildings';
+import { BState, type Building } from '../world/buildings';
 import { civicOnline } from '../world/civic';
 import type { Origin, Slot } from './commute';
 import type { Crossings, Via } from './crossings';
 import { Dijkstra, type Leg, type RoadGraph } from './graph';
+import { civicKerb, kerbOf } from './kerbs';
 import { linkedToRegion } from './rail';
 import type { FlowAccumulator, TripPurpose, TripReservoir, TripSample } from './traffic';
 import { legsThroughTree, shownRoute } from './traffic';
@@ -98,11 +99,8 @@ export function portNodes(sim: Sim, g: RoadGraph, kind: 'airport' | 'seaport'): 
   for (const c of [...sim.state.civics.values()].sort((a, b) => a.id - b.id)) {
     const def = CIVIC.get(c.def);
     if (!(kind === 'airport' ? def?.airport : def?.seaport) || !c.access || !civicOnline(c)) continue;
-    const seg = sim.state.net.segments.get(c.access.seg);
-    if (!seg) continue;
-    const len = sim.net.curve(seg.id).length;
-    const node = g.index.get(c.access.s <= len / 2 ? seg.a : seg.b);
-    if (node !== undefined) out.push(node);
+    const kerb = civicKerb(sim, g, c.access);
+    if (kerb) out.push(kerb.node);
   }
   return out;
 }
@@ -260,7 +258,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
           inTotal += take;
           if (e.mode === 'rail') out.byRail += take;
           if (via) {
-            const at = accessOf(sim, j.b)?.seg ?? -1;
+            const at = kerbOf(sim, g, j.b)?.seg ?? -1;
             const over = overWater(r, e.node, via, u, take * TRAFFIC.tripsPerWorker, e.car, at);
             cars += over.cars;
             trips.offer(over.cars, () => pierSample(r, via, j.b.id, 'incommute', e.mode === 'road', sim));
@@ -269,7 +267,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
           const n = take * TRAFFIC.tripsPerWorker * e.car;
           cars += n;
           flows.addLoad(u, n);
-          flows.addSegment(accessOf(sim, j.b)?.seg ?? -1, n);
+          flows.addSegment(kerbOf(sim, g, j.b)?.seg ?? -1, n);
           const b = j.b;
           trips.offer(n, () => sample(sim, g, u, b, 'incommute', e.mode === 'road'));
         }
@@ -285,7 +283,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
             if (e.mode === 'rail') out.byRail += take;
             r.customers.set(sh.b.id, (r.customers.get(sh.b.id) ?? 0) + take);
             if (via) {
-              const at = accessOf(sim, sh.b)?.seg ?? -1;
+              const at = kerbOf(sim, g, sh.b)?.seg ?? -1;
               const over = overWater(r, e.node, via, u, take * TRAFFIC.shopTripsPerResident, e.car, at);
               cars += over.cars;
               trips.offer(over.cars, () => pierSample(r, via, sh.b.id, 'regionshop', e.mode === 'road', sim));
@@ -294,7 +292,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
             const n = take * TRAFFIC.shopTripsPerResident * e.car;
             cars += n;
             flows.addLoad(u, n);
-            flows.addSegment(accessOf(sim, sh.b)?.seg ?? -1, n);
+            flows.addSegment(kerbOf(sim, g, sh.b)?.seg ?? -1, n);
             const b = sh.b;
             trips.offer(n, () => sample(sim, g, u, b, 'regionshop', e.mode === 'road'));
           }
@@ -339,7 +337,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
             const seats = via ? Math.floor(boats!.seats(via) / TRAFFIC.tripsPerWorker) : Infinity;
             const take = Math.min(idle, jobs, seats);
             if (take <= 0) continue;
-            const seg = accessOf(sim, e.b)?.seg ?? -1;
+            const seg = kerbOf(sim, g, e.b)?.seg ?? -1;
             const over =
               via && overWater(r, hwNode, via, u, take * TRAFFIC.tripsPerWorker, car * (1 - rail), seg);
             const t = (over ? over.seconds : cost) + e.att.offset + approach;
@@ -358,7 +356,7 @@ export function regionRound(sim: Sim, r: RegionRoundInput): RegionFlows {
             const n = take * TRAFFIC.tripsPerWorker * car * (1 - trainShare);
             cars += n;
             loads.set(u, (loads.get(u) ?? 0) + n);
-            flows.addSegment(accessOf(sim, e.b)?.seg ?? -1, n);
+            flows.addSegment(kerbOf(sim, g, e.b)?.seg ?? -1, n);
             const home = e.b;
             trips.offer(n, () => outboundSample(sim, g, home));
           }
@@ -464,15 +462,12 @@ function sightsByNode(sim: Sim, g: RoadGraph): Map<number, Sight[]> {
   }
   const out = new Map<number, Sight[]>();
   for (const s of list) {
-    const seg = sim.state.net.segments.get(s.seg);
-    if (!seg) continue;
-    const len = sim.net.curve(seg.id).length;
-    const node = g.index.get(s.acc.s <= len / 2 ? seg.a : seg.b);
-    if (node === undefined) continue;
+    const kerb = civicKerb(sim, g, s.acc);
+    if (!kerb) continue;
     s.share /= total;
-    const l = out.get(node) ?? [];
-    l.push(s);
-    out.set(node, l);
+    const l = out.get(kerb.node) ?? [];
+    l.push({ ...s, seg: kerb.seg, acc: { seg: kerb.seg, s: kerb.s } });
+    out.set(kerb.node, l);
   }
   return out;
 }
@@ -485,7 +480,7 @@ function sample(
   purpose: TripPurpose,
   road: boolean,
 ): TripSample | null {
-  const legs = inboundLegs(sim, g, u, accessOf(sim, b), road);
+  const legs = inboundLegs(sim, g, u, kerbOf(sim, g, b), road);
   return legs.length ? { from: 0, to: b.id, purpose, legs, weight: 1 } : null;
 }
 
@@ -516,7 +511,7 @@ function visitSample(sim: Sim, g: RoadGraph, u: number, s: Sight, road: boolean)
 
 /** A resident driving out to work in a neighbouring town: home to the edge of the map. */
 function outboundSample(sim: Sim, g: RoadGraph, home: Building): TripSample | null {
-  const acc = accessOf(sim, home);
+  const acc = kerbOf(sim, g, home);
   const legs = acc && outboundLegs(sim, g, acc);
   return legs?.length ? { from: home.id, to: 0, purpose: 'outcommute', legs, weight: 1 } : null;
 }

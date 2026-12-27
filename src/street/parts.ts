@@ -8,6 +8,7 @@ import { coasters } from './coasters';
 import { dig } from './dig/part';
 import { home } from './home/part';
 import { garagePart } from './garagePart';
+import { highPart } from './highPart';
 import { jobs } from './jobs/jobs';
 import { mates } from './mates/part';
 import type { StreetSelf } from './self';
@@ -58,6 +59,20 @@ export interface Lens {
   readonly View: ComponentType<{ street: StreetHost }>;
   /** Escape, or the browser's Back. */
   leave(): void;
+}
+
+/** Somewhere they stay put: on a chair, behind a counter. They walk off, or jump up, and it is over. */
+export interface Stay {
+  /** Where their feet's zero is, and the way they look. (Sitting, their hips are `BODY.hip` over it.) */
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  sits: boolean;
+  /** Where they stand when they get up, if that isn't there. */
+  out?: { x: number; z: number };
+  /** They are up. */
+  up?(): void;
 }
 
 /** A button that shows while the player is near something: the nearest offer has it. */
@@ -119,6 +134,10 @@ export interface StreetHost {
   say(words: string): void;
   /** On foot: put down there, turned that way, with the view behind them (a hole got bigger under them). */
   setDown(at: { x: number; z: number; facing: number }): void;
+  /** On foot: they are to stay there until they walk off or jump up; null: up with them. */
+  settle(at: Stay | null): void;
+  /** Where they stay just now. */
+  readonly stay: Stay | null;
   /** Through one of a building's doors (`place.doors`), on foot; a knock, where nobody can go in. */
   enter(b: NearBuilding, door: number): void;
   /** Why nobody can go in at a building just now, in a few words, or null: come in. */
@@ -131,5 +150,5 @@ export interface StreetHost {
   designOf(b: NearBuilding): string | null;
 }
 
-/** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters, dig, home];
+/** Everything that joins in, in the order it is asked. (The dig hears of all friends' hands that nobody before it wanted.) */
+export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters, highPart, home, dig];

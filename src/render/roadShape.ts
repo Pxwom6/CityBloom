@@ -365,7 +365,7 @@ export class RoadShape {
     const zebra = this.zebra(roads);
     for (const [s, trim] of back) {
       const over = trim + ZEBRA.from;
-      if (zebra && ROAD_STYLES[net.segment(s).type].town)
+      if (zebra && ROAD_STYLES[net.segment(s).type].town && net.segment(s).high !== 2)
         set(s, trim + ZEBRA.stop + 0.7, over + ZEBRA.depth, over + ZEBRA.depth / 2);
       else set(s, trim + 1.6, trim, trim - 0.2);
     }
@@ -375,7 +375,9 @@ export class RoadShape {
   /** Is this junction painted with zebra crossings? (As render/roads.ts paints them, M27.) */
   private zebra(roads: number[]): boolean {
     const st = this.world.netState;
-    const town = roads.map((s) => st.segments.get(s)!).filter((s) => ROAD_STYLES[s.type].town);
+    const town = roads
+      .map((s) => st.segments.get(s)!)
+      .filter((s) => ROAD_STYLES[s.type].town && s.high !== 2);
     if (town.length < 3) return false;
     if (town.some((s) => ROAD_STYLES[s.type].medianHalf > 0)) return true;
     return (

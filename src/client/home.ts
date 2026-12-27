@@ -9,6 +9,7 @@ import { TICKS_PER_HOUR } from '../sim/time';
 import { isOpen } from './opensAt';
 import { myColour } from './profile';
 import { parkMay } from './roomForPark';
+import { QUIET } from './toldOnce';
 
 /**
  * The mayor's house (docs/plans/mayors-house.md) as the page knows it: whether there is one to be had, who has been told,
@@ -19,8 +20,6 @@ import { parkMay } from './roomForPark';
 const TOLD = { key: 'citybloom.mayorhouse', most: 60 };
 /** How long "Somebody is at the door" stays to be pressed (ms). */
 const RINGS = 20_000;
-/** Once the present has been seen to, it is quiet for so long (game hours: a month) before anything else is told. */
-const QUIET = 24;
 /** A friend's splash is heard from so far off (m). */
 const HEARD = 170;
 
@@ -35,7 +34,7 @@ export class HomeClient {
   private slides = false;
   /** The present is about to be told of: its words are on their way. */
   private coming = false;
-  /** When it was last seen to: answered, or put down (tick). */
+  /** When it was last seen to: answered, or put down (tick). Then it is quiet for a while (`QUIET`). */
   private seen = -Infinity;
 
   constructor(private readonly game: Game) {

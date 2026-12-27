@@ -32,6 +32,7 @@ import { SILLY, isSilly } from './data/silly';
 import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
 import { DigClient } from './client/dig';
 import { HomeClient } from './client/home';
+import { HighClient } from './client/high';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
@@ -683,6 +684,8 @@ export class Game {
     this.tools = new ToolManager(this);
     this.dig = new DigClient(this);
     this.home = new HomeClient(this);
+    this.high = new HighClient(this);
+    this.high.waits = () => this.home.first || this.dig.first;
     this.overlay = new OverlayController(this);
     this.districts = new DistrictView(this);
     this.regionView = new RegionView(this);
@@ -2547,7 +2550,7 @@ export class Game {
                 half: 2.5,
                 deck: this.world.deckOf(id),
               }))
-          : road
+          : road && !road.high
             ? [
                 {
                   curve: net.curve(road.id),
@@ -4488,6 +4491,8 @@ export class Game {
   readonly dig: DigClient;
   /** The mayor's house (docs/plans/mayors-house.md). */
   readonly home: HomeClient;
+  /** The High Street, and whoever looks for one. */
+  readonly high: HighClient;
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   readonly sillyFollow = new SillyFollow();
   private get sillyLens(): Lens {
@@ -4574,6 +4579,7 @@ export class Game {
     );
     if (map) this.overlay.set(map as never);
     this.dig.shown(at);
+    this.high.shown(at);
     this.notify();
   }
 

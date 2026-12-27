@@ -629,19 +629,6 @@ export const below = piece({
   params: {},
   build(_, m) {
     const r = 0.62;
-    m.part('umber', (t) => plate(t, 0, 0, -0.03, r, 0.02, 24), { ...matt, casts: false });
-    m.part('walnut', (t) => {
-      for (const [x, y, q] of [[-0.3, 0.3, 0.1], [0.34, 0.2, 0.07], [0.28, -0.34, 0.12], [-0.36, -0.2, 0.08]] as const) // prettier-ignore
-        plate(t, x, y, -0.045, q, 0.012, 9);
-    }, { ...matt, casts: false }); // prettier-ignore
-    m.part('brass', (t) => {
-      const n = 24;
-      for (let i = 0; i < n; i++) {
-        const at = (k: number): V3 => [cos((k / n) * TAU) * r, sin((k / n) * TAU) * r, -0.06];
-        pipe(t, [at(i), at(i + 1.05)], 0.075, 7);
-      }
-      around(6, r, (x, y) => ball(t, x, y, -0.13, 0.04, 1, 7, 4));
-    }, shiny); // prettier-ignore
     m.toy(
       {
         name: 'the porthole',
@@ -656,6 +643,20 @@ export const below = piece({
         ],
       },
       () => {
+        // (All of it is his: a finger on the glass will do.)
+        m.part('umber', (t) => plate(t, 0, 0, -0.03, r, 0.02, 24), { ...matt, casts: false });
+        m.part('walnut', (t) => {
+      for (const [x, y, q] of [[-0.3, 0.3, 0.1], [0.34, 0.2, 0.07], [0.28, -0.34, 0.12], [-0.36, -0.2, 0.08]] as const) // prettier-ignore
+        plate(t, x, y, -0.045, q, 0.012, 9);
+    }, { ...matt, casts: false }); // prettier-ignore
+        m.part('brass', (t) => {
+      const n = 24;
+      for (let i = 0; i < n; i++) {
+        const at = (k: number): V3 => [cos((k / n) * TAU) * r, sin((k / n) * TAU) * r, -0.06];
+        pipe(t, [at(i), at(i + 1.05)], 0.075, 7);
+      }
+      around(6, r, (x, y) => ball(t, x, y, -0.13, 0.04, 1, 7, 4));
+    }, shiny); // prettier-ignore
         // (A crumb or two always moves: somebody is digging past.)
         m.part('crust', (t) => ball(t, -0.12, -0.1, -0.06, 0.05, 1, 7, 4), matt);
         m.appear(

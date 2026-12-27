@@ -2423,6 +2423,34 @@
   "dig_hat": {
    "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"dig_hat\",\"at\":[0,0,0],\"o\":{\"bell\":true,\"brim\":true,\"h\":7,\"leans\":2,\"r\":4,\"skin\":\"awning\"}}]}",
    "hash": "d57afe8ba0c77c8f"
+  },
+  "digship_cannon": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_cannon\",\"at\":[0,0,0],\"o\":{\"a\":\"awning\",\"b\":\"trim\",\"l\":2.5,\"skin\":\"metal\",\"sock\":true}}]}",
+   "hash": "be667e9ba418362d"
+  },
+  "digship_flamingo": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_flamingo\",\"at\":[0,0,0],\"o\":{\"beak\":\"trim\",\"h\":3,\"skin\":\"awning\",\"tip\":\"door\"}}]}",
+   "hash": "74868f6c95f7a46d"
+  },
+  "digship_hull": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_hull\",\"at\":[0,0,0],\"o\":{\"band\":\"sign\",\"climbs\":0,\"deck\":\"wall_alt\",\"h\":6.25,\"holes\":6,\"l\":34,\"leans\":0,\"low\":\"door\",\"rail\":\"trim\",\"skin\":\"wood\",\"w\":10.5}}]}",
+   "hash": "a215d0f6142ce171"
+  },
+  "digship_mast": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_mast\",\"at\":[0,0,0],\"o\":{\"a\":\"awning\",\"b\":\"trim\",\"climbs\":0,\"cloth\":\"accent\",\"flag\":true,\"h\":18,\"leans\":0,\"nest\":true,\"sails\":2,\"stripes\":7,\"w\":11}}]}",
+   "hash": "c69e22864473ec1e"
+  },
+  "digship_signpost": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_signpost\",\"at\":[0,0,0],\"o\":{\"a\":\"accent\",\"b\":\"sign\",\"boards\":3,\"c\":\"awning\",\"h\":4}}]}",
+   "hash": "101e0215c29daf57"
+  },
+  "digship_waves": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_waves\",\"at\":[0,0,0],\"o\":{\"foam\":\"trim\",\"gap\":1,\"h\":1.5,\"rows\":2,\"skin\":\"accent\",\"w\":8}}]}",
+   "hash": "b6f65418d1175346"
+  },
+  "digship_wheel": {
+   "text": "{\"v\":1,\"id\":\"mine\",\"name\":\"Mine\",\"w\":48,\"d\":48,\"paint\":{\"wall\":\"cream\",\"wall_alt\":\"blush\",\"trim\":\"snow\",\"roof\":\"terracotta\",\"glass\":\"glass\",\"shop_glass\":\"shopglass\",\"frame\":\"paper\",\"door\":\"teal\",\"awning\":\"red\",\"sign\":\"yellow\",\"metal\":\"steel\",\"wood\":\"oak\",\"accent\":\"brick\",\"grass\":\"meadow\",\"paving\":\"concrete\",\"asphalt\":\"tar\",\"water\":\"pool\",\"hedge\":\"leaf\",\"light\":\"yellow\"},\"pieces\":[{\"p\":\"digship_wheel\",\"at\":[0,0,0],\"o\":{\"hub\":\"sign\",\"mark\":\"awning\",\"r\":1,\"skin\":\"wood\",\"turns\":false}}]}",
+   "hash": "2338a43fd8710abc"
   }
  },
  "built": {

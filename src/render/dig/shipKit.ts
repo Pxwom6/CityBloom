@@ -62,6 +62,26 @@ export class Bits {
     this.mesh.receiveShadow = true;
   }
 
+  /** What is of the first of these colours is so far on the way to the second (0 to 1): a lamp, a window, at night. */
+  glow(on: number, pairs: readonly (readonly [Color, Color])[]): void {
+    const col = this.mesh.geometry.getAttribute('color') as BufferAttribute;
+    const c = new Color();
+    pairs.forEach(([was, to], k) => {
+      let list = this.glows[k];
+      if (!list) {
+        const [r, g, b] = [was.r, was.g, was.b].map(Math.fround) as [number, number, number];
+        list = [];
+        for (let i = 0; i < col.count; i++)
+          if (col.getX(i) === r && col.getY(i) === g && col.getZ(i) === b) list.push(i);
+        this.glows[k] = list;
+      }
+      c.lerpColors(was, to, on);
+      for (const i of list) col.setXYZ(i, c.r, c.g, c.b);
+    });
+    col.needsUpdate = true;
+  }
+  private readonly glows: number[][] = [];
+
   /** From how near it is looked at: one of `FAR`, `MID` and `FOOT`. */
   get level(): number {
     return this.from1;

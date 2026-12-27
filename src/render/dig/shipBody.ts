@@ -23,6 +23,8 @@ export const PAINT = {
   navy: C('#2c3c66'),
   gold: C('#f5c542'),
   glass: C('#a6e6f5'),
+  /** The lantern's own. */
+  lamp: C('#ffe58a'),
   ink: C('#2b2a33'),
   pink: C('#ff85ab'),
   pink2: C('#f2638f'),

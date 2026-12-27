@@ -5,7 +5,7 @@ import { PIT_STATES } from '../../data/dig';
 import { Clods } from './clods';
 import type { FindPost, FindShow } from './find';
 import { DEEPEST, floorAt, RIM } from './pit';
-import { BOW, half, MAST, shipBits, STERN } from './shipBody';
+import { BOW, half, MAST, PAINT, shipBits, STERN } from './shipBody';
 import { ALL, Bits, FAR, FOOT, hose, MID, NEAR, type Bit } from './shipKit';
 import { berth, FLIES, heapAt, homeOf, LAIN, lieAt, LINE, onItsWay, onLine, PIECES, pieceOf, POPS, seenFrom, stuckOf, tieOf, type Lie, type ShipBit } from './shipPieces'; // prettier-ignore
 import { shipSolid } from './shipSolid';
@@ -126,6 +126,13 @@ function swell(coarse: boolean): Soup {
   return s;
 }
 
+/** What shines at night: her windows and her lantern. */
+const GLOWS = [
+  [PAINT.glass, new Color(3.4, 2.1, 0.8)],
+  [PAINT.lamp, new Color(4.5, 3, 1.2)],
+] as const;
+const WASHING: readonly ShipBit[] = ['sock1', 'pants', 'sock2', 'jersey', 'sock3', 'towel'];
+
 /** What hangs is stirred by a wind there isn't: so far (radians), and how slowly (s). */
 const STIRS: Partial<Record<ShipBit, readonly [by: number, every: number]>> = {
   flag: [0.16, 2.3],
@@ -167,6 +174,9 @@ export class ShipShow implements FindShow {
   private up: number;
   private clock = 0;
   private stirred = 0;
+  private shone = 0;
+  /** The washing that hangs before the nose of whoever has a rope in his hands: it is held aside. */
+  private aside = '';
   private stir = false;
   private stale = true;
   private who = false;
@@ -295,6 +305,7 @@ export class ShipShow implements FindShow {
       return home
         .multiply(new Matrix4().makeRotationY(this.aim))
         .multiply(new Matrix4().makeTranslation(0, 0, -this.kick));
+    if (this.aside.includes(`${b} `)) return null;
     const stir = STIRS[b];
     if (!stir || !this.stir) return home;
     const a = stir[0] * Math.sin((this.clock / stir[1]) * Math.PI * 2 + home.elements[12]!);
@@ -399,9 +410,30 @@ export class ShipShow implements FindShow {
       this.stirred = this.clock;
       moving = true;
     }
+    this.part();
     if (moving || this.stale) this.place();
     this.bits.send();
     this.clods.update(dt);
+  }
+
+  /** Whoever hauls sees what he hauls at: the washing nearer to him than that is out of the way. */
+  private part(): void {
+    let aside = '';
+    if (this.held.size) {
+      const at = this.group.worldToLocal(this.eye.clone());
+      const [k] = this.held;
+      const { heap } = this.tied(k!);
+      const far = Math.hypot(at.x - heap.x, at.z - heap.z);
+      for (const b of WASHING) {
+        const m = this.at.get(b) ?? homeOf(b, this.lie);
+        if (!m || pieceOf(this.state, b) === k) continue;
+        const e = m.elements;
+        if (Math.hypot(e[12]! - at.x, e[14]! - at.z) < Math.min(far + 0.4, 4.4)) aside += `${b} `;
+      }
+    }
+    if (aside === this.aside) return;
+    this.aside = aside;
+    this.stale = true;
   }
 
   /** She comes up: earth flies all round her. */
@@ -418,6 +450,10 @@ export class ShipShow implements FindShow {
 
   lit(on: number): void {
     this.material.color.setRGB(1 + 1.5 * on, 1 + 1.15 * on, 1 + 0.6 * on);
+    // (Somebody has left the light on, all this time.)
+    if (Math.abs(on - this.shone) < 0.04 && (on > 0 || !this.shone)) return;
+    this.shone = on;
+    this.bits.glow(on, GLOWS);
   }
 
   lookFrom(at: { x: number; z: number } | null): void {

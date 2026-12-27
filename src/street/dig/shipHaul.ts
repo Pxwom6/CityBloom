@@ -67,8 +67,9 @@ export class Hauling extends Bent {
     if (this.rises && (this.over || this.outFor > 0.8)) {
       const tall = cam.aspect < 1;
       return {
-        eye: tall ? new Vector3(-15, 1.6, -12.5) : new Vector3(-10.5, -1.6, -9.5),
-        at: new Vector3(1.5, tall ? 0 : 0.9, 9),
+        // (Upright she wants all the room there is: from over the lawn.)
+        eye: tall ? new Vector3(-13.5, 4.6, -20) : new Vector3(-10.5, -1.6, -9.5),
+        at: tall ? new Vector3(0.6, 0.6, 9) : new Vector3(1.5, 0.9, 9),
       };
     }
     if (this.piece < 0 || (this.over && !this.said)) return null;
@@ -223,7 +224,8 @@ class Rope {
       this.col.setXYZ(n++, c.r, c.g, c.b);
     };
     for (let k = 0; k < LINE.parts; k++) {
-      const [s0, s1] = [Math.max(0, first + k * step), Math.min(long, first + (k + 1) * step)];
+      // (It ends in the nearer glove.)
+      const [s0, s1] = [Math.max(0, first + k * step), Math.min(long - 0.1, first + (k + 1) * step)];
       if (s1 <= s0) continue;
       const [p, q] = [at(s0 / long), at(s1 / long)];
       const c = ROPE[k % 2]!;
@@ -254,7 +256,7 @@ class Rope {
 function glove(): BufferGeometry {
   const s = new Soup();
   const [yellow, cuff] = [new Color('#f3a12c'), new Color('#4aa3df')];
-  s.egg([0, 0, 0], [0.125, 0.115, 0.105], yellow, 8, 6);
+  s.egg([0, 0.01, 0], [0.13, 0.125, 0.115], yellow, 8, 6);
   for (let k = 0; k < 3; k++) s.egg([0.02, 0.085 - k * 0.01, -0.066 + k * 0.062], [0.085, 0.045, 0.034], yellow, 6, 4); // prettier-ignore
   s.egg([-0.09, 0.04, 0.05], [0.04, 0.08, 0.04], yellow, 6, 4);
   const [a, b]: [P, P] = [[0.02, -0.06, 0.05], [0.06, -0.24, 0.2]]; // prettier-ignore

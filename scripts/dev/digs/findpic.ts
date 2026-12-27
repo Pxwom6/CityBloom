@@ -2,6 +2,8 @@
  * A find in its pit without a browser: `npx tsx scripts/dev/digs/findpic.ts out.png ship [views] [--quality phone] [--w 760]`.
  * A view is `state:free:where[@seconds]`, with commas between: `4:all:map@9`, `3:0:foot`, or from a place of your own,
  * `4:0:x/y/z/x/y/z` (the eye, then what it looks at). Flat light and one shadow: for shapes and colours.
+ * `hall:digship` in place of a find is its hall, or any building of the kit, by its recipe: the state is 6 for as it is
+ * close up, 7 for from afar and 8 for on the skyline.
  */
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
@@ -10,6 +12,11 @@ import type { Quality } from '../../../src/client/settings';
 import { FINDS, type FindId } from '../../../src/data/dig';
 import { KINDS } from '../../../src/render/dig/finds';
 import { DEEPEST, floorAt, pitModel } from '../../../src/render/dig/pit';
+import { TRI_FAR, TRI_NEAR, TRI_SKY } from '../../../src/models/baked';
+import { colourOf, linear } from '../../../src/models/kit/colours';
+import { Maker } from '../../../src/models/kit/piece';
+import { PIECES } from '../../../src/models/kit/pieces';
+import { makeUse, readSettings, type Recipe } from '../../../src/models/kit/recipe';
 
 const [out, find, asked = '4:all:map@9'] = process.argv.slice(2).filter((a) => !a.startsWith('--')) as [string, FindId, string]; // prettier-ignore
 const opt = (name: string, or: string): string => {
@@ -34,6 +41,47 @@ const FROM: Record<string, readonly number[]> = {
 };
 
 type Tri = { p: Float32Array; c: Float32Array; n: number };
+const hall = find.startsWith('hall:')
+  ? ((await import(`../../../src/models/recipes/${find.slice(5)}`)) as { default: Recipe }).default
+  : null;
+/** A building of the kit on its lawn, near, far or on the skyline. */
+function building(r: Recipe, level: number): Tri {
+  const m = new Maker(true);
+  const counts: Record<string, number> = {};
+  for (const u of r.pieces) {
+    const piece = PIECES.get(u.p)!;
+    const was = m.parts.length;
+    const o = readSettings(piece, u.o);
+    makeUse(m, u, () => piece.build(o, m));
+    for (const p of m.parts.slice(was))
+      if ((p.on ?? 7) & level) counts[u.p] = (counts[u.p] ?? 0) + p.tris.length / 9;
+  }
+  const pos: number[] = [];
+  const col: number[] = [];
+  for (const p of m.parts) {
+    if (!((p.on ?? 7) & level)) continue;
+    const c = linear(p.own ?? colourOf(r, p.role));
+    for (let i = 0; i < p.tris.length; i += 3) {
+      pos.push(p.tris[i]!, p.tris[i + 1]!, p.tris[i + 2]!);
+      col.push(...c);
+    }
+  }
+  const n = pos.length / 9;
+  for (const [x, z] of [
+    [-90, -90],
+    [-90, 90],
+    [90, 90],
+    [-90, -90],
+    [90, 90],
+    [90, -90],
+  ] as const) {
+    // prettier-ignore
+    pos.push(x, -0.05, z);
+    col.push(0.2, 0.42, 0.12);
+  }
+  console.log(`${r.id}: ${n} triangles; ${Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ')}`); // prettier-ignore
+  return { p: Float32Array.from(pos), c: Float32Array.from(col), n: pos.length / 9 };
+}
 function gather(state: number, free: number, secs: number, from: readonly number[]): Tri {
   const pos: number[] = [];
   const col: number[] = [];
@@ -122,10 +170,12 @@ SV.crossVectors(SUN, SU);
 function shoot(view: string): Uint8Array {
   const [, s, f, where, secs] = /^(\d):(\w+):([^@]+)(?:@([\d.]+))?$/.exec(view)!;
   const state = Number(s);
-  const n = state > 4 ? 0 : FINDS[find].pieces[state - 1]!;
+  const n = state > 4 || hall ? 0 : FINDS[find].pieces[state - 1]!;
   const free = f === 'all' ? 2 ** n - 1 : Number(f);
   const from = FROM[where!] ?? where!.split('/').map(Number);
-  const t = gather(state, free, Number(secs ?? 0), from);
+  const t = hall
+    ? building(hall, state === 7 ? TRI_FAR : state === 8 ? TRI_SKY : TRI_NEAR)
+    : gather(state, free, Number(secs ?? 0), from);
   const at = (i: number, k: number) => [t.p[i * 9 + k * 3]!, t.p[i * 9 + k * 3 + 1]!, t.p[i * 9 + k * 3 + 2]!] as const; // prettier-ignore
   const S = 1100;
   const shade = new Float32Array(S * S).fill(-1e9);

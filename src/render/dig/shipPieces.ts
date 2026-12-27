@@ -233,7 +233,7 @@ export const PIECES: readonly (readonly ShipPiece[])[] = [
     { bits: ['parrot'], stuck: { at: [-0.4, 0.18, 4.4], yaw: 3.3 }, from: ROAD, heap: [0.75, 0.62], tie: 1.1 },
     { bits: ['ball'], stuck: { at: [2, 0.1, 3.8] }, from: ROAD, heap: [0.8, 0.5], tie: 0.95 },
     { bits: ['plank'], stuck: { at: [5, 1.9, 5.1], tip: 1.2, yaw: 3 }, from: ROAD, heap: [1.15, 0.7], tie: 0.3 },
-    { bits: ['rudder'], down: 0.4, askew: 0.12, from: 0.5, heap: [1.1, 0.9], tie: 0 },
+    { bits: ['rudder'], stuck: { at: [14.6, 1.2, 7.2], lean: -0.45 }, from: ROAD, heap: [1.1, 0.75], tie: -0.35 },
   ],
 ]; // prettier-ignore
 

@@ -19,6 +19,7 @@ export const CIVIC_BUDGETS: Record<string, number> = {
   conservatory: 4000,
   convention: 5000,
   dighall: 7000,
+  digship: 7000,
   domeshield: 3500,
   enrichment: 3000,
   expressgate: 3500,

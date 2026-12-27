@@ -149,7 +149,8 @@ it('nor does anything thrown fly under the words, frame by frame through the fir
     const { toys } = open(design).built;
     const a = toys.findIndex((t) => t.pair);
     const { says, with: b } = toys[a]!.pair!;
-    for (const on of [[a, b], [b, a]]) // prettier-ignore
+    const either = [[a, b], [b, a]]; // prettier-ignore
+    for (const on of either)
       for (const text of says) {
         const frames = { secs: 1, every: 1 / 60 };
         const { worst } = said(design, on, text, SCREENS['a phone held sideways'], undefined, frames);

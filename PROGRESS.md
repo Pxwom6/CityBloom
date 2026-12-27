@@ -16,8 +16,15 @@ From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/t
 - **Every city gets a flag**: free land by a road, else an empty zoned lot, else a field behind the houses with a path to it
   (`src/render/dig/path.ts`). `npx tsx scripts/dev/digspots.ts <saves> [--zoned]` says where it stands in saved cities, and how long that takes.
 - For tests and pictures any find can be had: `{ type: 'cheat', cheat: 'dig', find, state, free }`.
-- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`). Tests: `tests/dig*.test.ts`,
-  `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` (six of six in Chromium and in WebKit on the iMac).
+- **Played by a finger from the flag to the hall** (gnomes, tram, bones; sideways, 1×): two and a half minutes of play and three of waiting for the hall. The
+  notice opens the flag's card, whoever comes up finds the pit's card open, an empty hole is dug on from down there (`Bent.further`, `digOn`), and
+  nothing is said twice. The digger's third hole couldn't be finished by hand (bits of its crust lay outside the picture): mended, `tests/digBones.test.ts`.
+- **What a tap by the flag means**: `DigClient.hit` (`tests/digFlag.test.ts`); a pit and its hall are pointed at by what stands there (`src/render/tops.ts`).
+- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`; the last two show the tram's old pit and the old
+  view of the ribs). Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` and, two players, `e2e/the-dig-two.spec.ts`:
+  all pass in Chromium; in WebKit all but "beside the flag", which aimed between two pixels.
+- **Waits for a free iMac**: both specs in both browsers after the digger's new view and that test's new aim; pictures of the digger's pieces both ways up
+  and the two sheets; the unit suite whole; then joining `the-dig-2` (it joins without a conflict as of 1e0227c5) and everything once more.
 - **Run whole on the iMac, 27 December, 14:28**: the unit suite, 14,010 of 14,022 (1 skipped, 11 failed). Nine of the eleven were real and are mended, each run
   again and green (stand-in games in tests that knew of no dig, Learn's towns at saves 35, what is for two must start by a step); `tests/park/haunted` and
   `tests/park/teacups` only ran out of time on a full machine and pass alone. The suite hasn't been run whole since. The cross-browser test is green in

@@ -136,6 +136,8 @@ export class HomeRoom implements FurnishRoom {
     this.arranging = true;
     this.stage.rest();
     view.setPose({ yaw: 0.2, tilt: 0.86, near: 1 });
+    // (The room is what is looked at, not whoever walked about in it.)
+    view.follow(0, 0);
     this.stage.notify();
   }
   end(): void {

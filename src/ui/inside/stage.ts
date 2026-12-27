@@ -76,6 +76,8 @@ export interface RoomState {
   you: { x: number; z: number; y: number; face: number };
   /** Just inside the door: where on the canvas. */
   mat: { x: number; y: number };
+  /** The middle of the floor: where on the canvas. */
+  mid: { x: number; y: number };
   /** How much of a party it is, 0 to 1. */
   party: number;
   /** The last beat of the tune, and when (this device's own time, ms). */
@@ -1122,6 +1124,7 @@ export class RoomStage {
     };
     const start = opened?.ground.start;
     const mat = (start && view?.toScreen(start.x, 0, start.z)) ?? [0, 0];
+    const mid = view?.toScreen(0, 0, 0) ?? [0, 0];
     return {
       phase: this.phase,
       design: site?.design ?? '',
@@ -1134,6 +1137,7 @@ export class RoomStage {
         ? { x: walker.x, z: walker.z, y: walker.y, face: faceOf(walker.heading) }
         : { x: 0, z: 0, y: 0, face: 0 },
       mat: { x: Math.round(mat[0]), y: Math.round(mat[1]) },
+      mid: { x: Math.round(mid[0]), y: Math.round(mid[1]) },
       party: view?.party ?? 0,
       things: this.home?.seen() ?? [],
       tune: { beat: this.tune.beat, at: performance.timeOrigin + this.tune.at },

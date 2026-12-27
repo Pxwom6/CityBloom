@@ -145,6 +145,14 @@ test.describe('one thumb', () => {
     await expect(page.getByTestId('furnish-note')).toContainText('Not enough money');
     await expect(page.getByTestId('furnish-note')).toHaveCount(0, { timeout: 20_000 });
     expect(await kept(page)).toHaveLength(n);
+    // What the city refuses is said beside the tray, not on it.
+    await page.evaluate(() => {
+      void window.__game!.street.game().order({ type: 'homeDo', civic: 999_999, work: 'slide' });
+    });
+    const no = page.getByTestId('toast').filter({ hasText: 'There is no such house' });
+    await expect(no).toBeVisible();
+    const [said, tray] = [await no.boundingBox(), await page.getByTestId('furnish-tray').boundingBox()];
+    expect(said!.x + said!.width).toBeLessThan(tray!.x);
     await page.getByTestId('furnish-done').tap();
     await expect(page.getByTestId('furnish-tray')).toHaveCount(0);
     await settled();

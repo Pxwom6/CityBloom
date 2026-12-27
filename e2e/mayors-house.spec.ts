@@ -87,6 +87,15 @@ for (const orient of ['landscape', 'portrait'] as const) {
       const tray = page.getByTestId('furnish-tray');
       await expect(tray).toBeVisible();
       await nothingCovered(page, 'the tray');
+      // The whole room is in what the tray leaves of the screen, wherever its owner stood.
+      await expect
+        .poll(async () => {
+          const box = (await tray.boundingBox())!;
+          const upright = box.y > 200;
+          const { mid } = (await room(page))!;
+          return Math.abs(mid.x - (upright ? page.viewportSize()!.width : box.x) / 2);
+        })
+        .toBeLessThan(45);
       const was = await kept(page);
       await page.getByTestId('furnish-lamp').tap();
       await expect.poll(() => kept(page)).toEqual([...was, 'lamp'].sort());

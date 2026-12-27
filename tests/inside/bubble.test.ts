@@ -69,6 +69,8 @@ function said(
   screen: Screen,
   /** Put there, and not where the game would. */
   put?: (at: readonly [number, number], size: readonly [number, number]) => [number, number],
+  /** For how long they are looked through, and how often (s). */
+  { secs, every } = { secs: 5.2, every: 0.85 },
 ) {
   const { built, ground } = open(design);
   const { w, h, free, keep, top, wide } = screen;
@@ -102,9 +104,11 @@ function said(
   // Lines of sight through the words, now and as it goes on.
   const only = { parts: built.parts.filter((q) => on.includes(q.toy)), movers: built.movers };
   const eye = camera.position;
-  let [hits, all] = [0, 0];
-  for (let time = 0; time < 5.2; time += 0.85) {
-    if (time) for (let k = 0; k < 17; k++) go.step(0.05);
+  let [hits, all, worst] = [0, 0, 0];
+  const steps = Math.ceil(every / 0.05);
+  for (let time = 0; time < secs; time += every) {
+    if (time) for (let k = 0; k < steps; k++) go.step(every / steps);
+    const before = hits;
     for (let i = 0; i < 6; i++)
       for (let k = 0; k < 4; k++) {
         const [x, y] = [p.x + 2 + ((bw - 4) * i) / 5, p.y + 2 + ((bh - 4) * k) / 3];
@@ -112,8 +116,9 @@ function said(
         all++;
         if (touched(only, go, now, [eye.x, eye.y, eye.z], [q.x, q.y, q.z])) hits++;
       }
+    worst = Math.max(worst, (hits - before) / 24);
   }
-  return { p, hides: hits / all, size: [bw, bh] as const, at, within };
+  return { p, hides: hits / all, worst, size: [bw, bh] as const, at, within };
 }
 const inside = (p: Placed, [w, h]: readonly [number, number], [x0, y0, x1, y1]: Frame) =>
   p.x >= x0 && p.y >= y0 && p.x + w <= x1 && p.y + h <= y1;
@@ -136,6 +141,22 @@ describe.each(Object.entries(SCREENS))('on %s', (_, screen) => {
     expect(inside(p, size, within), 'on the screen').toBe(true);
     for (const k of screen.keep) expect(over(p, size, k), `over a button at ${k.join()}`).toBe(false);
   });
+});
+
+it('nor does anything thrown fly under the words, frame by frame through the first second', () => {
+  // (The paint, the hoops and the fish are in the air for less than two looks ahead: they got past in between.)
+  for (const design of ['R022-3', 'R202-3', 'C103-4']) {
+    const { toys } = open(design).built;
+    const a = toys.findIndex((t) => t.pair);
+    const { says, with: b } = toys[a]!.pair!;
+    const either = [[a, b], [b, a]]; // prettier-ignore
+    for (const on of either)
+      for (const text of says) {
+        const frames = { secs: 1, every: 1 / 60 };
+        const { worst } = said(design, on, text, SCREENS['a phone held sideways'], undefined, frames);
+        expect(worst, `${design}: “${text}”`).toBe(0);
+      }
+  }
 });
 
 it('would be seen to hide it, if it stood where it used to: right over the thing', () => {

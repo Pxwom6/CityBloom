@@ -43,6 +43,8 @@ export type RegionStreetNews =
 
 /** Visitors in one city's street at once: with its own player, as many as a shared city has. */
 const MOST = MAX_PLAYERS - 1;
+/** So many who may come back to a game are remembered, in all of the region. */
+const MISSED = 32;
 /** Visitors are numbered from here; the city's own player is its place in the region. */
 const FIRST = 100;
 
@@ -71,6 +73,8 @@ export interface StreetConnState {
 
 export class RegionStreets<C extends StreetConn, S extends StreetConnState> {
   private readonly desks = new Map<number, StreetDesk>();
+  /** Visitors whose connection went in the middle of a game: back in time, they are who they were in it. */
+  private readonly missing: Visit[] = [];
 
   constructor(
     private readonly env: StreetEnv,
@@ -112,7 +116,20 @@ export class RegionStreets<C extends StreetConn, S extends StreetConnState> {
       return;
     }
     const c = cleanStreet(m);
-    if (c.t !== 'none') this.desk(at.city)?.message(at.id, c);
+    if (c.t === 'none') return;
+    const d = this.desk(at.city);
+    // (Nobody visits any more, or the region has slept: whoever still asks after a game hears that there is none.)
+    if (!d) return c.t === 'sg' ? conn.send({ t: 'sg', game: null, now: this.env.now() }) : undefined;
+    d.message(at.id, c);
+    this.tidy(at.city);
+  }
+
+  /** There is a desk no longer than there is a visitor, or a game one of them may come back to. */
+  private tidy(city: number): void {
+    const d = this.desks.get(city);
+    if (!d || d.game || this.visitors(city).length) return;
+    d.close();
+    this.desks.delete(city);
   }
 
   /** Where a connection is: a visitor's city, or its own. */
@@ -156,15 +173,22 @@ export class RegionStreets<C extends StreetConn, S extends StreetConnState> {
     }
     const there = this.visitors(city).map(([, s]) => s.visit!);
     if (there.length >= MOST) return conn.send({ t: 'stwho', city, you: 0, list: [] });
-    const id = Math.max(FIRST, ...there.map((v) => v.id)) + 1;
+    const { name } = st.who;
+    const game = this.desks.get(city)?.game;
+    const playing = (id: number) => game?.players.some((p) => p.id === id && p.state !== 'out');
+    const k = this.missing.findIndex((v) => v.city === city && v.name === name && playing(v.id));
+    // (Nobody gets the number of somebody who is waited for.)
+    const taken = [...there.map((v) => v.id), ...(game?.players.map((p) => p.id) ?? [])];
     const color = playerColor(
       st.who.color,
       [own, ...there].map((p) => p.color),
     );
-    st.visit = { city, id, name: st.who.name, color };
+    st.visit = this.missing.splice(k, k < 0 ? 0 : 1)[0] ?? {
+      ...{ city, id: Math.max(FIRST, ...taken) + 1, name, color },
+    };
     conn.bindVisit?.(st.visit);
     this.who(city);
-    this.desk(city)?.came(id);
+    this.desk(city)?.came(st.visit.id);
     this.missed(conn, city, st.visit.name, own.name);
   }
 
@@ -209,15 +233,17 @@ export class RegionStreets<C extends StreetConn, S extends StreetConnState> {
   closed(st: S): void {
     const at = this.place(st);
     if (!at) return;
+    const { visit } = st;
     delete st.visit;
     const d = this.desks.get(at.city);
     if (!d) return;
     // (The player's old page, replaced by a newer one, takes nobody away.)
     if (!this.peers(at.city).some((p) => p.id === at.id)) d.left(at.id);
-    if (!this.visitors(at.city).length) {
-      d.close();
-      this.desks.delete(at.city);
+    if (visit && d.game?.players.some((p) => p.id === visit.id && p.state !== 'out')) {
+      this.missing.push(visit);
+      if (this.missing.length > MISSED) this.missing.shift();
     }
+    this.tidy(at.city);
     this.who(at.city);
   }
 

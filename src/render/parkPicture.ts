@@ -1,7 +1,7 @@
 import { Group, Mesh, type Material } from 'three';
 import type { Quality } from '../client/settings';
 import type { ClientWorld } from '../client/world';
-import { ParkModels, type Wanted } from '../client/parkModels';
+import { ParkModels, standsOver, type Wanted } from '../client/parkModels';
 import { COASTER_LOOKS } from '../models/park/looks';
 import {
   boxOf,
@@ -135,11 +135,16 @@ export class ParkPicture {
     if (this.world.park) this.folk.lay(this.world.park);
   }
 
+  /** Its model's own order: a coaster has no legs where something else stands. */
+  private wanted(t: ParkThing): Wanted {
+    return t.kind === 'coaster' ? { ...t, off: standsOver(this.world.park!.things.values(), t) } : t;
+  }
+
   private item(id: number): ChunkItem | null {
     const { park } = this.world;
     const f = frameOf(park);
     const t = park?.things.get(id);
-    const model = t && this.models.get(t);
+    const model = t && this.models.get(this.wanted(t));
     if (!f || !t || !model) return null;
     const [w, d] = siteOf(t);
     const at = toWorld(f, t.u, t.v);
@@ -209,10 +214,11 @@ export class ParkPicture {
     const now = new Set<number>();
     if (park && f) {
       for (const t of park.things.values()) {
-        const model = this.models.get(t);
+        const wanted = this.wanted(t);
+        const model = this.models.get(wanted);
         now.add(t.id);
         if (!model) continue;
-        const key = `${ParkModels.key(t)}:${t.u},${t.v},${t.turn},${t.y.toFixed(2)}:${f.x},${f.z}`;
+        const key = `${this.models.has(wanted) ? ParkModels.key(wanted) : 'soon'}:${t.u},${t.v},${t.turn},${t.y.toFixed(2)}:${f.x},${f.z}`;
         if (this.drawn.get(t.id) !== key) {
           this.drawn.set(t.id, key);
           const at = toWorld(f, t.u, t.v);

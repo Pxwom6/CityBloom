@@ -57,6 +57,8 @@ export class Shoulder {
   distance = 3.5;
   /** On foot or at the wheel: `at` goes from one to the other. */
   driving = false;
+  /** In a friend's car: once they look round themselves it stays where they put it, and only turns as the car does. */
+  carried = false;
   /** How far behind what they drive, how high, and how far to its side: a bus wants more than a scooter. */
   car: { back: number; up: number; side?: number } = FOLLOW.car;
   /** Half the length of it (m). */
@@ -77,6 +79,9 @@ export class Shoulder {
   private rest = 10;
   /** Turning by itself to show them something (`face`). */
   private to: number | null = null;
+  /** Somebody else drives (`carried`): since the player last looked round it turns as the car does, and no more. */
+  private left = false;
+  private went = NaN;
   private readonly around = new Around();
 
   /** Which way it looks in the end: `yaw` is what the player holds, and what "on" means to the stick. */
@@ -108,6 +113,7 @@ export class Shoulder {
     if (dYaw || dPitch) {
       this.rest = 0;
       this.to = null;
+      this.left = this.carried;
     }
   }
 
@@ -127,7 +133,13 @@ export class Shoulder {
     const wheel = { ...F.car, ...this.car };
     const mix = (k: 'back' | 'up' | 'side') => F.foot[k] + (wheel[k] - F.foot[k]) * this.at;
     const { tall } = this;
-    if (this.driving) {
+    if (!this.carried) this.left = false;
+    if (!this.left) this.went = who.heading;
+    if (this.driving && this.left) {
+      const turned = wrap(who.heading - this.went) * (1 - Math.exp(-dt / 0.18));
+      this.went = wrap(this.went + turned);
+      this.yaw = wrap(this.yaw + turned);
+    } else if (this.driving) {
       if (this.rest > F.rest) {
         // Behind the car, backwards as well as forwards: it swings round less the slower it goes.
         const ease = 1 - Math.exp((-dt / 0.28) * Math.min(1, Math.abs(who.speed) / 5 + 0.05));
@@ -139,7 +151,7 @@ export class Shoulder {
     if (this.to !== null) {
       const off = wrap(this.to - this.yaw);
       this.yaw = wrap(this.yaw + off * (1 - Math.exp(-dt / 0.2)));
-      if (Math.abs(off) < 0.05 || this.driving) this.to = null;
+      if (Math.abs(off) < 0.05 || (this.driving && !this.carried)) this.to = null;
     }
 
     if (Number.isNaN(this.height) || Math.abs(who.y - this.height) > 4) this.height = who.y;

@@ -241,6 +241,8 @@ keeping what scored best without wobbling.
 - **A new park is a place at once:** a paved square inside the gate, a mown lawn, hedges, flags and bunting with lamps, flower
   tubs along the paths. An empty lawn with a gate read as nothing at all from a phone's height.
 - **Coasters stand on a bed of pale gravel** with bold rails and pale legs: thin green rails on green grass were lost.
+- **A coaster has no leg where something stands under it** (`standsOver`): it is drawn again whenever that changes, and stays as it was
+  till then. A ride may be built below a coaster where that is high enough, and one leg came down in the middle of the dodgems.
 - **What is picked from the row stands somewhere good at once** (`parkPlaces.ts`): near the gate and on a path, coasters at
   the back. So *pick, Build* is a whole park; dragging is for those who care where.
 - **It says what a placement would cut off** ("It would cut off the Teacups") before it is paid for, and refuses only what
@@ -352,6 +354,10 @@ stays as it is.
   for the others' "Again!", and their card says who wants to and how long there is.
 - **A friend on the way round** can be waited for in the station: ten seconds after they are home it goes, with them or without.
 - **Lost line, off, or the page closed:** an empty seat. A friend whose word comes late hops on while it still rolls (3 s).
+  Where hands decide something, whoever is gone is reckoned with to the end of the round as they left it (their mat slides on
+  without them): so a line that is back in a second or two has taken nothing from anybody. What friends did in the gap that page
+  never hears, and one who opens the city in the middle of a round knows none of what came before: the cups bubble over at
+  another moment there, till the next round.
 - **A phone put away:** in the station an empty seat, and nobody waits for them. In the middle of a round they stay where they
   sit till it is over (`Friend.rode`), as they do on their own page: an empty seat that fills again is the odder sight, and
   with their hands forgotten meanwhile the race came down in another order on each phone (13 of 20). Nobody is asked along
@@ -609,6 +615,78 @@ mat, two and two; and a race down, three times round the tower, into a heap of c
 - **What it costs:** nothing in the save, the protocol or the sim. The longest picture on the way in is told above ("Made while they get on"), and
   from the queue to the cushions there is none over 30 ms. Pictures: `docs/screenshots/park-rides/helter.jpg`.
 
+### The dodgems
+
+The one ride that is a game: eight cars for players (as many as a room holds), a park's guest in each that is free, and a ninth
+driven by the hen, who can't drive. **Everybody has a pile of hats on their head, and a bump takes the top one off somebody
+else's.** The score is the pile: no table, no number to look for, and the leader can be seen from across the floor.
+The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the drawing `rides/dodgems.ts`.
+
+- **A round is 90 seconds.** Three to count down with the lights coming on, 75 to drive, then the bell: the power goes, everybody
+  rolls to a stop, and the hen, who has been looking for a nest all along, flutters over and sits down on the tallest pile. Photo.
+  Of two piles as high she takes a player's before a guest's, and of two players' the one that has been that high for longer.
+- **One thumb.** Put it down anywhere (a ring comes up under it) and push the way you want to go, as you see it; the car turns that way and drives. Further
+  out is no faster, pulling back turns it round, and the thumb may stay where it is. Let go and it rolls on by itself at half its speed.
+  On a computer the arrow keys or W, A, S, D, or the mouse held down.
+- **Two rules, each to be said in one breath.** *Nose into somebody's side or back: their top hat is yours. Nose to nose: you swap
+  piles.* So whoever has nine hats is afraid of whoever has one, and nobody is ever out of it before the bell. That second rule is
+  the ride's own joke for two.
+- **Whose hat is it?** Everybody comes in with their own hat at the very bottom of the pile and two of the park's on top. It is
+  the last to go: "Sam has YOUR hat!", and the photo says so. Without a hat of one's own it is a traffic cone.
+- **One button, for whoever has a second thumb: "Hats on!"** One hand on the pile, and nobody gets a hat from there; whoever tries bounces
+  off twice as far. But one drives at half speed like that, and the arm gets tired after two seconds and needs four to rest.
+- **Nobody is shut in or picked on.** Whoever has just lost a hat can't lose another for a second and a half; a small pile is light and
+  quick, a tall one slow; and a car against the kerb turns away from it by itself.
+- **The guests** each drive in their own way: two of them round and round, two straight ahead until something is in the way, two who
+  keep out of it, one after whoever is nearest, and one after the tallest pile, as the hen is (she looks to one side, then to the other).
+  They are a fifth slower than a player. Somebody who plays alone and only pushes about wins one round in four, somebody with a plan
+  up to two in five (`scripts/dev/park/dodgewins.ts`); there are eight heads the hen can choose from.
+- **They see themselves,** from behind and above, as down in the street. A pile on one's own head is only half as funny
+  when one can't see it; and in a game one wants to know who is coming from the side.
+- **One's own car is the plainest thing there.** It is always in the same place of the picture, in the middle and a little low,
+  and so near that it is the largest car there four times out of five. There is a broad yellow ring on the floor round it, and a
+  yellow arrow over its hats for the first six seconds and after every swap (looking on from the side: all the time). The view steps
+  aside for a post of the roof and for whoever comes between with a pile of hats, no faster than one can look. Everybody
+  drives in the colour their name has, and no guest in one like it; a friend's name is over their hats.
+- **And the hen is seen to sit down.** As the cars roll out the view goes round to the winner's face, to where no post and nobody's
+  pile is before them, with all of the pile and the hen in the picture; for a moment nobody asks whose car is whose. (Round, and
+  not straight: whoever won themselves was looked at from right above on the way.) "Hats on!" is gone by then, there is nothing to hold on to, and so
+  are the friends' names, one of which would lie before the hen.
+- **"Dizzy?"** The camera follows where the car *goes*, never how it spins from a bump. With "Steady" it doesn't turn at all: it
+  looks at the floor from one side and above, where one sees nearly all of it, and the thumb still pushes the way one sees.
+
+**A bump that is the same for everybody.** Nobody is asked who was right, and nobody's car is where their own page alone says.
+Every page reckons all nine cars by one rule, in steps of a fortieth of a second, from the only thing that is anybody's own: which way each
+thumb pushed in each tenth of a second. It is the way of the carousel ("The same on every page"), with more to say:
+
+- **What is said:** those tenths, one letter each, numbered from the start of the round (`d` in `relay/street.ts`): the last two and
+  a half seconds with every word, so a word that is lost costs nothing. A word goes when the thumb has moved, six times a second at the most and fewer
+  the more there are, and once a second otherwise.
+- **It feels good first.** One's own car answers in the next tenth, and a bump is a bump at once. A friend's thumb is thought to
+  stay as it was until their word comes; then the tenths it was wrong about are reckoned again, and the cars slide to where they
+  are within a fifth of a second.
+- **It agrees within a moment.** Bouncing is for at once, hats are for a quarter of a second later: they are in the air for that long
+  anyway, and by then a word on an ordinary line has come. A hat always flies to where the rule has it *now*, so nothing is ever taken back by a jump.
+  (Even with no delay at all a hat sets out for the wrong head about once in two rounds: a thumb is said six times a second, and till
+  the next word it is thought to push as it did. It is put right in one to four tenths, with the hat still in the air.)
+- **The same score at the end.** After the bell every page says its whole round once more, 750 letters in three words (a region's
+  street reads no word of 600 characters, and closes the line on one). Whatever a page missed on the way, it has then, and reckons the round once more before the hen has sat down.
+- **A thumb nobody has heard of for two seconds** (a line that dropped, a phone put away) has no one at the wheel: a guest drives the
+  car on, on every page from the same tenth. When they are back their page says all it has, tenths nobody drove included.
+- **Whoever comes in the middle** takes over the car a guest had, with that guest's pile. The others tell them their whole round.
+- **The same number in every browser.** A page that hangs a bump on `Math.sin` has another last digit in Safari than in Chrome, and
+  half a minute later another score. The rule knows plus, minus, times, divided by and square roots, the ways to push are a table
+  made with `DMath`, and it goes in whole steps, never by a frame's length or the clock. One round from the same thumbs comes to the same
+  number of the whole state in Node, Chromium and WebKit
+  (`e2e-xb/dodgems.spec.ts`, and the `park` section of the cross-browser run; Firefox runs both on GitHub).
+- **Seen from outside.** Everybody else in the city hears the same words, so in the street and on the map the cars go as they really go,
+  hats and all, for the price of the same reckoning: no word more is sent for them.
+- **What it costs:** nothing in the save or the sim. Cars, hats and hen are 21,000 triangles in two draws; reckoning a whole round takes
+  12 ms, and whoever looks on 0.02 ms a picture. Getting on, the longest wait with the processor five times slower was 218, 285 and 299 ms,
+  turn about with the teacups' 315 and the carousel's 480 (on the iMac, others at work beside it: the order counts, not the numbers).
+  After eight rounds in a row the page holds what it held after the fourth. The first download is the same to the kilobyte.
+  Pictures: `docs/screenshots/park-rides/dodgems.jpg`.
+
 ### All eight, one after another
 
 One look at all of them as somebody has who tries one after the other (26 December 2026). What a ride has to keep to so
@@ -622,7 +700,7 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 - **A photo says a fact, a dot and something about them;** on two of the rides there was only the fact when nobody did anything.
 - **The wait is the same everywhere** (3 s alone, 7½ for a friend, 8 for "Again!"), because all of it is `Together`.
   A round is between 26 and 69 seconds: the coaster 26 to 68, the helter-skelter 37, the tower 35, the ship 52, the haunted house 57,
-  the teacups 58, the carousel 62, the wheel 69.
+  the teacups 58, the carousel 62, the wheel 69. (Only the dodgems are longer, 88: they are a game.)
 - **As loud as each other:** `node scripts/dev/park/ridesound.mjs` plays a whole round of every ride into a file and
   measures it. Seven lie between -29.4 and -31.8 dB; the wheel is the quiet one on purpose (-34). Three things came out:
   the first note of the organ was struck thirty times over in the first half a second on the carousel and the teacups (-19 dB); the
@@ -646,6 +724,7 @@ that it is one of them is in `tests/park/oneAfterAnother.test.ts`, which goes a 
 | Teacups | Turn the wheel together until it bubbles over, and put a new thing on each other's heads |
 | Haunted house | Pull the cord: "Boo!", the ghost jumps out before the other |
 | Helter-skelter | Bop each other with the mat, bump each other down the chute, pass the cat on, and race for the crown |
+| Dodgems (after this look) | Take the hats off each other's heads, one's own among them; nose to nose they swap piles |
 
 A picture of each: `docs/screenshots/park-rides/all-eight.jpg`.
 
@@ -726,4 +805,4 @@ getting off puts the player back beside it.
 
 ### Next
 
-- **Without a seat yet:** the dodgems, which are a game of their own: cars one steers, not a place one sits in.
+- Every ride has a seat now.

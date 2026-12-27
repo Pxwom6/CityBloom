@@ -40,6 +40,8 @@ export interface MatchPlayer {
   out?: true;
   /** Its player left the match for good: a rematch isn't theirs. (Anyone else who is out of a round is in the next.) */
   left?: true;
+  /** Away as the rematch was asked for (a phone in a pocket): nobody waits for it, and its place is kept till the next. */
+  away?: true;
   fig?: MatchFig;
   /** Its last report as the match ended: the tick it stopped at and its state hash. */
   final?: { tick: number; hash?: string };
@@ -180,11 +182,13 @@ export function startRefusal(m: MatchState, online: (slot: number) => boolean): 
 }
 
 /**
- * The countdown starts: players not here (or still founding) are out, and the clock is set. With
- * `auto` (a rematch), the room calls this itself once every city here is ready.
+ * The countdown starts: players still founding (or not back yet) are out, and the clock is set. One whose city
+ * stood ready and whose line is down just now (a phone put away in the lobby, to write "start it" to the host) is
+ * in it like anybody who drops out for a moment later on. With `auto` (a rematch), the room calls this itself once
+ * every city here is ready.
  */
-export function startMatch(m: MatchState, now: number, online: (slot: number) => boolean): void {
-  for (const p of m.players) if (!online(p.slot) || !p.ready) p.out = true;
+export function startMatch(m: MatchState, now: number): void {
+  for (const p of m.players) if (!p.ready) p.out = true;
   m.phase = 'countdown';
   delete m.auto;
   m.startAt = now + MATCH.countdownMs;
@@ -247,7 +251,7 @@ export function finishMatch(m: MatchState, why: MatchEnd, now: number): void {
   m.finalAt = now;
 }
 
-/** Has every city still in (and here) sent its last report, or has the room waited long enough? */
+/** Has every city still in (and `online`: here, or gone but a moment) sent its last report, or has the room waited long enough? */
 export function finalDue(m: MatchState, now: number, online: (slot: number) => boolean): boolean {
   if (m.phase !== 'final') return false;
   if (now - (m.finalAt ?? now) >= MATCH.finalWaitMs) return true;
@@ -324,8 +328,9 @@ export function decideMatch(m: MatchState, cities: MatchCity[]): MatchResult {
 
 /**
  * A rematch (the host, once a match is over): the same settings (or the host's changes) on a new seed,
- * the next round. Cities that left or aren't here are dropped from the match; the others (one that sat the
- * last round out too) found their new city and the countdown starts by itself once they all have.
+ * the next round. Cities that left are dropped from the match, and so is one that hasn't been here since the last
+ * rematch; the others (one that sat the last round out too) found their new city and the countdown starts by itself
+ * once they all have. One whose page isn't there just now keeps its place, and isn't waited for.
  */
 export function rematch(
   m: MatchState,
@@ -333,7 +338,7 @@ export function rematch(
   online: (slot: number) => boolean,
   now = 0,
 ): number[] {
-  const dropped = m.players.filter((p) => p.left || !online(p.slot)).map((p) => p.slot);
+  const dropped = m.players.filter((p) => p.left || (p.away && !online(p.slot))).map((p) => p.slot);
   m.settings = settings;
   m.round++;
   m.phase = 'lobby';
@@ -346,7 +351,10 @@ export function rematch(
   delete m.result;
   m.players = m.players
     .filter((p) => !dropped.includes(p.slot))
-    .map((p) => ({ slot: p.slot, ready: false, samples: [] }));
+    .map((p) => ({
+      ...{ slot: p.slot, ready: false, samples: [] },
+      ...(online(p.slot) ? {} : { away: true as const }),
+    }));
   return dropped;
 }
 
@@ -356,7 +364,7 @@ export function rematch(
  */
 export function autoStartDue(m: MatchState, online: (slot: number) => boolean, now: number): boolean {
   if (m.phase !== 'lobby' || !m.auto) return false;
-  const everyone = m.players.every((p) => p.ready && online(p.slot));
+  const everyone = m.players.every((p) => p.away || (p.ready && online(p.slot)));
   const waited = now - (m.lobbyAt ?? now) >= MATCH.rematchWaitMs;
   return (everyone || waited) && startRefusal(m, online) === null;
 }

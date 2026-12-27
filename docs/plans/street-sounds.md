@@ -47,6 +47,7 @@ sounds.indoors = 1; // shut in a room: the street is hardly heard, and rain is o
 | `bump` | Two toys bump, or a car and a wall (`how`: how hard) |
 | `brakes`, `airBrakes` | A car has stopped smartly; a bus, fire engine or tram sets its brakes |
 | `hornCar` `hornTaxi` `hornVan` `hornBus` `hornFire` `hornTram` `hornBoat` `hornScooter` | The horn of each |
+| `hornSqueeze` | The rubber-bulb horn of whoever rides along beside a friend |
 | `bikeBell` | A bicycle's bell |
 | `doorOpen`, `doorShut` | A house's door |
 | `shopBell` | The bell over a shop's door, as somebody goes in |
@@ -155,6 +156,7 @@ Peak (1 clips), the loudest fifth of a second as an ear weighs it (dB), and the 
 | `doorShut` | 0.25 | -32 | -36 | `engineCar` | 0.08 | -29 | -31 | `office` | 0.08 | -38 | -39 |
 | `shopBell` | 0.07 | -32 | -32 | `engineTaxi` | 0.08 | -29 | -31 | `school` | 0.07 | -36 | -36 |
 | `liftDing` | 0.08 | -32 | -32 | `engineVan` | 0.09 | -29 | -31 | `station` | 0.10 | -35 | -36 |
+| `hornSqueeze` | 0.09 | -27 | -31 | | | | | | | | |
 
 **The busiest street there could be** (a fire engine flat out in a storm, a siren, twelve vehicles, every horn and animal, eight
 kinds of round about): 16 voices and 4 beds, peak under 0.5, -20 dB. Of one core it takes about 6 % in Chromium, and 10 % to 16 % in

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MatchClient, type MatchHost } from '../src/client/matchClient';
-import { defaultMatch } from '../src/data/match';
+import { defaultMatch, matchEndTick } from '../src/data/match';
 import { loopbackPair, type Link } from '../src/net/link';
 import { attach, type Hub } from '../src/net/p2p';
 import { RegionLink, type CityPort } from '../src/net/regionLink';
@@ -19,7 +19,7 @@ import type { MatchView } from '../relay/match';
  * moves its start up to the room's word, never back), its reports carry the round, Race's tick and
  * the last report's hash, and nothing can be built before the start.
  */
-function client() {
+function client(rematch: MatchHost['rematch'] = () => undefined) {
   const clocks: unknown[] = [];
   let tick = 0;
   const host: MatchHost = {
@@ -29,7 +29,7 @@ function client() {
     population: () => 0,
     showSpeed: () => undefined,
     notify: () => undefined,
-    rematch: () => undefined,
+    rematch,
   };
   const c = new MatchClient(host);
   c.begin({ invite: '7ABCDE', kind: 'online', round: 1, city: 'Adaton' });
@@ -67,6 +67,36 @@ describe('M43 the page’s match clock', () => {
     // A line that arrived late itself (more time left than the page thinks) changes nothing.
     c.message({ t: 'mscores', round: 1, rows: [], left: c.endsAt - performance.now() + 2_000 });
     expect(clocks).toHaveLength(2);
+  });
+
+  it('of a phone that slept over the end of it catches up: the room still waits for its last report', () => {
+    const { c, clocks } = client();
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+    try {
+      const on = { settings, round: 1, players: [{ slot: 1, ready: true }] };
+      c.view(region({ ...on, phase: 'playing', startIn: 0, endsIn: 900_000 }));
+      expect(clocks).toEqual([{ startIn: 0, endTick: matchEndTick(settings) }]);
+      // (Its own clock stood still from the tenth minute on.)
+      now.mockReturnValue(601_000);
+      c.view(region({ ...on, phase: 'final', endedBy: 'time', startIn: -902_000, endsIn: -2000 }));
+      expect(clocks.at(-1)).toEqual({ startIn: -902_000, endTick: matchEndTick(settings) });
+      expect(c.timeLeft()).toBe(0);
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it('that began again without this page takes it along: it sits that round out, and is in the next', () => {
+    const next: number[] = [];
+    const { c } = client((s) => next.push(s.round));
+    c.attach({ slot: 1, secret: 's', state: 'in', sendMatch: () => true } as unknown as RegionLink);
+    const on = { settings, players: [{ slot: 1, ready: true }] };
+    c.view(region({ ...on, phase: 'over', round: 1 }));
+    c.view(region({ ...on, phase: 'over', round: 2 }));
+    expect(next).toEqual([]);
+    c.view(region({ ...on, phase: 'playing', round: 3, startIn: -9000, endsIn: 9000 }));
+    c.view(region({ ...on, phase: 'playing', round: 3, startIn: -9500, endsIn: 8500 }));
+    expect(next).toEqual([3]);
   });
 
   it('adds the round, Race’s tick and, at the end, the hash to its reports', async () => {

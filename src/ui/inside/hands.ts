@@ -1,5 +1,5 @@
-import { atScreenEdge, loneFinger } from '../touch';
-import type { RoomStage } from './stage';
+import { atScreenEdge, hold, loneFinger } from '../touch';
+import type { Aim, RoomStage } from './stage';
 
 /**
  * Hands in a room: the street's own (`src/street/controls.ts`), so that whoever walks in goes on as they went. A finger
@@ -15,6 +15,10 @@ const SLOP = { mouse: 5, touch: 10 };
 export const STICK = 52;
 const DRAG = 1.2;
 const TURN = 0.0058;
+/** Two fingers put down so soon after one another (ms) are one hand's: a pinch, on whichever side they are. */
+const PAIR = 160;
+/** A finger lifted within this (ms) means what it was put on; after that, what has come to be under it. */
+const TAP = 500;
 
 interface Down {
   x: number;
@@ -22,6 +26,9 @@ interface Down {
   x0: number;
   y0: number;
   touch: boolean;
+  /** When it was put down (ms), and what it was on then. */
+  t: number;
+  aim: Aim | null;
   as: 'wait' | 'stick' | 'turn' | 'pinch' | 'done';
 }
 
@@ -102,13 +109,27 @@ export class Hands {
       this.down.clear();
       if (this.stick) this.dropStick();
     }
-    this.el.setPointerCapture(e.pointerId);
     const touch = e.pointerType !== 'mouse';
-    const d: Down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch, as: 'wait' };
-    this.down.set(e.pointerId, d);
-    const others = [...this.down.values()].filter((o) => o !== d && o.as !== 'stick');
-    // Two that aren't on the stick: a pinch, and no tap comes of either.
-    if (others.length && !(this.walks(d.x0) && !this.stick)) for (const o of [...others, d]) o.as = 'pinch';
+    const [x, y] = [e.clientX, e.clientY];
+    const { left, top } = this.el.getBoundingClientRect();
+    const aim = this.stage.aim(x - left, y - top, touch);
+    this.down.set(e.pointerId, { x, y, x0: x, y0: y, touch, t: e.timeStamp, aim, as: 'wait' });
+    hold(this.el, e.pointerId);
+  }
+
+  /**
+   * This finger is drawn, and no tap any more: it pinches with one that came down with it, or that is drawn as well. (One
+   * that only rests there has no part in it, and what is tapped beside a resting thumb is tapped: it used to be a pinch
+   * as soon as there were two, and neither came to anything.)
+   */
+  private drawn(d: Down): void {
+    const others = [...this.down.values()].filter((o) => o !== d);
+    const walks = d.touch && this.walks(d.x0) && !this.stick;
+    const two =
+      others.find((o) => o.as === 'wait' && Math.abs(o.t - d.t) < PAIR) ??
+      (walks ? undefined : others.find((o) => o.as === 'turn'));
+    if (two) d.as = two.as = 'pinch';
+    else d.as = walks ? 'stick' : others.some((o) => o.as === 'pinch') ? 'done' : 'turn';
   }
 
   private move(e: PointerEvent): void {
@@ -120,7 +141,7 @@ export class Hands {
     const before = d.as === 'pinch' && all.length === 2 ? gap() : 0;
     [d.x, d.y] = [e.clientX, e.clientY];
     if (d.as === 'wait' && Math.hypot(d.x - d.x0, d.y - d.y0) > (d.touch ? SLOP.touch : SLOP.mouse))
-      d.as = d.touch && this.walks(d.x0) && !this.stick ? 'stick' : 'turn';
+      this.drawn(d);
     const { controls } = this.stage;
     if (d.as === 'stick') {
       let [sx, sy] = [d.x - d.x0, d.y - d.y0];
@@ -148,7 +169,8 @@ export class Hands {
     if (d.as === 'stick') this.dropStick();
     else if (d.as === 'wait' && !cancelled) {
       const { left, top } = this.el.getBoundingClientRect();
-      this.stage.tap(e.clientX - left, e.clientY - top, d.touch);
+      const aim = (e.timeStamp - d.t < TAP && d.aim) || undefined;
+      this.stage.tap(e.clientX - left, e.clientY - top, d.touch, aim);
     } else if (d.as === 'pinch') for (const o of this.down.values()) if (o.as === 'pinch') o.as = 'done';
   }
 

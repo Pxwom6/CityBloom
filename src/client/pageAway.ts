@@ -17,6 +17,8 @@ export interface AwayCity {
   saveOnHide(): Promise<boolean>;
   autosave(now: number): Promise<boolean>;
   say(text: string): void;
+  /** The page is back after more than a glance away, since `at` (ms since 1970). */
+  cameBack?(at: number): void;
 }
 
 /**
@@ -30,14 +32,22 @@ export class PageAway {
   /** The city is waiting for its page. */
   waits = false;
   private since: number | null = null;
+  /** The same moment by the calendar, as saves are dated. */
+  private at = 0;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(private readonly city: AwayCity) {}
+
+  /** The page is out of sight. */
+  get gone(): boolean {
+    return this.since !== null;
+  }
 
   /** `opening`: the page was out of sight already when the city opened, so there is nothing to save yet. */
   hide(opening = false, now = performance.now()): void {
     if (this.since === null) {
       this.since = now;
+      this.at = Date.now();
       this.timer = setInterval(() => void this.city.autosave(performance.now()), AWAY_SAVE_MS);
       this.rest();
     }
@@ -68,6 +78,8 @@ export class PageAway {
     if (this.timer) clearInterval(this.timer);
     this.timer = null;
     const away = this.since === null ? 0 : now - this.since;
+    // (The page's own clock stands still while a phone sleeps.)
+    if (this.since !== null && Date.now() - this.at >= AWAY_TELL_MS) this.city.cameBack?.(this.at);
     this.since = null;
     if (!this.waits) return;
     this.waits = false;

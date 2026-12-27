@@ -3449,7 +3449,7 @@ The owner asked for "a massive polish update: see what seems odd/glitchy and fix
 - *A gift to the region waits for its word*: the city holds the money until the room says what it counted, and the rest
   comes back once. If no word ever comes it goes back too: the other way would lose the player's money.
 - *A place in a room is kept in this browser behind a Web Lock*, so a host who closes the tab comes back as the host and
-  two tabs are still two players. A reload in a match returns to its place with an empty map: match cities are not saved.
+  two tabs are still two players. (A reload in a match returned to its place with an empty map until 27 December 2026.)
 - *A raid wiped out with under half its targets down reads as beaten off* (`src/sim/battle/reading.ts`): a player who
   knocked out every raider was told they had lost. The battle's own outcome stays as it was, because replays and both
   friends' pages depend on it. In a friends' war the defender's page sends that reading in the message it already sent,
@@ -3949,6 +3949,30 @@ Each fault is in `docs/plans/swarm-finds/`.
   to run on against the friend who took its place.
 - *Only a player who left is dropped from a rematch (`MatchPlayer.left`), not one who is `out` of the round*: a player
   who sat out was promised the next round, and a blink at the bell isn't leaving.
+- *A phone in a pocket hasn't left the match, at the start, at the bell or over the results*: a player whose city stood
+  ready is in the round though their line was down as the host pressed Start (they sat out a quarter of an hour for it);
+  one heard from in the last fifteen seconds is waited for at the bell like one who is here (the others' last reports
+  decided it at once, and the city that was ahead had "left the match"); and one away as the rematch is asked for keeps
+  its place without being waited for, until the rematch after that (its page was told the match had already started). A
+  place kept like that is the first to go when somebody new needs one.
+- *A match page that wakes in a later round goes to it, begun or not*, and sits it out if it has begun; and one that
+  slept over the end of the time catches up while the room still waits for its last report.
+- *A match's city is kept for its own page's return*, each minute and as the page goes, in a slot of its own that no list
+  shows (`match0` to `match3`), and forgotten as the match is left: a phone closes a page without asking, and its
+  player was back in the ninth minute at an empty map. It catches up with the match by itself, as a page that slept
+  does. A peer-to-peer host's page keeps the match it runs with it.
+
+**What a player finds on coming back** (27 December 2026)
+
+- *Whoever made a room is at their own city in it again*, after a reload or in a later tab: the room's place says which of
+  their cities it is and which autosave was the last. It had become a look at a friend's room ("Shared: Ashford", one of
+  the five that are kept), with nobody followed, no back issues and a timelapse begun again. Played on alone meanwhile,
+  the other stands aside and neither is lost.
+- *A city played on in another tab goes on from there* when the first tab is looked at again (its own state was saved as it
+  went). It stood as it was an hour before, and saved itself as the newest, which is what Continue opens. Only what was
+  saved while the page was away counts, so an earlier save opened to look back at is left alone.
+- *A save that failed as the page went is told of as the player is back*: said to a phone on its way into a pocket, nobody
+  read it, and it wasn't said again for ten minutes.
 - *With nobody there to take it, the host's part goes to the first to come, and when the host went is written down*: a
   match could wait for ever for a host who had gone, also after the room had slept.
 - *A match sets no timer for a moment already past*: a rematch's host waiting alone past its two minutes set one again
@@ -4545,6 +4569,8 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
   nothing a small town still waited months for the gate; for nothing at all it would be no decision (docs/plans/first-ride.md).
 - *Whoever was shown "Free" never pays*: the wish says so (`placeRide.gift`), and is refused if a friend was quicker.
 - *Whoever goes down second comes out beside a friend on foot*, within 400 m of what they look at: further off they mean to go there.
+- *But not beside one who is in a race or hides*: they would have somebody in the way, or be given away by whoever dropped down
+  next to them. Found or home, they are company again.
 - *"Step inside" can be switched in a running city, in its own Settings, and is the host's alone in a shared one.* Whoever is down
   there comes up the way they would by themselves and is told why: out of a room, off a ride, out of the haunted house.
 - *A card never offers what this city hasn't got*: with "Step inside" off, the tutorial's last card speaks of the park and not of a ride.
@@ -4555,6 +4581,53 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *What is in hand in a room is what somebody faces, not what is nearest*: one toy in seven was never offered before.
 - *A build stops when a worker's late file asks for the worker's first file again*: Safari runs that one twice, and it can't be seen in
   Chromium.
+
+## Lights at night for what flies and sails (after that, December 2026)
+
+- *Every lamp in the city is in one draw* (`VehicleLights`): a plane's, a ship's and a runway's go into the list the cars' are in, each
+  with a size and a place on its model (`src/render/navLights.ts`). What they light of the water and of the runway is one draw more
+  (`src/render/glowPools.ts`), two triangles each, 64 of them at the most on a phone.
+- *Red to the left, green to the right, whichever way it goes*: a ferry has two bows, so its lamps turn round with it. The forces'
+  aircraft and boats wear theirs at the ends of their own shape, so a new model has them in the right places by itself.
+- *A light that winks asks `Calm.wink`*: once in 1.3 seconds; with flashes softened it swells and ebbs and is never out, and with less
+  motion it just shines.
+- *Lamps say what a thing is doing*: a plane stands dark at its gate but for its windows, has its landing lights on to land, to taxi (dimmer)
+  and to take off, and puts them out once it is up; a ship at the quay keeps only its deck lit.
+- *A runway goes dark with the city* (put out by its mayor, or by a friend's tower), and a plane's own lights don't.
+- *The light a plane throws ahead stays on the airport*: past its fence the ground is another, and the light hung in the air over it.
+- *From far off these lamps keep the size they have on a phone's screen*: a plane is alone up there, where a street has a hundred cars.
+- *Trains had theirs already* (white ahead, red behind, lit windows); only the goods engine's cab was dark.
+- *Nothing of it is the city's*: no rule, no save, no message between players has changed.
+
+Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.mjs`, and `unitshot.mjs` with `NIGHT=1`).
+
+## The dodgems, driven (December 2026)
+
+- *Nobody's page decides a bump, and nobody is asked who was right*: every page reckons all nine cars by one rule from the only thing
+  that is anybody's own, which way each thumb pushed in each tenth of a second. A car that its own page moves would have hit on one
+  page and missed on the other.
+- *A car flies at once, and a hat three tenths later*: the first has to feel good, the second has to be true, and it is in the air for
+  that long anyway.
+- *The score is the pile on their heads.* No table, no number over a car: the leader can be seen from across the floor, and is chased.
+- *Nose to nose swaps the piles*, so nobody is out of it before the bell, and whoever has nine is afraid of whoever has one.
+- *Everybody's own hat is at the foot of their pile*, the last to go: losing it is worth a word ("Sam has YOUR hat!"), a park's hat isn't.
+- *A hen picks the winner*, because a tall pile looks like a nest. Of two that are as tall a player's goes before a guest's (nobody
+  minds losing to more hats, but to a guest with as many they do), and among players whoever got there first. She drives too, badly, and
+  can't pick herself. "So close!" is said of one hat too few, never of as many.
+- *One sees oneself on this ride*, the only one seen from outside: half the joke is on one's own head.
+- *"Steady" looks from the back of the ride*: over the way in there is a sign as high as a house.
+- *No guest drives in a colour that could be taken for a player's*, a broad ring lies on the floor round one's own car, and an arrow is over
+  it as they set off and after a swap: one knows oneself by one's hats, and those have just gone.
+- *At the end the view goes round to the winner's face, not straight there*: whoever won themselves was looked at from right above on the way.
+- *A coaster over another ride leaves its legs out there* instead of the ride being refused: parks that have one like that already are
+  mended by it, and nothing in the sim changes.
+- *The view is near rather than wide* (3.7 m behind, 54 degrees): from further off, half the time some guest's car was larger than one's own.
+- *Friends' names are over their hats here*, though on the other rides whoever sits beside one has none: here one looks for them.
+- *A whole round is said in three words* and not with a higher limit for one: a word that is lost is a third of it.
+- *The guests drive a fifth slower and mostly in each other's way*: with quicker ones a player lost a hat every four seconds and never
+  knew to whom.
+- *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.
+- *Protocol 16*: a page of before knows nothing of how somebody drives and would have another round.
 
 ## Something under the hill (December 2026)
 

@@ -12,14 +12,18 @@ export interface Post {
  * What a line of sight meets first in a room as it is at this moment: a toy, somebody, or neither (null: a wall, the
  * floor, something that only stands there). Glass is looked through.
  */
-export function touched(
+export const touched = (...line: Parameters<typeof met>): { toy: number } | { who: number } | null =>
+  met(...line).what;
+
+/** The same, and how far along the line that is (in lengths of `way`; whatever it is). */
+export function met(
   room: Pick<Built, 'parts' | 'movers'>,
   go: Goings,
   now: Moment,
   from: readonly [number, number, number],
   way: readonly [number, number, number],
   people: readonly Post[] = [],
-): { toy: number } | { who: number } | null {
+): { what: { toy: number } | { who: number } | null; far: number } {
   const [ox, oy, oz] = from;
   const [dx, dy, dz] = way;
   let far = Infinity;
@@ -71,5 +75,5 @@ export function touched(
         [far, what] = [d, { who }];
     }
   });
-  return what;
+  return { what, far };
 }

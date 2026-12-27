@@ -21,7 +21,7 @@ import { BODY, personParts, type PersonParts } from './toys';
 
 export { limbs, WAVE, type Limbs, type Stance } from './limbs';
 
-const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
+const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, outL: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
 
 /** The player's own figure: what they have on, and their colour (`color`: the one the room gave them). */
 export const myself = (color?: number | null): { look: Look; shirt: string } => ({
@@ -73,13 +73,16 @@ export class Figure {
     const l = limbs(s, this.pose);
     const { person: p } = this;
     this.group.position.set(x, y + l.bob, z);
-    this.group.rotation.y = -heading;
+    // (Half out of a window all of them is tipped over, and their head holds itself half upright.)
+    const aside = s.aside ?? 0;
+    this.group.rotation.set(aside, -heading, this.group.rotation.z);
+    p.joint('head', 0, -aside / 2);
     p.lean(l.lean);
     p.joint('legL', l.legR);
     p.joint('legR', l.legL);
     // (Theirs is on the right of a body that faces north: the look's `armL` is at +x.)
     p.joint('armL', l.armR, l.out);
-    p.joint('armR', l.armL);
+    p.joint('armR', l.armL, l.outL);
     p.moved({ speed: s.speed, air: !!s.air, sit: !!s.sit, time: s.still ? 0 : s.time });
   }
 

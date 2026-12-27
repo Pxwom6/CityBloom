@@ -11,7 +11,7 @@ import {
   SRGBColorSpace,
   Vector2,
   Vector3,
-  WebGLRenderer,
+  type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import type { ClientWorld } from '../client/world';
@@ -187,7 +187,7 @@ export interface StreetLook {
 }
 
 export class GameRenderer {
-  readonly renderer: WebGLRenderer;
+  readonly canvas: HTMLCanvasElement;
   readonly scene = new Scene();
   /** Somewhere else that the camera is in, drawn in place of the city: the inside of a haunted house (src/seat). */
   stage: Scene | null = null;
@@ -295,12 +295,13 @@ export class GameRenderer {
    * come last, with `raise`, so that the kit's are made by the workers underneath it.
    */
   constructor(
-    readonly canvas: HTMLCanvasElement,
+    /** three's own, on the page's canvas (`takeChip`). */
+    readonly renderer: WebGLRenderer,
     readonly world: ClientWorld,
     /** The looks its buildings wear, when they are chosen already (the page brings their models first). */
     looks?: Looks,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const canvas = (this.canvas = renderer.domElement);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
     // Neutral keeps a toy's colours true (ACES took brick to near black in shade; M26).
@@ -375,7 +376,7 @@ export class GameRenderer {
     flow.closedCrossings = this.railVehicles.closed;
     flow.barrierDown = (node) => this.crossings.downShare(node);
     flow.trainEta = this.railVehicles.eta;
-    this.ports = new PortRenderer(world);
+    this.ports = new PortRenderer(world, this.vehicleLights, this.calm);
     this.scene.add(this.ports.group);
     const { units, battle, supers, atom } = this.warPlaces;
     this.scene.add(units);
@@ -385,10 +386,13 @@ export class GameRenderer {
     });
     this.traffic.clearance = this.battleStreets.carShare;
     this.scene.add(battle, supers, atom);
-    this.life = new LifeRenderer(world, this.calm, this.weather.uniforms, {
-      materials: this.buildings.lodMaterials,
-      range: () => this.buildings.range,
-    });
+    this.life = new LifeRenderer(
+      world,
+      this.calm,
+      this.weather.uniforms,
+      { materials: this.buildings.lodMaterials, range: () => this.buildings.range },
+      this.vehicleLights,
+    );
     this.scene.add(this.life.group);
     this.silly = new SillyShow(world, this.calm);
     this.scene.add(this.silly.group);
@@ -900,6 +904,8 @@ export class GameRenderer {
     if (this.war) this.war.quality = g.units;
     this.life.setQuality(g.quality);
     this.dig.setQuality(g.quality);
+    // (Two triangles each, in one draw: a phone has enough for every boat it draws, and no more.)
+    this.vehicleLights.pools.most = g.quality === 'phone' || g.quality === 'low' ? 64 : 256;
   }
 
   /**
@@ -1085,7 +1091,7 @@ export class GameRenderer {
   /** War has come to this city, and what draws it is here. */
   bringWar(Picture: typeof WarPicture): void {
     if (this.war) return;
-    this.war = new Picture(this.world, this.terrain, this.calm, this.warPlaces);
+    this.war = new Picture(this.world, this.terrain, this.calm, this.warPlaces, this.vehicleLights);
     if (this.unitQuality) this.war.quality = this.unitQuality;
     this.war.atom.onBlast = (stopped) => this.onBlast?.(stopped);
   }
@@ -1260,7 +1266,8 @@ export class GameRenderer {
     this.buildings.update(l.night * dark, this.camera.position, view);
     this.civics.update(this.camera.position, this.buildings.range, false, view);
     this.vehicleLights.night = l.night;
-    this.vehicleLights.begin();
+    this.vehicleLights.town = dark;
+    this.vehicleLights.begin(this.time);
     this.street?.lamps?.(this.vehicleLights);
     for (const lit of this.lampsToo) lit(this.vehicleLights);
     const t0 = performance.now();
@@ -1273,10 +1280,9 @@ export class GameRenderer {
     this.streetLights.update(l.night * out, this.controller.current.distance);
     this.transit.update(this.world.displayTick);
     this.railVehicles.update(this.world.displayTick);
-    this.vehicleLights.end();
     this.crossings.update(this.world.displayTick, this.railVehicles.closed);
-    this.ports.update(this.world.displayTick);
-    this.war?.units.update(this.world.displayTick, this.camera.position, l.night);
+    this.ports.update(this.world.displayTick, this.time);
+    this.war?.units.update(this.world.displayTick, this.camera.position, l.night, this.time);
     // The town clears the streets where a battle is being fought.
     const cleared = this.battleStreets.update(this.war?.units.field ?? NO_FIGHTERS, this.world.displayTick);
     if (cleared) this.pedestrians.closedStreets = this.battleStreets.streets;
@@ -1320,6 +1326,8 @@ export class GameRenderer {
     this.life.update(frame);
     this.silly.update(frame);
     this.dig.update(frame);
+    // (On the roads and the rails, in the air and on the water: that is all of them.)
+    this.vehicleLights.end();
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.
     if (this.war) this.renderer.toneMappingExposure *= 1 + 2.4 * this.war.atom.flash;
     this.camera.position.add(this.disasters.shake);

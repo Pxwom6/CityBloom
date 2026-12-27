@@ -1,4 +1,4 @@
-import { atScreenEdge, loneFinger } from '../touch';
+import { atScreenEdge, hold, loneFinger } from '../touch';
 import type { Studio } from './studio';
 
 /**
@@ -79,7 +79,7 @@ export class Fingers {
     if (loneFinger(e) && this.down.size) this.forget();
     const [x, y] = this.at(e);
     const touch = e.pointerType !== 'mouse';
-    this.el.setPointerCapture(e.pointerId);
+    hold(this.el, e.pointerId);
     this.down.set(e.pointerId, { x, y, x0: x, y0: y, touch, button: e.button });
     studio.view?.stop();
     (document.activeElement as HTMLElement | null)?.blur?.();

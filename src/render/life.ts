@@ -11,6 +11,7 @@ import type { Calm } from './calm';
 import { FestivalShow } from './festivalShow';
 import type { LodMaterials, LodRange } from './lodChunks';
 import { ParkShow } from './parkShow';
+import type { VehicleLights } from './vehicleLights';
 import { WATER_QUALITY, WaterLifeRenderer } from './waterLife';
 import type { WeatherLook, WeatherUniforms } from './weather';
 import { ZooShow } from './zooShow';
@@ -47,9 +48,10 @@ export class LifeRenderer {
     weather: WeatherUniforms,
     /** What buildings are drawn with, and from how far. */
     buildings: { materials: LodMaterials; range: () => LodRange },
+    lights: VehicleLights,
   ) {
     this.festivals = new FestivalShow(world, calm);
-    this.water = new WaterLifeRenderer(world, weather);
+    this.water = new WaterLifeRenderer(world, weather, lights);
     this.park = new ParkShow(world, buildings.materials, buildings.range, weather);
     this.zoo = new ZooShow(world, calm);
     this.group.add(this.festivals.group, this.water.group, this.zoo.group, this.park.group);

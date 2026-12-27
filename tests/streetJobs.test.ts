@@ -286,7 +286,7 @@ for (const file of ['Saves/Ashton.citybloom', 'Saves/Town20k.citybloom', 'Saves/
         const job = Delivery.make(map, shop.stop, shop.goods, roll)!;
         expect(job.all).toBe(3);
         const told = play(map, job, me(shop.stop), v, (m) => {
-          if (throws && job.inReach(m)) expect(job.throwTo(m)).toBe(true);
+          if (throws && job.inReach(m)) expect(job.throwTo(m)).not.toBeNull();
         });
         return { job, told };
       };

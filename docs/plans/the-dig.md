@@ -240,3 +240,23 @@ button, the next six what a computer draws of the crowd, and the rest what the m
 2. The gnomes from end to end: flag, four states, brush, hall, room. **Then pictures, before anything else is made.**
 3. The paper, the notices, by phone both ways up and by mouse; two friends.
 4. The other four: the tram and the digger here, the ship and the teapot on `the-dig-2`.
+
+## In a shared city
+
+`digOn` and `digBrush` are commands like any other (protocol 17). What somebody's hands do down there afterwards, a rib, a pull at the tram, goes
+in the street's word as `g`: how often in all, and which parts the last four times (`cleanHands` in `relay/street.ts`; 63 parts at most, whole
+numbers, and nothing at all from somebody behind a door, in a train or in a friend's car). *It has a letter of its own because the dodgems had `d`
+first*, and those come out one update earlier: a page that knows only them must not take a rib for a turn of the wheel.
+
+## What waits for browsers
+
+Since the last play-through (27 December 2026) nothing here has been seen in a browser: the iMac has the full round of the update before. In this order:
+
+1. `e2e/the-dig.spec.ts` and `e2e/the-dig-two.spec.ts` in Chromium and in WebKit. New since they last ran: the digger's view in the last hole, the
+   aim "beside the flag" at a whole pixel, two taps that are looked for first and then both made (450 ms apart at most, as in `mates-toys`), and
+   everything `next-update-3` brought along. Of its own specs `two-in-a-car`, `park-dodgems` and `street-mates` as well, for the letter `g`.
+2. Two in a car by a dig: no "Dig" for whoever sits in it, and the lamps of the pit leave whoever drives past alone.
+3. Pictures: the digger's pieces both ways up; the sheets `the-tram.jpg` (its shorter pit) and `the-digger.jpg` (the ribs from the side) made anew.
+4. The bell's and the bones' loudness measured again: both are about 3 dB quieter than when they were (−24.9 and −22.1 then, a bus's horn −25).
+5. The whole unit suite, and `npm run xbrowser`.
+6. With `the-dig-2` in it all of this once more, its two specs, and the ship's and the teapot's halls in `e2e/the-dig-two.spec.ts`.

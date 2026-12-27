@@ -8,6 +8,7 @@ import { makeDesign } from '../../../src/models/kit/design';
 import '../../../src/models/kit/parkPieces';
 import { readRecipe } from '../../../src/models/kit/recipe';
 import carousel from '../../../src/models/recipes/park/carousel';
+import dodgems from '../../../src/models/recipes/park/dodgems';
 import haunted from '../../../src/models/recipes/park/haunted';
 import ship from '../../../src/models/recipes/park/ship';
 import slide from '../../../src/models/recipes/park/slide';
@@ -21,7 +22,7 @@ import type { Sat } from '../../../src/seat/ridden';
 import type { ParkThing } from '../../../src/sim/park/plan';
 
 /** Dev (theme park): a whole round of a ride, heard from its first seat, for `ridesound.mjs`. */
-const RECIPES = { wheel, tower, ship, carousel, teacups, haunted, slide } as const;
+const RECIPES = { wheel, tower, ship, carousel, teacups, haunted, slide, dodgems } as const;
 
 /** Through a phone's little speaker, which plays next to nothing below 350 Hz. */
 function small(x: Float32Array): Float32Array {

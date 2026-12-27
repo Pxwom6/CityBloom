@@ -187,6 +187,63 @@ describe('M43 a quick match in the region room', () => {
     expect(r.rows[1]!.hash).toBeUndefined();
   });
 
+  it('is played by one whose phone was put away as the host said Start, with their city ready', () => {
+    const w = match({ mode: 'rich' }, 4);
+    const [a, b, c, d] = w.cities;
+    // Cy's city stands, and Cy writes to Ada to start it; Di is still founding, and gone too.
+    ready([a!, b!, c!]);
+    w.room.closed(c!.conn);
+    w.room.closed(d!.conn);
+    a!.say({ t: 'mstart' });
+    expect(view(a!).match!.phase).toBe('countdown');
+    w.clock.advance(MATCH.countdownMs + 3_000);
+    const c2 = hello(w.room, 2, { rejoin: { slot: 3, secret: secretOf(c!) } });
+    const m = view(c2).match!;
+    expect(m).toMatchObject({ phase: 'playing', startIn: -3_000 });
+    expect(m.players.map((p) => [p.slot, !!p.out])).toEqual([
+      [1, false],
+      [2, false],
+      [3, false],
+      [4, true],
+    ]);
+    report(c2, { population: 900, tick: 60 });
+    expect(c2.got.at(-1)).toMatchObject({ t: 'mscores', rows: [{ slot: 3, population: 900 }] });
+  });
+
+  it('waits at the bell for one whose line went a moment before it, and not for one long gone', () => {
+    const w = match({ mode: 'rich' }, 3);
+    const [a, b, c] = w.cities;
+    play(w);
+    const end = matchEndTick(w.s);
+    for (const r of [a!, b!, c!]) report(r, { population: 10, tick: 100, treasury: 1 });
+    w.clock.advance(60_000);
+    // Bo closes the tab in the second minute; Cy's phone loses the network three seconds before the end.
+    w.room.closed(b!.conn);
+    w.clock.advance(14 * 60_000 - 5_000);
+    report(c!, { population: 900, tick: end - 150, treasury: 900_000 });
+    w.clock.advance(2_000);
+    w.room.closed(c!.conn);
+    w.clock.advance(3_000);
+    report(a!, { population: 10, tick: end, treasury: 2 }, { final: true, hash: 'a' });
+    expect(view(a!).match!.phase).toBe('final');
+    w.clock.advance(6_000);
+    const c2 = hello(w.room, 2, { rejoin: { slot: 3, secret: secretOf(c!) } });
+    expect(view(c2).match!.phase).toBe('final');
+    report(c2, { population: 900, tick: end, treasury: 900_100 }, { final: true, hash: 'c' });
+    expect(result(a!)).toMatchObject({
+      winner: 3,
+      rows: [{ slot: 3, hash: 'c' }, { slot: 1 }, { slot: 2, out: true }],
+    });
+    // With only the one long gone missing, nobody waits at all.
+    const x = match({ mode: 'rich' }, 2);
+    play(x);
+    report(x.cities[1]!, { population: 10, tick: 100 });
+    x.room.closed(x.cities[1]!.conn);
+    x.clock.advance(15 * 60_000);
+    report(x.cities[0]!, { population: 10, tick: end }, { final: true, hash: 'a' });
+    expect(result(x.cities[0]!)!.winner).toBe(1);
+  });
+
   it('ends a Race when a city reaches the target, and the earliest tick wins', () => {
     const w = match({ mode: 'race', target: 5_000 }, 3);
     const [a, b, c] = w.cities;
@@ -470,6 +527,54 @@ describe('M43 a quick match in the region room', () => {
     expect(view(b!).host).toBe(1);
     ready([a3], 2);
     expect(view(b!).match).toMatchObject({ phase: 'countdown', round: 2 });
+  });
+
+  it('keeps the place of a player whose phone was in a pocket as the rematch was asked for, and waits for nobody', () => {
+    const w = match({ mode: 'rich' }, 3);
+    const [a, b, c] = w.cities;
+    const rejoin = { slot: 3, secret: secretOf(c!) };
+    const over = (round: number) => {
+      w.clock.advance(MATCH.countdownMs + 15 * 60_000);
+      for (const r of [a!, b!])
+        report(r, { population: 10, tick: matchEndTick(w.s) }, { round, final: true, hash: 'h' });
+      w.clock.advance(MATCH.finalWaitMs);
+      expect(view(a!).match).toMatchObject({ phase: 'over', round });
+    };
+    ready(w.cities);
+    a!.say({ t: 'mstart' });
+    over(1);
+    // Cy reads the results till the phone goes dark; the two others go on at once.
+    w.room.closed(c!.conn);
+    a!.say({ t: 'mnext' });
+    ready([a!, b!], 2);
+    expect(view(a!).match).toMatchObject({ phase: 'countdown', round: 2 });
+    w.clock.advance(60_000);
+    const c2 = hello(w.room, 2, { rejoin });
+    expect(c2.slot).toBe(3);
+    expect(view(c2).match!.players.find((p) => p.slot === 3)).toMatchObject({ out: true });
+    over(2);
+    // In the next one like anybody else, and waited for.
+    a!.say({ t: 'mnext' });
+    ready([a!, b!], 3);
+    expect(view(a!).match).toMatchObject({ phase: 'lobby', round: 3 });
+    ready([c2], 3);
+    expect(view(a!).match).toMatchObject({ phase: 'countdown', round: 3 });
+    over(3);
+    // Gone for good: not in the way of anybody new, nor there for ever.
+    w.room.closed(c2.conn);
+    a!.say({ t: 'mnext' });
+    const d = hello(w.room, 3);
+    const e = hello(w.room, 2, { city: 'Newton' });
+    expect([d.slot, e.slot]).toEqual([4, 5]);
+    expect(view(a!).cities.map((x) => x.slot)).toEqual([1, 2, 4, 5]);
+    ready([a!, b!, d, e], 4);
+    over(4);
+    w.room.closed(d.conn);
+    a!.say({ t: 'mnext' });
+    ready([a!, b!, e], 5);
+    over(5);
+    a!.say({ t: 'mnext' });
+    expect(view(a!).cities.map((x) => x.slot)).toEqual([1, 2, 5]);
   });
 
   it('waits for every player of a rematch to come back, then a while at most', () => {

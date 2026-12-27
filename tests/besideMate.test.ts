@@ -20,6 +20,8 @@ interface Out {
   away?: boolean;
   hides?: boolean;
   rides?: boolean;
+  /** In the game that is on. */
+  plays?: 'in' | 'found' | 'done';
 }
 /** Where the button brings a player who looks at (130, 90), with these friends about, all of them on that street. */
 async function goes(friends: Out[], meet?: boolean): Promise<string> {
@@ -34,6 +36,8 @@ async function goes(friends: Out[], meet?: boolean): Promise<string> {
     friends: all,
     hides: (id: number) => !!friends[id - 2]!.hides,
     rideOf: (id: number) => (friends[id - 2]!.rides ? [7, 0, 0, 0] : null),
+    on: true,
+    game: { players: friends.flatMap((f, i) => (f.plays ? [{ id: i + 2, state: f.plays }] : [])) },
     near: Mates.prototype.near,
     goTo: (id: number) => Promise.resolve(void (went = `beside ${id}`)),
   };
@@ -96,6 +100,12 @@ describe('going down', () => {
     for (const no of [{ car: {} }, { inside: true }, { rides: true }, { away: true }, { hides: true }])
       expect(await goes([{ x: 200, ...no }]), JSON.stringify(no)).toBe(OWN);
     expect(await goes([{ x: 140, car: {} }, { x: 300 }])).toBe('beside 3');
+  });
+
+  it('leaves whoever races or hides alone, whether the player is in that game or not, but not once they are out of it', async () => {
+    expect(await goes([{ x: 200, plays: 'in' }])).toBe(OWN);
+    expect(await goes([{ x: 200, plays: 'in' }, { x: 300 }], true)).toBe('beside 3');
+    for (const plays of ['found', 'done'] as const) expect(await goes([{ x: 200, plays }])).toBe('beside 2');
   });
 
   it('leaves whoever looks at the far end of a big city there, but not whoever was told they would meet', async () => {

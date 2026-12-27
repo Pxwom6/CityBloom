@@ -11,6 +11,7 @@ import {
   AUTO,
   autosaveNow,
   CHALLENGE,
+  gamesOwn,
   planAutosave,
   tooMany,
   type PageCity,
@@ -220,6 +221,29 @@ export async function writeChallenge(save: SaveFile | PackedSave, label?: string
   return infoOf(rec);
 }
 
+/**
+ * A quick match's city, kept for as long as the match is on, for the page that comes back to it (a phone closes
+ * one it needs the room of, and the player was at an empty map in the ninth minute). In a place of its own by the
+ * city's number in the match, as two tabs may be two players; and never among the player's saves.
+ */
+const matchSlot = (place: number): string => `match${place % 4}`;
+const isMatchSlot = (slot: string): boolean => /^match\d$/.test(slot);
+
+export const keepMatchSave = (place: number, save: SaveFile | PackedSave): Promise<unknown> =>
+  writeSlot(matchSlot(place), save);
+
+/** The city kept as `city` (`matchCityId`), or null when there is none, or another match's. */
+export async function matchSave(place: number, city: string): Promise<SaveFile | null> {
+  const rec = await tx<SlotRecord | undefined>(
+    'readonly',
+    (s) => s.get(matchSlot(place)) as IDBRequest<SlotRecord | undefined>,
+  );
+  return rec?.city === city ? decodeSave(rec.data) : null;
+}
+
+/** The match is left, or its city kept as an ordinary one. */
+export const forgetMatchSave = (place: number): Promise<void> => deleteSlot(matchSlot(place));
+
 /** What a slot holds, as the lists show it. */
 export async function slotInfo(slot: string): Promise<SlotInfo | undefined> {
   const rec = await tx<SlotRecord | undefined>(
@@ -237,9 +261,18 @@ export async function readSlot(slot: string): Promise<SaveFile | null> {
   return rec ? decodeSave(rec.data) : null;
 }
 
+/** The latest save the game has made by itself of this city (`SaveMeta.city`): for what its page kept beside it. */
+export async function latestOf(city: string): Promise<SaveFile | null> {
+  const last = (await listSlots()).find((s) => s.city === city && gamesOwn(s.slot));
+  return last ? readSlot(last.slot) : null;
+}
+
 export async function listSlots(): Promise<SlotInfo[]> {
   const all = await tx<SlotRecord[]>('readonly', (s) => s.getAll() as IDBRequest<SlotRecord[]>);
-  return all.map(infoOf).sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+  return all
+    .filter((r) => !isMatchSlot(r.slot))
+    .map(infoOf)
+    .sort((a, b) => b.savedAt.localeCompare(a.savedAt));
 }
 
 /** Open a save by the slot an address goes back to (`autosaveNow`); `more` is added to the new page's address. */

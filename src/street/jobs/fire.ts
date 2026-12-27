@@ -3,10 +3,21 @@ import { fireFrom } from './choose';
 import type { CityMap } from './cityMap';
 import type { Flame } from './hose';
 import { quickness, result, RULES } from './rules';
-import { pick, type Job, type JobEvent, type Me, type Result, type Roll, type Stop } from './types';
+import { stopWord, type Reader } from './tell';
+import {
+  pick,
+  type Clock,
+  type Job,
+  type JobEvent,
+  type Me,
+  type Result,
+  type Roll,
+  type Stop,
+} from './types';
 import { FIRE, short, where } from './words';
 
 const R = RULES.fire;
+const REST = { heading: 0, speed: 0, driving: true, bump: 0, rough: false };
 
 /** Get there, aim the hose, put the cheeky flames out. The city's own fires are the fire service's all the while. */
 export class Fire implements Job {
@@ -20,7 +31,10 @@ export class Fire implements Job {
   private par = 0;
   private took = 0;
   private hosed = 0;
-  private wet = -1;
+  /** The flames that water is on this frame, one for each hose. */
+  private wet: number[] = [];
+  /** Friends have their hoses on: it goes on though the player has none in their hands. */
+  helped = false;
   private quick = 0;
   private events: JobEvent[] = [{ what: 'start' }];
   private readonly arrive = new Arrive();
@@ -89,9 +103,9 @@ export class Fire implements Job {
     return this.hosing ? null : Math.max(0, this.of - this.took);
   }
 
-  /** Which flame the water is on this frame (`aim`), or -1. */
+  /** Which flame the water is on this frame (`aim`), or -1: once for each who has a hose. */
   soak(k: number): void {
-    this.wet = k;
+    if (k >= 0) this.wet.push(k);
   }
 
   step(me: Me, dt: number): void {
@@ -110,18 +124,20 @@ export class Fire implements Job {
       if (!this.flames.length) this.finish();
       return;
     }
-    if (!this.spraying) return;
+    if (!this.spraying && !this.helped) return;
     this.hosed += dt;
     this.flames.forEach((f, k) => {
       if (f.heat <= 0) return;
-      if (k !== this.wet) f.heat = Math.min(1, f.heat + R.regrow * dt);
-      else if ((f.heat -= dt / R.soak) <= 0) {
+      // (Two hoses on one flame: twice as quick.)
+      const wet = this.wet.filter((w) => w === k).length;
+      if (!wet) f.heat = Math.min(1, f.heat + R.regrow * dt);
+      else if ((f.heat -= (dt * wet) / R.soak) <= 0) {
         f.heat = 0;
         this.coins += R.each;
         this.events.push({ what: 'out' }, { what: 'say', words: pick(FIRE.out, this.roll) });
       } else this.events.push({ what: 'hiss' });
     });
-    this.wet = -1;
+    this.wet = [];
     if (!this.burningLeft) this.finish();
   }
 
@@ -178,6 +194,63 @@ export class Fire implements Job {
     this.clock();
     if (this.of < of - took) Object.assign(this, { of, took, par });
     this.events.push({ what: 'say', words: FIRE.back });
+  }
+
+  // With a friend who rides along (`shared.ts`) ----------------------------------------------------------
+
+  /** `hose`: what the driver's own is doing (`Fellow.hose`). */
+  tells(hose = 0): number[] {
+    const { hosing, real, to, flames } = this;
+    const near = (v: number, to: number) => (v - to) * 100;
+    return [
+      ...[+hosing, +real, ...stopWord(to), hose, flames.length],
+      ...flames.flatMap((f) => [
+        ...[near(f.x, to.px), f.y * 100, near(f.z, to.pz)],
+        ...[Math.atan2(f.nz, f.nx) * 100, Math.ceil(f.heat * 100)],
+      ]),
+    ];
+  }
+  /** On a friend's go: what the driver's hose is doing, and how hot the flames are by the last that was heard. */
+  theirs = 0;
+  private heats: number[] = [];
+
+  /** A friend's go as their page tells it: a new one, or this page's own of it made to be the same. */
+  static shown(r: Reader, was: Fire | null, clock: Clock, roll: Roll): Fire | null {
+    const [hosing, real] = [r.yes(), r.yes()];
+    const to = r.stop([was?.to]);
+    const hose = r.num(0, R.flames + 2);
+    const said = Array.from({ length: r.num(0, R.flames) }, () => {
+      const [x, y, z] = [r.num(-3000, 3000), r.num(-1e4, 4e4), r.num(-3000, 3000)];
+      const turn = r.num(-315, 315) / 100;
+      return { x, y, z, nx: Math.cos(turn), nz: Math.sin(turn), heat: r.num(0, 100) / 100 };
+    });
+    if (r.bad || !to) return null;
+    const flames = said.map((f) => ({ ...f, x: to.px + f.x / 100, y: f.y / 100, z: to.pz + f.z / 100 }));
+    const t = was ?? new Fire(r.map, { ...REST, x: to.x, z: to.z }, to, real, roll, () => flames);
+    if (!was) t.events = [{ what: 'say', words: `Flames at ${where(to)}!` }];
+    if (t.flames.length !== flames.length || t.to !== to) t.flames = flames;
+    if (hosing && !t.hosing) t.events.push({ what: 'arrived' });
+    flames.forEach((f, k) => {
+      if (f.heat > 0 || t.flames[k]!.heat <= 0) return;
+      t.flames[k]!.heat = 0;
+      if (was) t.events.push({ what: 'out' }, { what: 'say', words: pick(FIRE.out, roll) });
+    });
+    t.heats = flames.map((f) => f.heat);
+    const took = clock.of - (clock.left ?? clock.of);
+    return Object.assign(t, { hosing, real, to, theirs: hose, of: clock.of, took });
+  }
+  drift(me: Me, dt: number): void {
+    this.at = me;
+    if (!this.hosing && !this.result) this.took += dt;
+    const k = 1 - Math.exp(-dt / 0.12);
+    this.flames.forEach((f, n) => f.heat > 0 && (f.heat += ((this.heats[n] ?? f.heat) - f.heat) * k));
+  }
+  ends(r: Result): void {
+    for (const f of this.flames) f.heat = 0;
+    this.result = r;
+    this.coins = r.coins;
+    if (r.won) this.events.push({ what: 'cheer' });
+    this.events.push({ what: 'done', won: r.won });
   }
 
   told(): JobEvent[] {

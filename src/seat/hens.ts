@@ -85,6 +85,9 @@ export class Hens {
     if (t && t < 1) this.card = null;
     this.last = t;
     const riders = t && t < this.photoAt + 1.5 ? this.watched.riders(a, Infinity, false) : null;
+    // (None comes to an empty seat.)
+    for (const seat of riders?.keys() ?? [])
+      if (seat !== mine && !a.all.some((o) => o.seat === seat)) riders!.delete(seat);
     if (riders && t >= this.photoAt - HEN.before) {
       this.many = riders.size;
       const { held, up } = heldOn(riders, this.photoAt - HEN.asks);

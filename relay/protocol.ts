@@ -68,10 +68,17 @@ import { cleanStreet, type NoMsg, type StreetMsg, type StreetNews } from './stre
  * flood puts out, how an engine gets out of a closed road), so a room kept to 14.
  * 15: one more command a shared city may have, `setWalk` ("Step inside" switched in a running city, the host's alone),
  * and a rule of the sim: a theme park may be built from 1,000 residents, not from 5,000. A region takes 5 to 15.
- * 16: a rule of the sim (docs/plans/first-ride.md): a city's first theme park costs less, and its first helter-skelter
- * nothing. No new message and no new command, but a page on 15 would come to another treasury. A region takes 5 to 16.
- * 17: two more commands a shared city may have, `digOn` and `digBrush`, and two buildings (docs/plans/the-dig.md). A
- * region takes 5 to 17.
+ * 16: more of the street and of the park, all of it at once. Two in one car (docs/plans/two-in-a-car.md): three more
+ * fields in the street's word, `a` (whose car somebody sits in, and where), `o` (whom they threw to, for their driver and
+ * nobody else) and `j` (the driver's job, in whole numbers, for those who ride along and nobody else). The dodgems, driven
+ * (docs/plans/theme-park.md): one more, `d`, which way somebody's thumb pushed in each tenth of a second of the round. And
+ * a rule of the sim (docs/plans/first-ride.md): a city's first theme park costs less, and its first helter-skelter
+ * nothing; a page on 15 would come to another treasury. No new message and no new command. A shared city takes only its
+ * own version, so everybody in one has all of it. A region takes 5 to 16: there every city is reckoned by its own page,
+ * and one on 13 to 15 sees whoever rides along as somebody behind a door (a name that says "indoors" and comes after the
+ * car every few seconds, and nobody in the seat), and whoever drives a dodgem as somebody who sits in a car a guest has.
+ * 17: two more commands a shared city may have, `digOn` and `digBrush`, and two buildings (docs/plans/the-dig.md); and one more
+ * field in the street's word, `g`, what somebody's hands have just done down there. A region takes 5 to 17.
  */
 export const PROTOCOL_VERSION = 17;
 /** The oldest page a region still serves (no live battles for it). */

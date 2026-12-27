@@ -1,6 +1,6 @@
 // Dev (theme park): friends on one ride, in a grown town: what each of them sees, and what somebody on the map sees.
 // Usage: VITE_RELAY_URL=ws://127.0.0.1:8875 npx vite build --mode test --outDir dist-k7rel
-//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups|haunted|slide] [--coaster dipper] [--at 0.12,0.36,…]
+//   node scripts/dev/park/friendshot.mjs <out> [--n 4] [--held side|up|laptop] [--hour 13] [--ride wheel|tower|ship|carousel|teacups|haunted|slide|dodgems] [--coaster dipper] [--at 0.12,0.36,…]
 //   [--late 5] (nobody waits: the others get on so many seconds into the round, a picture of it every quarter second)
 //   [--hats] (Ada in the widest hat there is) [--one] (only Ada has her hands up) [--rock] (pressing whenever the button says so) [--kiss] (two on the carousel) [--spin] (all of them on the teacups) [--street --stand 4,2 --turn 0.3] (the last of them down in the street, so far back and aside of the station) [--near 45,0.6,0.2] (or on the map, so far off and from there) (env PORT 4276, DIST dist-k7rel, RELAY 8875). The last of them stays up over the map; the one before says yes from its card.
 import { chromium } from '@playwright/test';
@@ -199,6 +199,31 @@ try {
     for (const p of riders)
       await p.evaluate(() => setInterval(async () => { const b = document.querySelector('[data-testid=seat-hands][aria-pressed=false]'); if (b && (await window.__game.getPark()).seat?.t > 4) b.click(); }, 400)); // prettier-ignore
   else if (args.includes('--kiss')) await ada.waitForTimeout(10);
+  else if (ride === 'dodgems')
+    // (Each of them after whoever has the most hats near them, by the arrow keys.)
+    for (const p of riders)
+      await p.evaluate(() => {
+        let held = [];
+        const key = (type, code) =>
+          document.body.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+        setInterval(async () => {
+          const s = (await window.__game.getPark()).seat;
+          let want = [];
+          if (s?.phase === 'on' && s.floor && s.t > 2 && s.t < 78) {
+            const me = s.floor.cars[s.seat];
+            const [o] = s.floor.cars
+              .map((c, i) => ({ c, i, far: Math.hypot(c.x - me.x, c.z - me.z) - c.hats.length }))
+              .filter((q) => q.i !== s.seat && q.c.hats.length)
+              .sort((a, b) => a.far - b.far);
+            const a = Math.atan2(o.c.z - me.z, o.c.x - me.x) - s.floor.yaw;
+            const [x, y] = [Math.sin(a), Math.cos(a)];
+            want = [x > 0.38 && 'ArrowRight', x < -0.38 && 'ArrowLeft', y > 0.38 && 'ArrowUp', y < -0.38 && 'ArrowDown'].filter(Boolean); // prettier-ignore
+          }
+          for (const k of held) if (!want.includes(k)) key('keyup', k);
+          for (const k of want) if (!held.includes(k)) key('keydown', k);
+          held = want;
+        }, 130);
+      });
   else if (ride === 'carousel')
     // (Everybody's carrot out for two seconds, and back; by turns, so that some go for each other and some don't.)
     for (const [k, p] of riders.entries())

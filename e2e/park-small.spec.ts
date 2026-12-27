@@ -94,35 +94,38 @@ test.describe('while the money comes in', () => {
     errs.check();
   });
 
-  test('the rides the player can get on come first, and a new one is offered at once', async ({ page }) => {
+  test('a new ride is offered at once, whichever of the eight it is, and a stall isn’t', async ({ page }) => {
     test.setTimeout(300_000);
     const errs = watchErrors(page);
     await open(page, town(3_000, 90_000));
     await page.getByTestId('tool-park').tap();
     await page.getByTestId('park-gate').tap();
     await expect.poll(() => things(page)).toBe(1);
-    const row = page.getByTestId('park-options');
-    // (All but the dodgems can be ridden by now: theirs is the last card.)
-    const cards = row.locator('.park-card:has(.park-price)');
-    await expect(cards).toHaveCount(8);
-    await expect(cards.last()).toHaveAttribute('data-testid', 'park-dodgems');
-
+    const say = page.getByTestId('park-say');
+    // (Straight after the last one, on the same spot, it is taken for the second half of a double tap: then again.)
+    const build = (count: number) =>
+      expect(async () => {
+        await page.getByTestId('park-build').tap();
+        await expect.poll(() => things(page), { timeout: 2000 }).toBe(count);
+      }).toPass();
+    await expect(page.getByTestId('park-options').locator('.park-card:has(.park-price)')).toHaveCount(8);
+    // (The last of them that one could only watch, till they were driven with a thumb.)
     await page.getByTestId('park-dodgems').scrollIntoViewIfNeeded();
     await page.getByTestId('park-dodgems').tap();
-    await expect(page.getByTestId('park-say')).not.toContainText('ride it yourself');
-    await page.getByTestId('park-build').tap();
-    await expect.poll(() => things(page)).toBe(2);
-    await expect(page.getByTestId('park-ride-now')).toHaveCount(0);
+    await expect(say).toContainText('Then ride it yourself.');
+    await build(2);
+    const ride = page.getByTestId('park-ride-now');
+    await expect(ride).toHaveAttribute('aria-label', 'Ride the dodgems');
 
-    await page.getByTestId('park-wheel').tap();
-    await expect(page.getByTestId('park-say')).toContainText('Then ride it yourself.');
-    // (Straight after the last one, on the same spot, it is taken for the second half of a double tap: then again.)
-    await expect(async () => {
-      await page.getByTestId('park-build').tap();
-      await expect.poll(() => things(page), { timeout: 2000 }).toBe(3);
-    }).toPass();
-    await expect(page.getByTestId('park-ride-now')).toHaveAttribute('aria-label', 'Ride the sunflower wheel');
-    await page.getByTestId('park-ride-now').tap();
+    await page.getByTestId('park-tab-stalls').tap();
+    await page.getByTestId('park-popcorn').tap();
+    await expect(page.getByTestId('park-build')).toBeEnabled();
+    await expect(say).toContainText('Popcorn');
+    await expect(say).not.toContainText('ride it yourself');
+    await build(3);
+    await page.getByTestId('park-tab-rides').tap();
+    await expect(ride).toHaveAttribute('aria-label', 'Ride the dodgems');
+    await ride.tap();
     await expect(page.getByTestId('seat-out')).toBeVisible({ timeout: 60_000 });
     errs.check();
   });

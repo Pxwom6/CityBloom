@@ -19,7 +19,9 @@ import type { RegionMeta } from '../../relay/region';
 import { codeKind, parseInvite, inviteProblem } from '../../relay/protocol';
 import { fetchRegionView } from '../net/regionLink';
 import type { Link } from '../net/link';
-import { loadMatchSession, type MatchSession } from './matchClient';
+import { loadMatchSession, matchCityId, type MatchSession } from './matchClient';
+import { matchSave } from './saves';
+import type { SaveFile } from '../sim/save';
 import { places } from './places';
 
 export interface MatchPlan {
@@ -170,6 +172,14 @@ export async function planMatch(
     host: false,
     ...(again ? { rejoin: { slot: again.slot, secret: again.secret } } : {}),
   };
+}
+
+/** This page's own city in the round it comes back to, as it was last kept (`Game.keepMatch`); null: found it anew. */
+export async function cityInMatch(plan: MatchPlan): Promise<SaveFile | null> {
+  const { rejoin, invite, round } = plan;
+  if (!rejoin || !invite) return null;
+  const { slot } = rejoin;
+  return matchSave(slot, matchCityId({ invite, slot, round })).catch(() => null);
 }
 
 /** What a tab keeps for the next round, from the plan it opened with (the place comes from the link). */

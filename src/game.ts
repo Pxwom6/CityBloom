@@ -41,6 +41,8 @@ import {
   exportSave,
   newSlotId,
   openSave,
+  forgetMatchSave,
+  keepMatchSave,
   slotInfo,
   writeAutosave,
   writeChallenge,
@@ -121,7 +123,7 @@ import { AtomRegion } from './client/atomRegion';
 import { AtomUi, type WarTab } from './client/atomUi';
 import { FriendsWarClient } from './client/friendsWar';
 import { RegionReplays } from './client/regionReplays';
-import { MatchClient, saveMatchSession, type MatchSession } from './client/matchClient';
+import { MatchClient, matchCityId, saveMatchSession, type MatchSession } from './client/matchClient';
 import { MATCH, type MatchSettings } from './data/match';
 import { cleanLooks, lookIds } from './data/looks';
 import { replayVerdict, type ReplayVerdict } from './client/regionHistory';
@@ -155,6 +157,7 @@ import {
   isTheTry,
   newCity,
   ownCopy,
+  sharedCity,
   type PageCity,
 } from './client/autosave';
 import { cutWords } from './client/matchWords';
@@ -1970,6 +1973,8 @@ export class Game {
   private keepMatchPlace(at: MatchSession | null): void {
     const code = at && parseInvite(at.invite)?.code;
     if (!at || !code) {
+      const place = this.match.slot;
+      if (place) void forgetMatchSave(place).catch(() => undefined);
       saveMatchSession(null);
       if (this.matchPlace) places.forget('match', this.matchPlace.code, this.matchPlace.slot);
       this.matchPlace = null;
@@ -1986,6 +1991,31 @@ export class Game {
       '',
       `${location.pathname}?match=${encodeURIComponent(at.invite)}&again=1`,
     );
+  }
+
+  /**
+   * A quick match's city as it stands, for this page's return to it (`cityInMatch`): every minute, and as the page
+   * goes. A phone closes a page it needs the room of, and the player came back to an empty map in the ninth minute.
+   */
+  private async keepMatch(now: number): Promise<boolean> {
+    this.keepMatchHub();
+    this.lastSavedAt = now;
+    const at = this.match.running && this.match.session();
+    if (!at) return false;
+    this.saving = true;
+    let done = (): void => undefined;
+    this.saveDone = new Promise((r) => (done = r));
+    try {
+      await keepMatchSave(at.slot, await this.client.savePacked({ city: matchCityId(at) }));
+      return true;
+    } catch {
+      // (No room for it, say: the match goes on as it did, and a page that comes back starts afresh.)
+      this.autosaveFailed = now;
+      return false;
+    } finally {
+      this.saving = false;
+      done();
+    }
   }
 
   /** The page is going: a match it runs for the others is kept as it stands now, for the reload. */
@@ -2076,6 +2106,7 @@ export class Game {
         () => this.saveHead(),
         this.pace,
       );
+      mp.mine = sharedCity(this.city);
       this.attachNet(mp, true);
       await mp.session.start();
       this.toast(
@@ -3530,9 +3561,11 @@ export class Game {
         info = await writeAutosave(this.city, s, challenge ? undefined : this.world.stats.scenario?.id);
       else info = await (slot === CHALLENGE ? writeChallenge(s, label) : writeSlot(slot, s, label));
       if (auto) this.city = { ...this.city, wrote: info.savedAt };
+      if (auto && this.net?.mine) this.net.saved(sharedCity(this.city));
       this.savedIn = info.slot;
       this.lastSavedAt = performance.now();
       this.quitUnsaved = false;
+      this.unsavedAway = null;
       if (!auto) {
         this.slot = slot;
         this.manualSaves++;
@@ -3543,9 +3576,12 @@ export class Game {
     } catch (e) {
       // (By itself it is tried again before long: said now and then, not each time.)
       const now = performance.now();
-      if (!auto || now - this.unsavedSaid > UNSAVED_SAY_MS) {
+      const words = `The city couldn’t be saved. ${storageWords(e)}`;
+      // (Said to a page on its way into a pocket, nobody read it, and it wasn't said again: `cameBack`.)
+      if (auto && this.pageAway?.gone) this.unsavedAway = words;
+      else if (!auto || now - this.unsavedSaid > UNSAVED_SAY_MS) {
         if (auto) this.unsavedSaid = now;
-        this.toast(`The city couldn’t be saved. ${storageWords(e)}`, 'bad', 9000);
+        this.toast(words, 'bad', 9000);
       }
       if (auto) this.autosaveFailed = now;
       reportProblem('save', e, { message: auto ? 'An autosave failed' : 'A save failed' });
@@ -3562,7 +3598,8 @@ export class Game {
    * visit, F5). `force` skips the wait (tests); resolves with whether it saved.
    */
   autosave(now: number, force = false): Promise<boolean> {
-    const every = this.settings.autosaveMinutes * 60_000;
+    const inMatch = this.match.active && !this.match.kept;
+    const every = inMatch ? MATCH_KEEP_MS : this.settings.autosaveMinutes * 60_000;
     if (
       this.mode !== 'play' ||
       this.readOnly ||
@@ -3575,7 +3612,7 @@ export class Game {
     if (now - this.lastSavedAt < every && !force) return Promise.resolve(false);
     // One that failed (a full device) was tried again with every frame, the city stopping for each.
     if (!force && now - this.autosaveFailed < AUTOSAVE_AGAIN_MS) return Promise.resolve(false);
-    return this.saveTo('auto', 'Autosave', true);
+    return inMatch ? this.keepMatch(now) : this.saveTo('auto', 'Autosave', true);
   }
 
   /**
@@ -3586,9 +3623,31 @@ export class Game {
   saveOnHide(now = performance.now()): Promise<boolean> {
     // (A map being edited is no city: its draft, if anything on it has changed.)
     if (this.editor?.dirty) return this.editor.save(true);
+    this.keepMatchHub();
     if (this.freshlySaved(now)) return Promise.resolve(false);
     this.hideSaves++;
     return this.autosave(now, true);
+  }
+
+  /**
+   * The page is back, gone since `at`. A city played on in another tab meanwhile (a friend's invite opened one, and
+   * Continue went on from there) goes on from that: here it stood as it was an hour before, and saved itself over
+   * the newer one, which Continue then passed by. Nothing is lost by it, as this page saved itself as it went.
+   */
+  async cameBack(at: number): Promise<void> {
+    await this.saveDone;
+    if (this.unsavedAway) {
+      this.toast(this.unsavedAway, 'bad', 9000);
+      this.unsavedSaid = performance.now();
+      this.unsavedAway = null;
+    }
+    if (!this.keepsSaves || this.region || this.makingVideo || this.settings.autosaveMinutes <= 0) return;
+    const { id, wrote } = this.city;
+    for (const slot of [AUTO, asideSlot(id)]) {
+      const s = await slotInfo(slot).catch(() => undefined);
+      if (s?.city !== id || s.savedAt === wrote || !(Date.parse(s.savedAt) > at)) continue;
+      if (s.tick > this.world.stats.tick) return goTo(`${location.pathname}?load=${slot}&tab=1`);
+    }
   }
 
   /** The autosave brought up to date before something a phone may not live through (`goDown`). */
@@ -3598,13 +3657,15 @@ export class Game {
 
   /** Is there nothing to bring up to date: autosaving is off, or the city was saved or opened just now? */
   private freshlySaved(now: number): boolean {
-    if (this.settings.autosaveMinutes <= 0) return true;
+    if (this.settings.autosaveMinutes <= 0 && !(this.match.active && !this.match.kept)) return true;
     return !!this.lastSavedAt && now - this.lastSavedAt < SAVE_ON_HIDE_AFTER_MS;
   }
 
   /** When an autosave last failed, and when the player was last told of it (page clock). */
   private autosaveFailed = -Infinity;
   private unsavedSaid = -Infinity;
+  /** What went wrong with the save made as the page went, to say as it is back. */
+  private unsavedAway: string | null = null;
 
   /** Saves made because the page was hidden (tests). */
   hideSaves = 0;
@@ -4259,6 +4320,7 @@ export class Game {
     saveOnHide: () => this.saveOnHide(),
     autosave: (now) => this.autosave(now),
     say: (text) => this.toast(text, 'info', 4000),
+    cameBack: (at) => void this.cameBack(at),
   });
 
   /** Is this player the only one whose time runs with the city, and nothing under way that must go on? */
@@ -4419,9 +4481,9 @@ export class Game {
     this.notify();
   }
 
-  /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   /** Something under the hill (docs/plans/the-dig.md). */
   readonly dig: DigClient;
+  /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   readonly sillyFollow = new SillyFollow();
   private get sillyLens(): Lens {
     const { controller, camera } = this.renderer;
@@ -4843,6 +4905,8 @@ function storageWords(e: unknown): string {
 /** When an iPhone is asked to export a backup (M49): after 20 minutes the first time, then weekly. */
 export const BACKUP = { firstMs: 20 * 60_000, everyMs: 7 * 24 * 3600_000 };
 
+/** How often a quick match's city is kept for its page's return (ms). */
+const MATCH_KEEP_MS = 60_000;
 /** An autosave that failed is tried again after this long, and the player told again after that (ms). */
 export const AUTOSAVE_AGAIN_MS = 60_000;
 const UNSAVED_SAY_MS = 10 * 60_000;
@@ -4854,7 +4918,7 @@ const SAVE_WAIT_MS = 10_000;
 const SAVE_TURNS = 3;
 
 /** A value kept in localStorage by a spec or a player's browser (null where storage is shut). */
-function localFlag(key: string): string | null {
+export function localFlag(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {

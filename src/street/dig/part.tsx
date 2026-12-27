@@ -82,7 +82,8 @@ export function dig(street: StreetHost): StreetPart {
       }
       const friends = [...(game.mates.here?.friends.values() ?? [])].flatMap((f): Mate[] => {
         const parts = f.done.splice(0);
-        if (!f.at) return [];
+        // (Behind a door, in a train or in a friend's car: they are not down here, wherever that is.)
+        if (!f.at || f.inside) return [];
         const p = toLot(at, f.at.x, f.at.z);
         const q = toLot(at, f.at.x + Math.cos(f.at.heading), f.at.z + Math.sin(f.at.heading));
         const mate = { id: f.id, x: p.x, z: p.z, way: Math.atan2(q.z - p.z, q.x - p.x) };

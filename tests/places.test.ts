@@ -260,5 +260,14 @@ describe('the game’s own page', () => {
     const reload = await import('../src/client/profile');
     setTimeout(() => held.get('citybloom.place.room.7KQ2MX.3')!(), 400);
     expect(await reload.roomPlace('7KQ2MX')).toEqual({ id: 3, secret: 'secret' });
+    // The one who made the room is told which city of theirs it is, in this tab and in a later one.
+    const city = { id: 'cabc', wrote: '2026-12-27T00:00:00.000Z' };
+    reload.keepRoomPlace('7KQ2MX', 3, 'secret', true, city);
+    expect(await reload.roomPlace('7KQ2MX')).toEqual({ id: 3, secret: 'secret', city });
+    held.get('citybloom.place.room.7KQ2MX.3')!();
+    vi.resetModules();
+    vi.stubGlobal('sessionStorage', store());
+    const later = await import('../src/client/profile');
+    expect(await later.roomPlace('7KQ2MX')).toEqual({ id: 3, secret: 'secret', city });
   }, 15_000);
 });

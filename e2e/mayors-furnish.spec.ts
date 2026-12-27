@@ -28,6 +28,21 @@ const shown = async (page: Page) =>
     .map(({ n, kind, room, x, z, turn }) => ({ n, kind, room, x, z, turn }))
     .filter((t) => t.room === 0)
     .sort((a, b) => a.n - b.n);
+/**
+ * The room stands still: with the tray out it is somewhere else on the screen, from the next frame drawn, and glides on a
+ * little. (A thumb goes to where it sees the chair; a test asks once where it is.)
+ */
+const still = (page: Page) =>
+  page.evaluate(async () => {
+    const where = () => JSON.stringify(window.__game!.getInside()!.things.map((t) => t.at.map(Math.round)));
+    let [was, frames] = [where(), 0];
+    while (frames < 10) {
+      await new Promise(requestAnimationFrame);
+      const now = where();
+      frames = now === was ? frames + 1 : 0;
+      was = now;
+    }
+  });
 /** The switch on something, as the room has it. */
 const lit = async (page: Page, kind: string) => {
   const r = (await room(page))!;
@@ -67,6 +82,7 @@ test.describe('one thumb', () => {
 
     await page.getByTestId('inside-arrange').tap();
     await expect(page.getByTestId('furnish-tray')).toBeVisible();
+    await still(page);
     const pad = (await page.getByTestId('furnish-pad').boundingBox())!;
     const at = async (kind: string) => {
       const [x, y] = (await thing(page, kind))!.at;
@@ -222,6 +238,8 @@ test('two friends furnish one room at once; whoever sits is moved with the chair
 
   // Ada pulls it across the room with him in it, and buys a plant.
   await ada.getByTestId('inside-arrange').click();
+  await expect(ada.getByTestId('furnish-tray')).toBeVisible();
+  await still(ada);
   const pad = (await ada.getByTestId('furnish-pad').boundingBox())!;
   const at = async (kind: string) => {
     const [x, y] = (await thing(ada, kind))!.at;
@@ -247,6 +265,7 @@ test('two friends furnish one room at once; whoever sits is moved with the chair
   // Now both of them, with a hand each.
   await sam.getByTestId('inside-arrange').tap();
   await expect(sam.getByTestId('furnish-tray')).toBeVisible();
+  await still(sam);
   for (let k = 0; k < 3; k++) {
     const [px, py] = (await thing(sam, k % 2 ? 'armchair' : 'plant'))!.at;
     await Promise.all([

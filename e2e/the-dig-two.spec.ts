@@ -187,19 +187,30 @@ test('the 8:14, one at each end, in turn: the back door flies open, on both page
 /** So far apart may two pages have begun the same thing (ms): a word's way there, and a slow frame or two. */
 const APART = 450;
 const room = async (page: Page) => (await page.evaluate(() => window.__game!.getInside()))!;
-/** A finger on a toy, as near its middle as it can be found by one. */
-const press = async (page: Page, name: string) => {
+/** Where a finger finds a toy, as near its middle as can be. */
+const spotOf = async (page: Page, name: string): Promise<[number, number]> => {
   const { toys, free } = await room(page);
   const i = toys.findIndex((t) => t.name === name);
   expect(i, name).toBeGreaterThanOrEqual(0);
   const steps = [0.5, 0.35, 0.65, 0.2, 0.8, 0.08, 0.92];
+  // (Whole ones, as a browser's taps are.)
   const at = toys[i]!.spots.flatMap(([l, u, r, d]) =>
-    steps.flatMap((a) => steps.map((b) => [l + (r - l) * a, u + (d - u) * b] as [number, number])),
+    steps.flatMap((a) =>
+      steps.map((b): [number, number] => [Math.round(l + (r - l) * a), Math.round(u + (d - u) * b)]),
+    ),
   ).filter(([x, y]) => x > free.x && x < free.x + free.w && y > free.y && y < free.y + free.h);
   const found = await page.evaluate((at) => window.__game!.getInside(at)!.found, at);
   const k = found.indexOf(i);
   expect(k, `${name}: no spot of it for a finger`).toBeGreaterThanOrEqual(0);
-  await page.touchscreen.tap(...at[k]!);
+  return at[k]!;
+};
+/**
+ * A finger on each of them, at once. (The spots first, on every page: a page that looks for one stands still for as long, up
+ * to a second and a half in WebKit, and hears of a friend's tap only after it: `mates-toys.spec.ts`.)
+ */
+const press = async (...taps: [page: Page, name: string][]) => {
+  const at = await Promise.all(taps.map(([page, name]) => spotOf(page, name)));
+  await Promise.all(taps.map(([page], n) => page.touchscreen.tap(...at[n]!)));
 };
 
 /** The halls, each with something in it that wants two: a thing for her, and one for him. The first by its own door. */
@@ -232,7 +243,7 @@ test('the halls: what each of them starts goes for both, and comes to something'
       const { toys } = await room(both[0]);
       const pair = [hers, his].map((n) => toys.findIndex((t) => t.name === n));
       await Promise.all(both.map(heard));
-      await Promise.all([press(both[0], hers), press(both[1], his)]);
+      await press([both[0], hers], [both[1], his]);
       for (const i of pair) {
         let began: number[] = [];
         await expect

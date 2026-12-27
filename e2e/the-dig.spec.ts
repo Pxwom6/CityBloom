@@ -261,17 +261,19 @@ test.describe('beside the flag', () => {
     for (const distance of [420, 900]) {
       await page.evaluate((p) => window.__game!.setCamera({ ...p, yaw: 0.4, tilt: 0.7 }), { x, z, distance });
       await page.waitForTimeout(1_500);
-      // The house nearest to the foot of its pole, in the picture (and not one the pole itself stands before).
+      // The house nearest to the foot of its pole, in the picture (and not one that its pole or its cloth is before).
       const foot = await page.evaluate(({ x, z }) => window.__game!.worldToScreen(x, z), { x, z });
       const near = await page.evaluate((foot) => {
         const g = window.__game!;
         for (let r = 15; r < 120; r += 3)
           for (let k = 0; k < 40; k++) {
             const [dx, dy] = [Math.cos(k * 0.157) * r, Math.sin(k * 0.157) * r];
-            if (Math.abs(dx) < 14 || dy < -20) continue;
-            const [x, y] = [foot.x + dx, foot.y + dy];
-            const on = document.elementFromPoint(x, y)?.tagName === 'CANVAS' ? g.pickAt(x, y) : null;
-            if (on?.kind === 'building') return { x, y, r, id: on.id };
+            if (Math.abs(dx) < 14 || dy < -4) continue;
+            // (A whole pixel, and not its very edge: WebKit's finger comes down on whole ones.)
+            const [x, y] = [Math.round(foot.x + dx), Math.round(foot.y + dy)];
+            if (document.elementFromPoint(x, y)?.tagName !== 'CANVAS') continue;
+            const [on, ...round] = [[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].map(([u, v]) => g.pickAt(x + u!, y + v!)); // prettier-ignore
+            if (on?.kind === 'building' && round.every((o) => o?.id === on.id)) return { x, y, r, id: on.id };
           }
         return null;
       }, foot);

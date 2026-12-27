@@ -94,6 +94,9 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
 - *Afterwards, and for two:* "Play" stands one over the ribs, a xylophone of eight. One of them has always been a bit flat. As long as there is
   music **the three of them work to it**, a stroke a note; when two play within a few seconds of each other it is a duet, and they hop.
 - *The hall:* a hard hat as big as a roof with its lamp over the door, the way in through some ribs, the tail out at the side with its bow.
+  *Many of its pieces are two lumps side by side*, so the view stands between them and as far off as it takes to have every bit where a thumb gets to, and
+  held upright it looks more along them; the last two bits fall by themselves. (Held upright a third of the tail's bits were outside the picture, and the
+  hole could not be finished by hand: found by playing it with a finger from end to end.)
   *Inside:* the big one brushes the small one, who brushes the smaller one, who brushes whoever stands on the spot. *For two:* one turns the
   handle and one is on the spot: a whole one has been found, with shoes on, and gets a rope, an arch and a label.
 

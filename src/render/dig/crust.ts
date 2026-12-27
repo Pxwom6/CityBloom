@@ -22,6 +22,8 @@ export class Crust {
   readonly mesh: Mesh;
   /** The bits, from the left to the right of whoever looks at it from `toward`. */
   private readonly bits: (Bit | null)[];
+  /** Where each of them is, or was: all of that is to be in the picture of whoever knocks. */
+  readonly places: readonly Vector3[];
   private readonly material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   private shaken = 0;
 
@@ -61,6 +63,7 @@ export class Crust {
       bits[k]!.plates.push(o);
     }
     this.bits = bits;
+    this.places = seeds;
     this.mesh = new Mesh(solidGeometry(this.soup()), this.material);
     this.mesh.name = 'dig-crust';
   }

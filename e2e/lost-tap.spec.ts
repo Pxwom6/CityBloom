@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
 import { insets, ownersPhone, touches } from './phone';
+import { walkTo } from './roomFeet';
 
 /**
  * No tap in a room is lost without a word (docs/plans/lost-tap.md), with real fingers on two phones held sideways: on the
@@ -110,7 +111,15 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
     const that = (await room(sam)).toys.findIndex((t) => t.name === 'that end of the see-saw');
     let tried = 0;
     const how: string[] = [];
-    for (let k = 0; k < 4; k++) {
+    // (From four places before it: how near the chair looks to the plank goes by where one stands.)
+    const from = [
+      { x: -0.5, z: -2.4 },
+      { x: -1.1, z: -2.3 },
+      { x: 0.8, z: -2.4 },
+      { x: -0.9, z: -1.9 },
+    ];
+    for (const [k, there] of from.entries()) {
+      await walkTo(sam, there, 0.25);
       await still(sam);
       const { seats, toys } = await room(sam);
       const [l, t, r, b] = toys[that]!.spots[0]!;
@@ -124,10 +133,10 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
       const near = own
         .filter((s) => chair(s) > 13 && chair(s) < off(s, { x: (l + r) / 2, y: (t + b) / 2 }))
         .sort((p, q) => chair(p) - chair(q));
-      const at = near[k] ?? own[0];
+      const at = near[0] ?? own[0];
       expect(at, 'a spot of it for a finger').toBeDefined();
       const what = `tap ${k} at ${at!.join()}, ${chair(at!).toFixed()} px from a chair`;
-      if (near[k] && chair(near[k]) < 26) tried++;
+      if (near[0] && chair(near[0]) < 26) tried++;
       const where = [you, friends[0]!].map((p) => `${p.x.toFixed(2)},${p.z.toFixed(2)}`).join(' and ');
       how.push(`${what}: of ${its.length} spots ${own.length} its own, ${near.length} by it; ${where}`);
       await sam.touchscreen.tap(...at!);
@@ -136,6 +145,7 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
       expect((await room(sam)).doing, what).not.toBe('sit');
       for (const p of [sam, ada]) await expect.poll(() => on(p, that), { timeout: 20_000 }).toBe(false);
     }
+    test.info().annotations.push({ type: 'by the chair', description: how.join('\n') });
     expect(tried, `taps by the chair:\n${how.join('\n')}`).toBeGreaterThan(0);
   });
 

@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { closeContextsAfterEach, newContext, openGame, watchErrors } from './helpers';
 import { insets, ownersPhone } from './phone';
+import { walkTo } from './roomFeet';
 import { wordsAreClear } from './words';
 
 /**
@@ -93,34 +94,6 @@ const press = async (page: Page, i: number) => {
   const k = found.indexOf(i);
   expect(k, `${t.name}: no spot of it for a finger`).toBeGreaterThanOrEqual(0);
   await page.touchscreen.tap(at[k]![0]!, at[k]![1]!);
-};
-/** On their own feet, by the keys, to a spot on the floor. */
-const walkTo = async (page: Page, to: { x: number; z: number }, near = 0.18) => {
-  const held = new Set<string>();
-  const keys = async (want: string[]) => {
-    for (const k of [...held].filter((k) => !want.includes(k))) {
-      await page.keyboard.up(k);
-      held.delete(k);
-    }
-    for (const k of want.filter((k) => !held.has(k))) {
-      await page.keyboard.down(k);
-      held.add(k);
-    }
-  };
-  try {
-    await expect(async () => {
-      const { you } = await room(page);
-      const [dx, dz] = [to.x - you.x, to.z - you.z];
-      // (Up the picture is into the room; its left is +x.)
-      await keys([
-        ...(Math.abs(dz) > 0.12 ? [dz > 0 ? 'KeyW' : 'KeyS'] : []),
-        ...(Math.abs(dx) > 0.12 ? [dx > 0 ? 'KeyA' : 'KeyD'] : []),
-      ]);
-      expect(Math.hypot(dx, dz)).toBeLessThan(near);
-    }).toPass({ timeout: 40_000, intervals: [60] });
-  } finally {
-    await keys([]);
-  }
 };
 /** Both pages have it going, and began it at the same moment. */
 const same = async (pages: readonly Page[], i: number, what: string) => {

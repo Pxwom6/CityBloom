@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
 import { PAINTS } from '../../src/data/paints';
 import { SCENARIO } from '../../src/data/scenarios';
+import type { Home } from '../../src/sim/systems/home';
 import { THROTTLES } from './atomSection';
 import { runDeterminism, type DeterminismResult } from './determinism';
 import { ALL_KINDS } from './scriptedTown';
@@ -107,6 +108,22 @@ describe('the cross-browser determinism script', () => {
     for (const l of zoned) expect(l).toMatch(/"on":"(lot|field)"\}$/);
     expect(lines.filter((l) => / dig .*"state":2/.test(l))).toHaveLength(3);
     expect(lines.at(-2)).toMatch(/ dighall \{"find":"gnomes","state":5,"free":0\}/);
+    const [loaded, kept] = lines.at(-1)!.split(' ');
+    expect(loaded).toBe(kept);
+  });
+
+  // The mayor's house: the works done once each, both rooms filled till no more fits, and a duck for every friend.
+  it('the home section gives a house, fills it, sells some of it, and rings the bell', () => {
+    const lines = run().home;
+    expect(JSON.parse(lines[0]!)).toMatchObject({ type: 'placeBuilding', def: 'mayorhouse' });
+    const state = lines
+      .filter((l) => l.includes('"straight"'))
+      .map((l) => JSON.parse(l.slice(l.indexOf('{'), l.lastIndexOf('}') + 1)) as Home);
+    expect(state[1]).toMatchObject({ straight: 2, did: ['slide', 'pond'] });
+    const { things, ducks } = state.at(-1)!;
+    expect(new Set(things.map((t) => t.room))).toEqual(new Set([0, 1]));
+    expect(things.length).toBeGreaterThan(20);
+    expect(ducks).toEqual([2, 3, 9]);
     const [loaded, kept] = lines.at(-1)!.split(' ');
     expect(loaded).toBe(kept);
   });

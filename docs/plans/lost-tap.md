@@ -6,8 +6,8 @@ from the finger to the toy, name every way it can go lost without a word, and me
 moment later, or says why.
 
 **This was done by reading, and with the stage itself in a unit test** (`tests/inside/glass.ts`: the real `RoomStage`, camera,
-finger and toys, two pages with a line between them, no graphics chip). No browser has seen it yet: `e2e/lost-tap.spec.ts` is
-written and has not been run.
+finger and toys, two pages with a line between them, no graphics chip). Then the browsers had their turn (below), and showed
+two ways more.
 
 ## The see-saw
 
@@ -34,6 +34,23 @@ two standing so, can: `tests/inside/lostTap.test.ts`.)
 | High on a wall, or the middle of a pond | the floor "behind the wall" was too far off: nothing | they walk to the foot of the wall (one that stands: over a folded one there is only the street), or as near as they get |
 | The big button, as the toy goes out of reach | gone from under the finger, and the tap was the floor's | it stays 0.3 s longer |
 | Tapped as "Next door" is on its way | it went to the room that was going; what was in hand there came along into the next, where that number is another toy, or none; a chair sat one down on arrival | "Knock, knock…" is all there is to tap; nothing comes along |
+
+## What the browsers showed
+
+In WebKit Sam's tap on the see-saw did nothing once more, with the chair already mended. Following it in the units:
+
+- **Two who came in at the door at the same moment went on by themselves**, side by side, through the room and over the
+  see-saw, for up to ten seconds: each sees the other where they were a moment ago, so each had the other just behind them,
+  and both made room forwards. Within 50 ms of each other they went on for more than two seconds. The picture went with them, and what the
+  finger had been aimed at was no longer there. Now one makes room to this side and one to that (`makeRoom`,
+  `src/street/mates/apart.ts`; on foot only, the street's walkers as well): they stand still within a second.
+- **A tap meant what was under the finger as it was lifted.** While the other thumb walks the picture goes on under it, and
+  a tap takes 100 ms or so. Now it means what the finger was put on (`RoomStage.aim`; after half a second's rest, what is
+  under it by then).
+- **What is said could come to lie under the big button**: “Sit down” was there as the words were put beside it, and a
+  moment later a longer name. The place of the longest is always kept free (`words.ts`).
+- **The count of lines began again at 1** after a silence, so a test that waited for “one more” could wait for ever. It
+  goes on now.
 
 ## Not lost, or left as it is
 

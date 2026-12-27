@@ -51,6 +51,30 @@ const meet = async (...pages: Page[]) => {
   for (const p of pages)
     await expect.poll(async () => (await room(p)).friends[0]?.state ?? null, { timeout: 60_000 }).toBe('in');
 };
+/** Nobody goes anywhere any more: a finger's spot is looked for on one picture, and tapped on a later one. */
+const settled = async (...pages: Page[]) => {
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const all = await Promise.all(pages.map(room));
+        const now = all
+          .flatMap(({ you, toys, friends }) => [
+            you.x,
+            you.z,
+            toys[0]!.x,
+            ...friends.flatMap((f) => [f.x, f.z]),
+          ])
+          .map((n) => n.toFixed(2))
+          .join();
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [200], message: 'they stand where they came in' },
+    )
+    .toBe(true);
+};
 /** The pedals of a room, or what stands for them: the toys that go by foot and stop by themselves. */
 const pedals = async (page: Page) =>
   (await room(page)).toys.flatMap((t, i) => (t.tread && t.kind === 'once' ? [i] : []));
@@ -169,6 +193,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
       const at = door++;
       await Promise.all(both.map((p) => goIn(p, design, at)));
       await meet(...both);
+      await settled(...both);
       const its = await pedals(ada);
       const [left, right] = [its[0]!, its[1]!];
       expect(right, 'something for each of them').toBeDefined();
@@ -254,6 +279,7 @@ test('what two do together in a room is the same for both: at once, late, and wh
     const at = door++;
     await Promise.all(both.map((p) => goIn(p, 'R112-2', at)));
     await meet(...both);
+    await settled(...both);
     const [left, right] = (await pedals(ada)) as [number, number];
     await Promise.all([press(ada, left), press(sam, right)]);
     await same(both, right, 'Sam’s half');

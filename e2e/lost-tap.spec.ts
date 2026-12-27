@@ -52,8 +52,10 @@ const still = async (page: Page) => {
   let last = '';
   await expect
     .poll(async () => {
-      const { you, toys } = await room(page);
-      const now = [you.x, you.z, toys[0]!.x, toys[0]!.y].map((n) => n.toFixed(2)).join();
+      const { you, toys, friends } = await room(page);
+      const now = [you.x, you.z, toys[0]!.x, toys[0]!.y, ...friends.flatMap((f) => [f.x, f.z])]
+        .map((n) => n.toFixed(2))
+        .join();
       const same = now === last;
       last = now;
       return same;
@@ -61,6 +63,9 @@ const still = async (page: Page) => {
     .toBe(true);
 };
 const on = async (page: Page, i: number) => (await room(page)).toys[i]!.on;
+/** Whether nothing lies over the picture there: no button, no plate. */
+const bareAt = (page: Page, at: Spot[]) =>
+  page.evaluate((at) => at.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.ins-canvas')), at);
 /** Spots of a toy that a finger is really on, and that nothing lies over. (Whole ones: a browser's taps are, and at an edge a
  *  part of one is the difference between a toy and its neighbour.) */
 const spotsOf = async (page: Page, i: number, step = 4): Promise<Spot[]> => {
@@ -71,10 +76,7 @@ const spotsOf = async (page: Page, i: number, step = 4): Promise<Spot[]> => {
       for (let x = Math.max(l, free.x + 2); x < Math.min(r, free.x + free.w - 2); x += step)
         at.push([Math.round(x), Math.round(y)]);
   const { under } = await room(page, at);
-  const clear = await page.evaluate(
-    (at) => at.map(([x, y]) => !!document.elementFromPoint(x, y)?.closest('.ins-canvas')),
-    at,
-  );
+  const clear = await bareAt(page, at);
   return at.filter((_, k) => under[k] === i && clear[k]);
 };
 
@@ -183,22 +185,30 @@ test('a tap in a room counts on both pages, or it is said why not', async ({ bro
 
   await test.step('high on a wall: they walk to the foot of it', async () => {
     await still(sam);
-    const { free, seats } = await room(sam);
+    const { free } = await room(sam);
+    /** The highest spot of each column that a tap walks from: on the wall there, if one stands. */
     const at: Spot[] = [];
-    for (let x = free.x + 20; x < free.x + free.w - 20; x += 16) at.push([x, free.y + 6]);
-    const { found, people } = await room(sam, at);
-    const bare = at.filter(
-      ([x, y], k) =>
-        found[k] === -1 && [...seats, ...people].every((s) => Math.hypot(s.x - x, s.y - y) > 48) && x > 300,
-    );
-    const ends: { x: number; z: number }[] = [];
-    for (const s of [bare[0], bare.at(-1)]) {
-      await sam.touchscreen.tap(...s!);
-      await sam.waitForTimeout(500);
+    for (let x = free.x + 20; x < free.x + free.w - 20; x += 24)
+      for (let y = free.y + 2; y < free.y + free.h / 2; y += 8) at.push([Math.round(x), Math.round(y)]);
+    const [{ found, to, seats, people }, clear] = [await room(sam, at), await bareAt(sam, at)];
+    const high = at.flatMap((s, k) => {
+      const near = [...seats, ...people].some((q) => Math.hypot(q.x - s[0], q.y - s[1]) < 48);
+      const first = at.findIndex(([x], n) => x === s[0] && to[n]) === k;
+      return first && found[k] === -1 && clear[k] && !near ? [{ s, to: to[k]! }] : [];
+    });
+    expect(high.length, 'bare wall').toBeGreaterThan(1);
+    for (const { s, to } of [high[0]!, high.at(-1)!]) {
+      const off = async () => {
+        const { you } = await room(sam);
+        return Math.hypot(you.x - to[0], you.z - to[1]);
+      };
+      const was = await off();
+      await sam.touchscreen.tap(...s);
+      await expect
+        .poll(off, { message: `from a tap at ${s.join()}`, timeout: 20_000 })
+        .toBeLessThan(Math.max(0.6, was - 0.5));
       await still(sam);
-      ends.push((await room(sam)).you);
     }
-    expect(Math.hypot(ends[0]!.x - ends[1]!.x, ends[0]!.z - ends[1]!.z)).toBeGreaterThan(1);
   });
   a.check();
   b.check();

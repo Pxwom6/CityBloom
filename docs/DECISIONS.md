@@ -4569,6 +4569,9 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *"Steady" looks from the back of the ride*: over the way in there is a sign as high as a house.
 - *No guest drives in a colour that could be taken for a player's*, a broad ring lies on the floor round one's own car, and an arrow is over
   it as they set off and after a swap: one knows oneself by one's hats, and those have just gone.
+- *At the end the view goes round to the winner's face, not straight there*: whoever won themselves was looked at from right above on the way.
+- *A coaster over another ride leaves its legs out there* instead of the ride being refused: parks that have one like that already are
+  mended by it, and nothing in the sim changes.
 - *The view is near rather than wide* (3.7 m behind, 54 degrees): from further off, half the time some guest's car was larger than one's own.
 - *Friends' names are over their hats here*, though on the other rides whoever sits beside one has none: here one looks for them.
 - *A whole round is said in three words* and not with a higher limit for one: a word that is lost is a third of it.

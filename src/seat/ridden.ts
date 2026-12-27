@@ -115,7 +115,7 @@ export interface Ridden {
   counts?(t: number): string | null;
   /** It spins: whoever wants to sit still while it does says so with a button of its own. */
   steady?: boolean;
-  /** There is nothing to press that button for any more: it is gone. */
+  /** The game is over, and the round isn't yet: that button is gone, and the names over friends one drives with. */
   rests?(t: number): boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
   now?(s: Sat): boolean;

@@ -560,6 +560,8 @@ export class ParkSeat implements Sat {
 
   /** Where the name of a friend goes who drives about in front of them; null: nowhere just now. */
   private named(id: number): Vector3 | null {
+    // (The game is over: a name would lie before the hen.)
+    if (this.on.rests?.(this.t)) return null;
     const m = this.riding && this.together.here().find((o) => o.id === id);
     return m ? this.root.localToWorld(this.on.carrier.over(m.seat, new Vector3())) : null;
   }

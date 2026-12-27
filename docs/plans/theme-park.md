@@ -239,6 +239,8 @@ keeping what scored best without wobbling.
 - **A new park is a place at once:** a paved square inside the gate, a mown lawn, hedges, flags and bunting with lamps, flower
   tubs along the paths. An empty lawn with a gate read as nothing at all from a phone's height.
 - **Coasters stand on a bed of pale gravel** with bold rails and pale legs: thin green rails on green grass were lost.
+- **A coaster has no leg where something stands under it** (`standsOver`): it is drawn again whenever that changes, and stays as it was
+  till then. A ride may be built below a coaster where that is high enough, and one leg came down in the middle of the dodgems.
 - **What is picked from the row stands somewhere good at once** (`parkPlaces.ts`): near the gate and on a path, coasters at
   the back. So *pick, Build* is a whole park; dragging is for those who care where.
 - **It says what a placement would cut off** ("It would cut off the Teacups") before it is paid for, and refuses only what
@@ -642,7 +644,8 @@ The rule is `rides/bump.ts` (pure), the way it agrees `rides/wheels.ts`, the dra
   drives in the colour their name has, and no guest in one like it; a friend's name is over their hats.
 - **And the hen is seen to sit down.** As the cars roll out the view goes round to the winner's face, to where no post and nobody's
   pile is before them, with all of the pile and the hen in the picture; for a moment nobody asks whose car is whose. (Round, and
-  not straight: whoever won themselves was looked at from right above on the way.) "Hats on!" is gone by then, there is nothing to hold on to.
+  not straight: whoever won themselves was looked at from right above on the way.) "Hats on!" is gone by then, there is nothing to hold on to, and so
+  are the friends' names, one of which would lie before the hen.
 - **"Dizzy?"** The camera follows where the car *goes*, never how it spins from a bump. With "Steady" it doesn't turn at all: it
   looks at the floor from one side and above, where one sees nearly all of it, and the thumb still pushes the way one sees.
 

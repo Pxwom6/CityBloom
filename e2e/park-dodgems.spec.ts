@@ -169,6 +169,8 @@ test('with a mate: they chase each other for a whole round, and it ends the same
       expect.poll(async () => (both[i] ??= await ends(p)) !== null, { intervals: [100] }).toBe(true),
     ),
   );
+  // (No name lies before the hen as she sits down.)
+  await expect(ada.getByTestId('mate-tags')).not.toContainText('Sam');
   console.log('[dodgems]', JSON.stringify(both[0]));
   expect(both[0]!.bumps).toBeGreaterThan(20);
   expect({ ...both[1], sum: '' }).toEqual({ ...both[0], sum: '' });

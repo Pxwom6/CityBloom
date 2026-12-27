@@ -21,6 +21,7 @@ import { NO_CUSTOM } from '../sim/rules';
 import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
+import { HighButton } from './HighButton';
 import { ParkButton, ParkOptions } from './ParkButton';
 import { parkMay } from '../client/roomForPark';
 import { ZooButton, ZooOptions, zooHere } from './ZooButton';
@@ -668,6 +669,7 @@ export function Toolbar() {
           {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
           {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
           {row === 'place' && tools.place.category === 'parks' && parkMay(game) && <ParkButton />}
+          {row === 'place' && tools.place.category === 'parks' && <HighButton />}
           {row === 'place' && tools.place.category === 'parks' && zooHere(game) && <ZooButton />}
         </div>
       )}
@@ -999,6 +1001,7 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
           </ToolButton>
         ))}
         {parkMay(game) && <ParkButton sheet={props.close} />}
+        <HighButton sheet={props.close} />
         {zooHere(game) && <ZooButton sheet={props.close} />}
       </div>
     );

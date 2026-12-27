@@ -20,6 +20,8 @@ export interface RoadTintPiece {
   deck?: (s: number) => number;
   /** One-way roads and ramps (M19): chevrons pointing the way traffic runs (1 is start → end). */
   dir?: 1 | -1;
+  /** A colour of its own, whatever the values say. */
+  col?: Color;
 }
 
 /** A junction's load on the traffic map (M19): a disc shaded like the roads. */
@@ -72,7 +74,7 @@ export class RoadTint {
     if (!list?.length) return;
     const buf = new GeoBuffer(4096);
     const col = new Color();
-    for (const { curve, v, half, deck, dir } of list) {
+    for (const { curve, v, half, deck, dir, col: own } of list) {
       const r = new Ribbon(new Drape(buf, this.ground, deck), curve, 0, curve.length, half);
       const n = v.every((x) => x === v[0]) ? 1 : Math.max(1, Math.ceil(curve.length / 4));
       const at = (i: number) => {
@@ -89,7 +91,8 @@ export class RoadTint {
         const s0 = (curve.length * i) / n;
         const s1 = (curve.length * j) / n;
         const val = (from + at(j - 1)) / 2;
-        if (ramp === 'sequential') rampColor('sequential', 0.25 + val * 0.75, col);
+        if (own) col.copy(own);
+        else if (ramp === 'sequential') rampColor('sequential', 0.25 + val * 0.75, col);
         else rampColor(ramp, val, col);
         r.band(s0, s1, -half, half, LIFT, col, TINT_SLACK);
       }

@@ -249,7 +249,13 @@ export function roadStyle(seg: { type: RoadTypeId; high?: 1 | 2 }): RoadStyle {
     paved = {
       ...plain,
       asphalt: PAVING,
-      strips: plain.strips.map((s) => (s.color === plain.asphalt ? { ...s, color: PAVING } : s)),
+      // (The planted middle of an avenue goes too: it is all one floor.)
+      strips: [
+        ...plain.strips.filter((s) => Math.abs(s.from) >= hw && Math.abs(s.to) >= hw),
+        { from: -hw, to: hw, lift: plain.lift, color: PAVING },
+      ],
+      kerbs: plain.kerbs.filter((k) => Math.abs(k.at) >= hw),
+      medianHalf: 0,
       markings: [
         { offset: 0, width: 2 * hw - 1.1, dash: 0.45, gap: 4.05, color: PAVING_ROW },
         ...[-1, 1].map((side) => ({

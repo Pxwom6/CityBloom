@@ -13,6 +13,7 @@ import {
   type ZooView,
 } from './lifeView';
 import { digView, type DigView } from './digView';
+import { highView, type HighView } from './highView';
 import { sillyView, type SillyView } from './sillyView';
 import { parkOnScreen, parkView, type ParkView } from './parkView';
 import { cleanTarget, fromBase64 } from './myBuildings';
@@ -907,6 +908,8 @@ export interface TestApi {
   getSilly(): SillyView;
   /** Something under the hill: its flag, its pit, who stands in it, and the piece under the brush. */
   getDig(): DigView;
+  /** The High Street: which street, how far, what of it is drawn, and what is lit up for whoever looks for one. */
+  getHighStreet(): HighView;
   /**
    * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road and its
    * kind, a zone, a building, a stop, the trees and the lie of the land; the time on show; and where the mates'
@@ -2163,6 +2166,7 @@ export function installTestApi(game: Game): TestApi {
     getDisasters: () => game.world.disasters,
     getSilly: () => sillyView(game.world, game.renderer.silly.stats),
     getDig: () => digView(game),
+    getHighStreet: () => highView(game),
     setSettings: (patch) => {
       game.updateSettings(patch);
       return game.renderer.tiltShift.frames;

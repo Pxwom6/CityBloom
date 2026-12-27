@@ -31,6 +31,7 @@ import { FollowHeading, behind } from './client/followHeading';
 import { SILLY, isSilly } from './data/silly';
 import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
 import { DigClient } from './client/dig';
+import { HighClient } from './client/high';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
@@ -678,6 +679,7 @@ export class Game {
     this.labels = new StreetLabels(this);
     this.tools = new ToolManager(this);
     this.dig = new DigClient(this);
+    this.high = new HighClient(this);
     this.overlay = new OverlayController(this);
     this.districts = new DistrictView(this);
     this.regionView = new RegionView(this);
@@ -2514,7 +2516,7 @@ export class Game {
                 half: 2.5,
                 deck: this.world.deckOf(id),
               }))
-          : road
+          : road && !road.high
             ? [
                 {
                   curve: net.curve(road.id),
@@ -4422,6 +4424,8 @@ export class Game {
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   /** Something under the hill (docs/plans/the-dig.md). */
   readonly dig: DigClient;
+  /** The High Street, and whoever looks for one. */
+  readonly high: HighClient;
   readonly sillyFollow = new SillyFollow();
   private get sillyLens(): Lens {
     const { controller, camera } = this.renderer;
@@ -4507,6 +4511,7 @@ export class Game {
     );
     if (map) this.overlay.set(map as never);
     this.dig.shown(at);
+    this.high.shown(at);
     this.notify();
   }
 

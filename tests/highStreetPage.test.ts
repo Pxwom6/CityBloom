@@ -60,6 +60,11 @@ describe('a page and a street closed to cars', () => {
       expect(paved!.paved).toBe(true);
       expect(paved!.asphaltHalf).toBe(plain!.asphaltHalf);
       expect(paved!.totalHalf).toBe(plain!.totalHalf);
+      // One floor from kerb to kerb, an avenue's planted middle gone, and no lines for cars.
+      const floor = paved!.strips.filter((s) => s.lift === paved!.lift);
+      expect(floor).toEqual([expect.objectContaining({ from: -paved!.asphaltHalf, to: paved!.asphaltHalf })]);
+      expect(paved!.medianHalf).toBe(0);
+      expect(paved!.strips.filter((s) => s.lift !== paved!.lift)).toHaveLength(6);
       // (One of each kind, not a new one for every piece.)
       expect(roadStyle({ type, high: 2 })).toBe(paved);
     }

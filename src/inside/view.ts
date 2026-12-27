@@ -11,6 +11,7 @@ import {
   NearestFilter,
   NeutralToneMapping,
   GreaterDepth,
+  Group,
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
@@ -50,9 +51,10 @@ import {
   ROOM_VERT,
 } from './glsl';
 import { aimEye, framesOf } from './eye';
-import type { Part, Pose } from './maker';
+import type { Box, Part, Pose } from './maker';
 import { Goings, IDENTITY, moves, type Mat } from './motion';
 import { insidePlan } from './plan';
+import type { V3 } from './shapes';
 import type { Built } from './recipe';
 import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
@@ -375,7 +377,7 @@ export class RoomView {
     this.back = new Mesh(new PlaneGeometry(2, 2), this.backMaterial);
     this.back.frustumCulled = false;
     this.back.renderOrder = -10;
-    this.scene.add(this.back);
+    this.scene.add(this.back, this.over);
     this.setOptions(opts);
   }
 
@@ -394,9 +396,17 @@ export class RoomView {
 
   // ---- what is shown
 
-  /** Another room: the last one's memory is given back first. */
-  show(room: Built): void {
+  /** What somebody has picked up, by its mover (`Built.loose`): where it is now. */
+  readonly lifted = new Map<number, Mat>();
+  /** What is drawn over the room for whoever furnishes it: where a thing will stand. */
+  readonly over = new Group();
+
+  /** Another room: the last one's memory is given back first. `same`: it is this one, with something in it moved. */
+  show(room: Built, same = false): void {
+    const { folds, go } = this;
     this.clearRoom();
+    this.lifted.clear();
+    this.boxes.clear();
     this.room = room;
     const solid = room.parts.filter((p) => !p.clear);
     const clear = room.parts.filter((p) => p.clear);
@@ -419,9 +429,13 @@ export class RoomView {
     this.addHalos(room);
     this.go = new Goings(room.toys, room.cues);
     this.hushed = 0;
-    this.folds = room.walls.map(() => 0);
+    this.folds = same ? folds : room.walls.map(() => 0);
     this.shadeFloor(room);
     this.fitLights(room);
+    if (same) {
+      this.go.time = go.time;
+      return this.setWhen(this.when);
+    }
     this.started = -1;
     this.setWhen(this.when);
     this.look.set(0, 0.7, 0);
@@ -514,8 +528,14 @@ export class RoomView {
     this.add(this.halos);
   }
 
+  /** Something is off the floor (`Built.loose`): there is light where it stood. */
+  liftShade(mover: number): void {
+    const of = this.room?.loose?.findIndex((l) => l?.mover === mover) ?? -1;
+    if (this.room && mover >= 0 && of >= 0) this.shadeFloor(this.room, of);
+  }
+
   /** Where furniture and walls keep the light off the floor: their footprints, blurred. */
-  private shadeFloor(room: Built): void {
+  private shadeFloor(room: Built, but = -1): void {
     const N = 96;
     const [W, D] = [room.w + 0.6, room.d + 0.6];
     let a = new Float32Array(N * N);
@@ -524,7 +544,7 @@ export class RoomView {
         const [x, z] = [((i + 0.5) / N - 0.5) * W, ((j + 0.5) / N - 0.5) * D];
         let v = insidePlan(room.walls, x, z) ? 0 : 0.7;
         for (const s of room.solids) {
-          if (s.y0 > 0.9) continue;
+          if (s.y0 > 0.9 || s.of === but) continue;
           const [dx, dz] = [x - s.x, z - s.z];
           let within: boolean;
           if ('r' in s) within = dx * dx + dz * dz < s.r * s.r;
@@ -875,7 +895,8 @@ export class RoomView {
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
     const { origin: o, direction: d } = ray.ray;
-    const now = { hour: this.when.hour, folds: this.folds, h: room.h, calm: this.calm };
+    const { folds, calm, lifted: held } = this;
+    const now = { hour: this.when.hour, folds, h: room.h, calm, held };
     // (You are looked through: what you stand before is meant, never you.)
     const people = this.cast.map((p) => ({
       at: p.at,
@@ -897,6 +918,42 @@ export class RoomView {
       [x0, x1, y0, y1] = [Math.min(x0, x), Math.max(x1, x), Math.min(y0, y), Math.max(y1, y)];
     }
     return [x0, y0, x1, y1];
+  }
+
+  /** The box of everything a mover moves, as the room was made: null, nothing. */
+  boxOf(mover: number): Box | null {
+    const { room } = this;
+    if (!room) return null;
+    let box = this.boxes.get(mover);
+    if (box === undefined) {
+      const [min, max]: [V3, V3] = [
+        [Infinity, Infinity, Infinity],
+        [-Infinity, -Infinity, -Infinity],
+      ];
+      const its = (m: number): boolean => m >= 0 && (m === mover || its(room.movers[m]!.on));
+      for (const p of room.parts)
+        if (its(p.mover))
+          for (let i = 0; i < p.t.length; i++) {
+            min[i % 3] = Math.min(min[i % 3]!, p.t[i]!);
+            max[i % 3] = Math.max(max[i % 3]!, p.t[i]!);
+          }
+      this.boxes.set(mover, (box = min[0] < Infinity ? { min, max } : null));
+    }
+    return box;
+  }
+  private readonly boxes = new Map<number, Box | null>();
+
+  /** How far off a box is on the line of sight through a point of the canvas (m), or null: it goes by. */
+  boxAt(px: number, py: number, min: readonly number[], max: readonly number[]): number | null {
+    const ray = new Raycaster();
+    ray.setFromCamera(new Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
+    const [o, d] = [ray.ray.origin.toArray(), ray.ray.direction.toArray()];
+    let [from, to] = [0, Infinity];
+    for (let a = 0; a < 3; a++) {
+      const [p, q] = [(min[a]! - o[a]!) / d[a]!, (max[a]! - o[a]!) / d[a]!];
+      [from, to] = [Math.max(from, Math.min(p, q)), Math.min(to, Math.max(p, q))];
+    }
+    return from <= to ? from : null;
   }
 
   /** Where on the floor a finger points. */
@@ -975,13 +1032,28 @@ export class RoomView {
 
   private moveAll(room: Built): void {
     const body = this.body!;
-    const { go, folds, calm } = this;
-    const now = { hour: this.when.hour, folds, h: room.h, calm };
+    const { go, folds, calm, lifted: held } = this;
+    const now = { hour: this.when.hour, folds, h: room.h, calm, held };
     moves(room.movers, go, now, (i, m, k) =>
       // (What shines is dark with the rest while a toy has put the lights out, unless it is that toy's own.)
       body.set(i, m, this.hushed ? k * (1 - go.hush(room.movers[i]!.toy)) : k),
     );
     body.texture.needsUpdate = true;
+  }
+
+  /** Where a lamp is now: with the thing it is on, if somebody has that in their hands. */
+  private lampAt(room: Built, i: number): readonly [number, number, number] {
+    const at = room.lamps[i]!.at;
+    if (!this.lifted.size || !room.loose) return at;
+    const of = room.loose.find((l) => l && i >= l.lamps[0] && i < l.lamps[1]);
+    const m = of && this.lifted.get(of.mover);
+    if (!m) return at;
+    const [x, y, z] = at;
+    return [0, 1, 2].map((r) => m[r]! * x + m[3 + r]! * y + m[6 + r]! * z + m[9 + r]!) as [
+      number,
+      number,
+      number,
+    ];
   }
 
   private lightLamps(room: Built): void {
@@ -991,7 +1063,10 @@ export class RoomView {
     // (By day a lamp hardly shows; in a room kept dim it does.)
     const dark = 0.28 + 0.72 * Math.max(this.light.night, room.dim, this.hushed);
     const { go } = this;
-    const lamps = room.lamps.map((l, i) => {
+    const spots = this.halos?.geometry.getAttribute('position') as BufferAttribute | undefined;
+    const lamps = room.lamps.map((lamp, i) => {
+      const l = this.lifted.size ? { ...lamp, at: this.lampAt(room, i) } : lamp;
+      if (this.lifted.size) spots?.setXYZ(i, ...l.at);
       const k = (go.far(l.toy, l.cue)?.k ?? 1) * dark * (this.hushed ? 1 - go.hush(l.toy) : 1);
       const [r, g, b] = rgbOf(l.c, room.paint).map((v) => Math.pow(v / 255, 2.2)) as [number, number, number];
       const f = l.power * k;
@@ -999,6 +1074,7 @@ export class RoomView {
       return { l, f, r, g, b };
     });
     if (glow) glow.needsUpdate = true;
+    if (spots && this.lifted.size) spots.needsUpdate = true;
     // A night guard's torch: a pool of light before them, wherever they go.
     for (const p of this.cast) {
       if (p.build.wear !== 'guard') continue;

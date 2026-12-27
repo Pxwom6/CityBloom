@@ -1,0 +1,142 @@
+# The mayor's house
+
+Idea 2 at the end of `first-ride.md`. Between 2,000 and 5,000 residents a town has $110,000 to $330,000 lying about and
+nothing to want. This is something to want: a house of the player's own, in the town they made, that is never finished.
+Branch `mayors-house`, for the update after the dig. Save 37, protocol 18. Why each thing is as it is stands in *slanted*
+letters.
+
+## What a player does
+
+1. **At 2,000 residents**: "The town has bought its mayor a house. It leans a bit." It is free, there is one, and it goes on any
+   plot by a road.
+2. **Go in.** Two rooms, one over the other: a front room with a shelf and a chair, and a bedroom with a bed and a window. There is hardly
+   anything in them.
+3. **Have something done to the house.** Each is bought with one press, is there at once, is seen from the map, and does something
+   when one walks up to it.
+4. **Furnish it by thumb.** Things from a tray, put where one likes, moved round, turned, sold again.
+5. **The shelf fills by itself** with what has happened in the town.
+6. **A friend rings the bell**, and brings a duck.
+
+## What one buys
+
+**The house.** *Each is one large, bright thing on the plot, in a place of its own: nobody has to find room for it, and two of them
+together do something that neither does alone.*
+
+| | Price | From the map | On foot | Inside | |
+| --- | --- | --- | --- | --- | --- |
+| **The slide** | $8,000 | red, from the bedroom window down into the garden | – | "Slide down!" at the window, and one comes out in the garden | first |
+| **The duck pond** | $12,000 | a round blue pond with ducks on it | they come for bread | the slide ends in it, with a splash, and the ducks have views on that | first |
+| **Have it put straight** | $500, then twice as much each time | it leans the other way | – | the lamp hangs the other way too | first |
+| The garage | $20,000 | a small one with a crooked door | the car they drive most stands in it, and starts here | – | later |
+| The tree house | $15,000 | a tree with a house and a rope ladder | up the ladder | a room for two, no grown-ups | later |
+| The cellar | $30,000 | two little lit windows at the grass | – | a third room: the dance floor's | later |
+| The tower | $45,000 | a round one with a flag, taller than the street | – | a fourth room, with a telescope that shows the town | later |
+| The golden bath | $60,000 | steam | – | it is a bath | later |
+
+"Have it put straight" is the running joke, and it never ends: the builder swears it was straight on paper. *It is also where money goes when
+there is nothing else left to buy: nobody needs it, and everybody presses it once.*
+
+**The things.** $100 to $8,000 each, thirty-three in the first version, half of which do something when tapped (they are the rooms' own furniture and
+toys, `docs/plans/inside.md`). Sold again for half. A room takes up to 24.
+
+In all about $60,000 in the first version, if one wants one of everything, and $280,000 with the later ones. *The towns measured make $3,000 to $5,000 a month, a month is three
+minutes at 1×: that is several evenings, with something new to be had every few minutes.*
+
+**Nothing in the balance changes.** No upkeep, no jobs, no visitors, no coverage. The land round the garden is worth a very little more: less
+than half of what a pocket park does. *A little cheer. A house that paid for itself would be a business.*
+
+## Furnishing by thumb
+
+The large part and the risk, so it was tried before anything else (below: "The trial").
+
+- **The room is seen whole**, from a bit higher than usual; whoever is in it goes out of the way.
+- **Drag a thing** and it comes up off the floor and goes with the thumb. On the floor under it lies its place: where it will stand. That is always
+  somewhere it fits, the nearest to the thumb there is, so it can't be put down wrong.
+- **Near a wall it turns its back to it** by itself and stands against it. *That is what one wants nine times in ten, and it is why there is hardly ever
+  anything to turn.*
+- **Tap a thing** and it is turned a quarter, with a hop.
+- **Whatever was last touched is still in hand:** a drag on the bare floor moves that. *Held in both hands a phone's far side is out of
+  reach of a thumb; this way it never has to go there.*
+- **The tray** is a column at the right, sideways, and a strip at the foot, upright: drag a thing out of it into the room, or tap it. Dragged back on to the tray, it is sold.
+- Everything stands on a grid too fine to notice (12.5 cm) and at right angles.
+- Rugs lie under things. What hangs on a wall slides along the walls: later.
+
+### The trial
+
+One room, the real furniture, an 844 x 390 screen and one thumb (`scripts/dev/furnish.mjs`, which has a page of its own, without the game). A browser
+moved the thumb, by touch: **nobody has held it yet.**
+
+- What works: a thing comes up under the thumb, swings a little behind it and lands with a hop and a squash. The sofa dragged to a side wall turned its back
+  to it by itself. The chair was moved by a drag on the bare floor at the other end of the room. Out of the tray, back on to it, a tap to turn: each does
+  what one expects without a word of help. In no try was anything put where it didn't fit.
+- What it costs: 7 draw calls and a third of a millisecond a frame. A new thing means the room is made again, 10 to 15 ms, 25 in a full one, which happens
+  in the frame it lands. The pictures in the tray take under a second, once, and are taken one a frame.
+- Upright the room is half as big, and a chair is 30 px: it can be done, it isn't nice. Sideways the smallest thing is 40 px and has 44 to be touched in.
+- What I changed for it: a tray at the foot took a third of a sideways phone, so it is a column at the right; things were too often turned by hand, so walls do
+  it; the shadow stayed behind on the floor when a thing was lifted.
+
+**Is it fun?** The room is: with twelve things in it, it is a place one wants to see at night with the lamps on. The moving is quick and says yes to everything, which
+is most of it. What nobody can tell from pictures is whether it feels like picking something up. That wants five minutes with a real thumb before
+more is built on it. If it doesn't, the way back is short: tap a thing in the tray and it finds its own place, which works as well, and is the half that needs no hands.
+
+## The keepsakes
+
+A shelf in the front room which nobody can buy anything for. It is worked out from what the city remembers (`SimState.chronicle` and what stands in
+it), so it needs no state, everybody in a shared city sees the same, and a city that is years old has a full shelf on the first day.
+
+| | From | It says, when tapped |
+| --- | --- | --- |
+| The front page, framed | the thousandth resident | the date, and that the paper spelt your name wrong |
+| The van's wheel | the fair's helter-skelter, once it stands | "The fair left you a wheel as well. They got home on three." |
+| A jar | the first disaster the town came through | what is in it, by the kind: a bit of the tornado, still going round |
+| A gnome | the dig's hall | he faced the other way last time |
+| Gold scissors | the first big project opened | |
+| later: the cup, the election's rosette, a match's medal, a photo from the coaster | | |
+
+*First version: the front page, the wheel, the jar and the gnome.* Names that players wrote are never on them.
+
+## A friend
+
+In a shared city the house belongs to everybody who may build there; whoever may begin projects may buy for it and furnish it, everybody may go in.
+
+- **The bell.** By the door the button says "Ring the bell" to whoever hasn't rung yet. Everybody in the city hears it, wherever they
+  are: "Ding-dong! Sam is at the mayor's door.", and one press takes them down there. *That is what a bell is for: it gets two people into one place.*
+- **The duck.** The first time a friend rings they bring a duck, in their own colour, with a hat. It lives on the pond, and until there is one it sits
+  on the doorstep and waits. *A guest book without a word in it: nobody has to read what somebody wrote.*
+- Inside, all of the rooms' toys for two; friends see a thing move as it is put down.
+- One's own bell can be rung as well. Nobody is in. One is out here.
+
+A friend who looks in through a region sees a copy of the city: the house is there and can be walked into, but nobody hears the bell. Later.
+
+## Rules of the city
+
+| | |
+| --- | --- |
+| **State** | `Civic.home` on the house, and none anywhere else: what has been done to it, how often it was put straight, the things (which, where, which way: whole numbers), the ducks. A city without one hashes, saves and plays as before. |
+| **Commands** | `placeBuilding` (free, one a city, from 2,000 residents), `homeDo` (the slide, the pond, put it straight), `homePut` (buy a thing or move one), `homeSell`, `ringBell`. The sim checks all of it: that the thing exists, fits, stands on nobody's toes and is paid for. |
+| **Save** | 37. The migration adds nothing. `Civic.home` is checked on loading, thing by thing. |
+| **Protocol** | 18: four commands and a building an older page doesn't know. |
+| **Undo** | Takes back the house while nobody has bought anything for it. What is bought is sold, not undone. |
+| **Moved** | Yes, with everything in it. |
+| **Bulldozed** | It asks first. Half of what was spent comes back, as when a thing is sold; the next is free again, and empty. |
+| **Challenges, matches, scenarios** | None in any of them while they are played, in any week, as the theme park and the dig. |
+| **Sandbox** | Everything is free, and it leans just the same. |
+
+## What it costs a phone
+
+- Nothing in a city without the house, and nothing in the first download: the tray, the hands and the words are a late part, the rooms are files of
+  their own, and the furniture is there already with the rooms.
+- From the map one building more, 3,000 to 5,000 triangles with everything on it.
+- A room has 26,000 triangles at the most, as every room; the caps on things keep it there, and a test furnishes it with the dearest.
+
+## Not in the first version
+
+The rows marked "later" above; things on walls and on tables; colours to choose; a garden to furnish; the outside with the builder; a second house; the
+bell through a region.
+
+## The order
+
+1. The trial: one room, a handful of things, one thumb.
+2. The rules with their tests: state, commands, save 37, protocol 18.
+3. The house, its plot, the slide and the pond, from the map and on foot; the two rooms; the shelf; the bell.
+4. The tray with thirty things. Pictures. **Then stop and show them.**

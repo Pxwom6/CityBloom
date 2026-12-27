@@ -305,6 +305,13 @@ export interface Built {
   steps: Step[];
   paint: Paint;
   tris: number;
+  /** Of each of the recipe's pieces, if it was made to be moved about (`loose`): its mover, and which of the lamps are its. */
+  loose?: Loose[];
+}
+/** `mover` −1: it isn't one that can be picked up. */
+export interface Loose {
+  mover: number;
+  lamps: [from: number, to: number];
 }
 
 const DOOR: Opening = {
@@ -335,6 +342,8 @@ export interface BuildOptions {
   paint?: Partial<Paint>;
   /** The colour of its walls outside. */
   outside?: Dye;
+  /** Everything on the floor can be picked up, each piece for itself (`Built.loose`): somebody is furnishing. */
+  loose?: boolean;
 }
 
 /** What a floor is like when nobody has said: wood is wood, tiles are pale. */
@@ -384,10 +393,15 @@ export function buildRoom(r: RoomRecipe, o: BuildOptions = {}): Built {
     m,
     { outside: 'outside' },
   );
+  const loose: Loose[] = [];
   r.pieces.forEach((u, i) => {
     if ('nook' in u) return;
     m.piece = i;
-    putPiece(m, walls, u, r.h);
+    const [mover, lamp] = [m.movers.length, m.lamps.length];
+    const put = () => putPiece(m, walls, u, r.h);
+    if (o.loose && u.at) m.move({ k: 'still' }, put, false);
+    else put();
+    loose[i] = { mover: o.loose && u.at ? mover : -1, lamps: [lamp, m.lamps.length] };
   });
   const [x, z] = onWall(walls[front.wall]!, front.along);
   const paint = paintFor(r, o.paint);
@@ -416,6 +430,7 @@ export function buildRoom(r: RoomRecipe, o: BuildOptions = {}): Built {
     steps: m.steps,
     paint,
     tris: m.parts.reduce((s, p) => s + p.t.length / 9, 0),
+    ...(o.loose ? { loose } : {}),
   };
 }
 

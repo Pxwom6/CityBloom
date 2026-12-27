@@ -210,6 +210,8 @@ export interface Moment {
   /** How high the walls are. */
   h: number;
   calm: boolean;
+  /** What somebody has picked up, by its mover: where that is now. */
+  held?: ReadonlyMap<number, Mat>;
 }
 
 /** Where every mover stands: `put(number, its matrix, how far its toy has got)`, in their own order. */
@@ -289,6 +291,7 @@ export function moves(
         break;
       }
       case 'still':
+        own = now.held?.get(i) ?? IDENTITY;
         break;
     }
     const all = v.on >= 0 ? mul(done[v.on]!, own) : own;

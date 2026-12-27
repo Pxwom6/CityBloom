@@ -71,6 +71,13 @@ describe('getting in', () => {
     expect(ada.mates.along.whose(ada.friend(2)!)).toBe('in your car');
   });
 
+  it('nobody has a name over them for whoever sits in the same car, and both have one for whoever stands by', () => {
+    together();
+    const names = (p: Page) =>
+      (p.mates as unknown as { named: { id: number }[] }).named.map((t) => t.id).sort();
+    expect([names(ada), names(sam), names(mia)]).toEqual([[3], [3], [1, 2]]);
+  });
+
   it('the passenger is where the car is, every frame, however fast it goes and however slow the line', () => {
     town.delay = 140;
     together();

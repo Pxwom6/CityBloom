@@ -63,7 +63,15 @@ const IconMat = () => (
     <path d="M6 4.500c4.500-.8 8.500.800 10.500 4.200" />
   </svg>
 );
-const ICONS = { carrot: IconCarrot, wheel: IconWheel, ghost: IconGhost, mat: IconMat };
+/** A pile of hats, and a hand on top of it. */
+const IconHats = () => (
+  <svg {...line}>
+    <path d="M3.500 20.500h17M7 20.500c0-3 1.500-4.500 5-4.500s5 1.500 5 4.500" />
+    <path d="M6.500 13.500h11M9 13.500V9.800h6v3.700" />
+    <path d="M4.500 8.500c1.500-3.500 4-5 7.500-5s6 1.500 7.500 5M9.300 3.800l-.6 2.600M12 3.500v2.800M14.700 3.800l.6 2.600" />
+  </svg>
+);
+const ICONS = { carrot: IconCarrot, wheel: IconWheel, ghost: IconGhost, mat: IconMat, hats: IconHats };
 /** An eye with a horizon that stays level. */
 const IconSteady = () => (
   <svg {...line}>
@@ -86,6 +94,10 @@ export function SeatView() {
   const { phase } = s;
   // (One thing said at a time: a friend who comes has the say before a hint.)
   const hints = phase === 'on' && s.rounds < 2 && !says(s);
+  // (How it is driven has to be said before it goes, and not to one who is alone in it only.)
+  const { steers } = s.on;
+  const first = steers ? 3.4 : 6;
+  const count = phase === 'on' ? s.on.counts?.(s.t) : null;
   return (
     <div
       class="seat-view"
@@ -94,7 +106,7 @@ export function SeatView() {
       data-hand={game.settings.leftHanded ? 'left' : 'right'}
       data-touch={touch ? '' : undefined}
     >
-      <Neck seat={s} touched={setTouch} />
+      {steers ? <Thumb seat={s} touched={setTouch} /> : <Neck seat={s} touched={setTouch} />}
       <Keys seat={s} />
       {performance.now() - s.flash < 700 && (
         <div class={`seat-flash ${game.renderer.calm.soft ? 'soft' : ''}`} key={s.flash} />
@@ -108,14 +120,19 @@ export function SeatView() {
       )}
       {phase === 'on' && <Gauge seat={s} />}
       {phase === 'sit' && <p class="seat-name">{s.name}</p>}
+      {count && (
+        <p class="seat-name seat-count" key={count} data-testid="seat-count">
+          {count}
+        </p>
+      )}
       <Waits seat={s} />
       <Said seat={s} />
-      {s.riding && <HandsUp seat={s} touch={touch} />}
+      {s.riding && !s.on.rests?.(s.t) && <HandsUp seat={s} touch={touch} />}
       {s.riding && s.on.steady !== undefined && <Steady seat={s} />}
-      {s.riding && s.rounds < 2 && s.t < 6 && !s.mates.length && (
-        <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
+      {s.riding && s.rounds < 2 && s.t < first && (steers || !s.mates.length) && (
+        <p class="seat-hint">{(touch ? LOOKS.touch : LOOKS.keys)[steers ? 1 : 0]}</p>
       )}
-      {s.on.hint && hints && s.t >= 6 && s.t < s.on.hint.till && (
+      {s.on.hint && hints && s.t >= first && s.t < s.on.hint.till && (
         <p class="seat-hint" data-testid="seat-hint">
           {s.on.hint.text}
         </p>
@@ -124,6 +141,11 @@ export function SeatView() {
     </div>
   );
 }
+
+const LOOKS = {
+  touch: ['Slide a finger to look round', 'Slide your thumb the way you want to go'],
+  keys: ['Drag to look round', 'Drive with the arrow keys or W A S D'],
+} as const;
 
 /** On a ride that spins: whoever has had enough of it sits still, on this ride and all to come. (Or their system says so.) */
 function Steady({ seat: s }: { seat: ParkSeat }) {
@@ -256,6 +278,73 @@ function Neck({ seat: s, touched }: { seat: ParkSeat; touched: (t: boolean) => v
   return <div class="seat-neck" ref={ref} data-testid="seat-neck" />;
 }
 
+/** Px a thumb goes before it says anything, and as far as the ring reaches: further out it comes along. */
+const THUMB = { dead: 9, reach: 46 };
+
+/** The whole view is the wheel: a ring comes up where the thumb goes down, and one pushes the way one wants to go. */
+function Thumb({ seat: s, touched }: { seat: ParkSeat; touched: (t: boolean) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const ring = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const [el, o] = [ref.current, ring.current];
+    if (!el || !o) return;
+    let on: { id: number; x: number; y: number } | null = null;
+    const show = (dx: number, dy: number) => {
+      const at = el.getBoundingClientRect();
+      o.style.transform = `translate(${on!.x - at.left}px, ${on!.y - at.top}px)`;
+      (o.firstElementChild as HTMLElement).style.transform = `translate(${dx}px, ${dy}px)`;
+    };
+    const down = (e: PointerEvent) => {
+      touched(e.pointerType !== 'mouse');
+      if (on && !loneFinger(e)) return;
+      on = { id: e.pointerId, x: e.clientX, y: e.clientY };
+      hold(el, e.pointerId);
+      o.toggleAttribute('data-on', true);
+      show(0, 0);
+    };
+    const move = (e: PointerEvent) => {
+      if (on?.id !== e.pointerId) return;
+      let [dx, dy] = [e.clientX - on.x, e.clientY - on.y];
+      const far = Math.hypot(dx, dy);
+      if (far > THUMB.reach) {
+        const k = THUMB.reach / far;
+        [on.x, on.y] = [on.x + dx * (1 - k), on.y + dy * (1 - k)];
+        [dx, dy] = [dx * k, dy * k];
+      }
+      if (far > THUMB.dead) s.thumb = { x: dx, y: -dy };
+      show(dx, dy);
+    };
+    const up = (e: PointerEvent) => {
+      if (on?.id !== e.pointerId) return;
+      on = s.thumb = null;
+      o.toggleAttribute('data-on', false);
+    };
+    const still = (e: Event) => e.preventDefault();
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', still, { passive: false });
+    el.addEventListener('contextmenu', still);
+    return () => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', still);
+      el.removeEventListener('contextmenu', still);
+      s.thumb = null;
+    };
+  }, [s]);
+  return (
+    <div class="seat-neck seat-wheel" ref={ref} data-testid="seat-wheel">
+      <div class="seat-ring" ref={ring} aria-hidden="true">
+        <i />
+      </div>
+    </div>
+  );
+}
+
 /** A press or a hold that puts both hands up: whichever of the two feels right is right. */
 function useHands(s: ParkSeat) {
   const since = useRef(-Infinity);
@@ -325,6 +414,11 @@ function Keys({ seat: s }: { seat: ParkSeat }) {
     const on = new Set<string>();
     let frame = 0;
     let was = 0;
+    /** The arrow keys together, as a thumb would push. */
+    const steer = () => {
+      const [x, y] = [0, 1].map((i) => [...on].reduce((sum, k) => sum + TURN[k]![i]!, 0)) as [number, number];
+      s.thumb = x || y ? { x, y } : null;
+    };
     const turn = (now: number) => {
       const dt = Math.min(0.05, (now - was) / 1000);
       was = now;
@@ -342,6 +436,7 @@ function Keys({ seat: s }: { seat: ParkSeat }) {
       } else if (TURN[e.code]) {
         e.preventDefault();
         on.add(e.code);
+        if (s.on.steers) return steer();
         s.holdLook(true);
         if (!frame) {
           was = performance.now();
@@ -351,10 +446,13 @@ function Keys({ seat: s }: { seat: ParkSeat }) {
     };
     const up = (e: KeyboardEvent) => {
       if (e.code === 'Space') hands.up();
-      if (on.delete(e.code) && !on.size) s.holdLook(false);
+      if (!on.delete(e.code)) return;
+      if (s.on.steers) steer();
+      else if (!on.size) s.holdLook(false);
     };
     const away = () => {
       on.clear();
+      if (s.on.steers) steer();
       s.holdLook(false);
     };
     window.addEventListener('keydown', down);

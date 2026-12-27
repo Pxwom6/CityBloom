@@ -78,6 +78,14 @@ describe('what a page says of riding along', () => {
     expect(cleanStreet({ t: 'st', s: at(0, AWAY, 0), j: [1] })).toEqual({ t: 'st', s: at(0, AWAY, 0) });
   });
 
+  it('is on a ride of the park’s or in a car, never both; and how they drive a dodgem goes with the ride alone', () => {
+    const k = [9, 2, 1_700_000_000_000, 1, 0];
+    const both = { ...rides(2, 0, 3), k, d: [12, 'AAB_'], o: [82], j: [0, 1], h: 4 };
+    expect(cleanStreet(both)).toEqual({ t: 'st', s: rides(2).s, k, d: [12, 'AAB_'] });
+    expect(cleanStreet({ ...both, k: undefined })).toEqual({ ...rides(2, 0, 3), o: [82], h: 4 });
+    expect(cleanStreet({ ...both, s: at(0), a: undefined })).toEqual({ t: 'st', s: at(0), j: [0, 1] });
+  });
+
   it('the longest there is goes through a region', () => {
     // (`relay/regionStreet.ts` reads none of 600 or more: a fire with six flames and a new coat besides.)
     const j = [2, 60, 1, 0, 1200, 100, 7, 0, 0, 0, 0, 0, 0, 1, 99_999, 40_000, 1].concat(
@@ -93,6 +101,28 @@ describe('what a page says of riding along', () => {
 });
 
 describe('who hears of it', () => {
+  it('hears no more of the job once they are out of the car and on the dodgems, and everybody hears of those', () => {
+    const { clock, of, say } = desk();
+    const job = { t: 'st', s: at(0), j: [0, 1] };
+    say(1, job);
+    say(2, rides(1));
+    for (const id of [1, 2, 3]) of(id);
+    say(1, job);
+    expect(of(2).at(-1)).toMatchObject({ from: 1, j: [0, 1] });
+    expect(of(3).at(-1)).not.toHaveProperty('j');
+    const k = [9, 2, clock.now(), 1, 0];
+    say(2, { t: 'st', s: at(0, INSIDE, 0), k, d: [0, 'AAB_'] });
+    for (const id of [1, 3]) {
+      const w = of(id).at(-1)!;
+      expect(w).toMatchObject({ from: 2, k, d: [0, 'AAB_'] });
+      expect(w).not.toHaveProperty('a');
+    }
+    say(1, job);
+    const w = of(2).at(-1)!;
+    expect(w).toMatchObject({ from: 1, s: at(0) });
+    expect(w).not.toHaveProperty('j');
+  });
+
   it('getting in and out is news to everybody, however far off; what is done in the seat is for those near', () => {
     const { of, say } = desk();
     say(2, { t: 'st', s: at(0) });

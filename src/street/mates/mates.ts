@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, type Vector3 } from 'three';
 import type { GameKind, StreetGame } from '../../../relay/streetGame';
 import { RoomClock } from './roomClock';
 import { begun, GAME, looks, player } from '../../../relay/streetGame';
@@ -106,7 +106,13 @@ export class Mates {
   /** The room this player is in, while they are in one: it says where they are, and hears who else is in there. */
   private company: Company | null = null;
   /** The coaster this player sits on, while they do: it says where they are, and hears who else is on it. */
-  private sits: { at: Facing & { y: number }; ride: Together; heard: number } | null = null;
+  private sits: {
+    at: Facing & { y: number };
+    ride: Together;
+    heard: number;
+    /** On a ride where they all go their own way: where a friend's name goes (the world's own metres). */
+    over: ((id: number) => Readonly<Vector3> | null) | null;
+  } | null = null;
   private readonly riders: Riders;
   /** Two in one car: the player in a friend's, and friends in theirs and each other's. */
   readonly along = new Along(this);
@@ -239,7 +245,9 @@ export class Mates {
       [...this.friends.keys()].flatMap((id) => {
         const k = this.rideOf(id);
         const f = this.friends.get(id)!;
-        return k?.[0] === coaster ? [{ ...riderOf(id, k), ...f.turns.all, away: f.away }] : [];
+        return k?.[0] === coaster
+          ? [{ ...riderOf(id, k), ...f.turns.all, drove: f.dodges.now, away: f.away }]
+          : [];
       });
     return {
       get you() {
@@ -256,26 +264,33 @@ export class Mates {
       get way() {
         return mates.line.box.clock.way;
       },
-      tell: (k, look) => {
+      get slow() {
+        return mates.teller.slow;
+      },
+      tell: (k, look, d) => {
         const { sits } = this;
         if (!sits) return;
         const s = toSample({ ...sits.at, speed: 0, doing: 'inside' }, performance.now());
-        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k });
+        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k, ...(d ? { d } : {}) }); // prettier-ignore
       },
     };
   }
 
   /** The player sat down on a coaster, whose station is `at`; null: they are off it. */
   sit(at: null): void;
-  sit(at: Facing & { y: number }, ride: Together): void;
-  sit(at: (Facing & { y: number }) | null, ride?: Together): void {
+  sit(at: Facing & { y: number }, ride: Together, over?: (id: number) => Readonly<Vector3> | null): void;
+  sit(
+    at: (Facing & { y: number }) | null,
+    ride?: Together,
+    over?: (id: number) => Readonly<Vector3> | null,
+  ): void {
     if (!at || !ride) {
       if (!this.sits) return;
       this.sits = null;
       this.teller.fresh();
       return;
     }
-    this.sits = { at, ride, heard: this.line.box.clock.heard };
+    this.sits = { at, ride, heard: this.line.box.clock.heard, over: over ?? null };
     // (Any word about a game is answered with what time it is there: the train goes by that.)
     if (!this.line.you || !this.line.others().length) return;
     this.line.send({ t: 'sg', a: 'due' });
@@ -330,8 +345,10 @@ export class Mates {
     const { g, sits } = this;
     const all = [...this.friends.keys()].flatMap((id): Seen[] => {
       const k = this.rideOf(id);
-      const turns = this.friends.get(id)!.turns.all;
-      return k ? [{ ...riderOf(id, k), ...turns, coaster: k[0], ...this.wearing(id) }] : [];
+      const { turns, dodges } = this.friends.get(id)!;
+      return k
+        ? [{ ...riderOf(id, k), ...turns.all, drove: dodges.now, coaster: k[0], ...this.wearing(id) }]
+        : [];
     });
     if (!all.length && !this.riders.busy.size) return;
     const mine = sits && {
@@ -541,7 +558,7 @@ export class Mates {
     const tags: TagWants[] = [];
     this.named = g.photo ? [] : tags;
     const doors = new Map<string, number>();
-    // (Whoever sits in the train with them, or in the car, needs no name over the hat.)
+    // (Whoever sits in the train with them, or in the car, needs no name over the hat; on the dodgems one looks for them.)
     const beside = new Set(this.sits?.ride.here().map((o) => o.id));
     for (const id of this.along.beside) beside.add(id);
     for (const [id, f] of this.friends) {
@@ -556,7 +573,14 @@ export class Mates {
       const seen = !f.inside && !f.away;
       if (!seen && there >= 0) strangers.splice(there, 1);
       else if (seen && there < 0) strangers.push(f.stranger);
-      if (this.hides(id) || beside.has(id)) continue;
+      if (this.hides(id)) continue;
+      if (beside.has(id)) {
+        // (Nor does whoever sits in the same car have a ride to ask.)
+        const p = this.sits?.over?.(id);
+        const by = { note: null, edge: false, dim: false, off: 0 };
+        if (p) tags.push({ id, name: this.name(id), colour: this.colour(id), x: p.x, y: p.y, z: p.z, ...by });
+        continue;
+      }
       const rides = this.riders.spot(id);
       if (rides) {
         const { x, y, z, nth } = rides;

@@ -88,11 +88,16 @@ const square = (r: number, u: number, w: number, h = w): [number, number][] => [
 const RAIL = 0.55;
 const BEAM = -0.62;
 
-/** Is this spot on the ground clear of the track that goes by lower than `y`, by `room` metres? */
+/** Is this spot on the ground clear of the track that goes by lower than `y`, by `room` metres; and of what stands below? */
 type Clear = (x: number, z: number, y: number, room: number) => boolean;
-function clearOf(track: Track): Clear {
+/** So near to something else that stands under it no leg comes down: from the middle of the leg (m). */
+const FOOT = 0.6;
+function clearOf(track: Track, off: readonly number[]): Clear {
   const { n, at } = track;
   return (x, z, y, room) => {
+    for (let i = 0; i < off.length; i += 4)
+      if (x > off[i]! - FOOT && z > off[i + 1]! - FOOT && x < off[i + 2]! + FOOT && z < off[i + 3]! + FOOT)
+        return false;
     for (let i = 0; i < n; i += 2) {
       if (at[i * 3 + 1]! > y - 0.8) continue;
       const [dx, dz] = [at[i * 3]! - x, at[i * 3 + 2]! - z];
@@ -101,6 +106,13 @@ function clearOf(track: Track): Clear {
     return true;
   };
 }
+
+/** … and all the way up a leg that leans, as high as a roof below may be. */
+const ROOF = 5;
+const leans = (clear: Clear, foot: V3, top: V3): boolean => {
+  const u = Math.min(1, ROOF / (top[1] || 1));
+  return clear(foot[0] + (top[0] - foot[0]) * u, foot[2] + (top[2] - foot[2]) * u, 99, 0);
+};
 
 /** Where legs go: every so often, moved along a little where something is in the way below, left out where it always is. */
 function legsOf(track: Track, apart: number, clear: Clear): Frame[] {
@@ -133,7 +145,7 @@ function steelLegs(t: Tris, track: Track, clear: Clear, n: number, thin = 1): vo
     const side = flat(f.right);
     const wide = 0.9 + h * 0.14;
     const feet = [1, -1].map((k): V3 => [top[0] + side[0] * wide * k, 0, top[2] + side[2] * wide * k]);
-    if (h > 7 && feet.every((p) => clear(p[0], p[2], f.at[1], 1.9))) {
+    if (h > 7 && feet.every((p) => clear(p[0], p[2], f.at[1], 1.9) && leans(clear, p, top))) {
       for (const p of feet) rod(t, p, top, 0.2 * thin, n, 0.15 * thin);
       if (n > 3)
         for (let y = 6; y < h - 3; y += 6.5) {
@@ -167,7 +179,7 @@ function woodLegs(t: Tris, track: Track, clear: Clear, plain: boolean): void {
         },
       };
       const foot = p.at(0);
-      return p.h > 0.3 && clear(foot[0], foot[2], f.at[1], 1.6) ? [p] : [];
+      return p.h > 0.3 && clear(foot[0], foot[2], f.at[1], 1.6) && leans(clear, foot, top) ? [p] : [];
     });
     for (const p of posts) rod(t, p.at(0), p.at(p.h), 0.13, 4);
     const [a, b] = posts;
@@ -213,8 +225,9 @@ function hoops(t: Tris, track: Track, clear: Clear, n: number): void {
       over[2] + side[2] * wide * q,
     ]);
     for (const e of ends) {
-      if (clear(e[0], e[2], 99, 1.6))
-        rod(t, [e[0] + (e[0] - over[0]) * 0.18, 0, e[2] + (e[2] - over[2]) * 0.18], e, 0.24, n, 0.18);
+      const foot: V3 = [e[0] + (e[0] - over[0]) * 0.18, 0, e[2] + (e[2] - over[2]) * 0.18];
+      if (clear(e[0], e[2], 99, 1.6) && clear(foot[0], foot[2], 99, 0) && leans(clear, foot, e))
+        rod(t, foot, e, 0.24, n, 0.18);
     }
     rod(t, ends[0]!, ends[1]!, 0.18, n);
     rod(t, [over[0], over[1] + 0.35, over[2]], over, 0.14, n);
@@ -225,8 +238,8 @@ function hoops(t: Tris, track: Track, clear: Clear, n: number): void {
       const back = flat([-f.up[0], 0, -f.up[2]]);
       const hold = from(f, 0, BEAM);
       const foot: V3 = [hold[0] + back[0] * 2.2, 0, hold[2] + back[2] * 2.2];
-      if (!clear(foot[0], foot[2], 99, 1.7)) continue;
       const head: V3 = [hold[0] + back[0] * 1.3, hold[1], hold[2] + back[2] * 1.3];
+      if (!clear(foot[0], foot[2], 99, 1.7) || !leans(clear, foot, head)) continue;
       rod(t, foot, head, 0.2, n, 0.16);
       rod(t, head, hold, 0.14, n);
     }
@@ -341,12 +354,12 @@ function station(m: Maker, track: Track, people: boolean): void {
 }
 
 /** Every part of a coaster. */
-export function coasterParts(track: Track, look: CoasterLook): Maker {
+export function coasterParts(track: Track, look: CoasterLook, off: readonly number[] = []): Maker {
   const m = new Maker(true);
   const { length: long, closed: round } = track;
   if (track.n < 4) return m;
   const wood = look.style === 'wood';
-  const clear = clearOf(track);
+  const clear = clearOf(track, off);
   const near = framesOf(track, 0, long, 0.16, 3);
   const far = framesOf(track, 0, long, 0.36, 9);
   const sky = framesOf(track, 0, long, 0.6, 20);
@@ -508,6 +521,8 @@ export function coasterModel(
   track: Track,
   look: CoasterLook,
   site: { w: number; d: number },
+  /** What stands under it, where it has no legs: four numbers each, x0, z0, x1, z1, in its own metres. */
+  off: readonly number[] = [],
 ): BakedModel {
   const r: Recipe = {
     v: 1,
@@ -518,7 +533,7 @@ export function coasterModel(
     paint: { ...FAIR, ...look.paint },
     pieces: [],
   };
-  const file = kitFile(r, finish(coasterParts(track, look)));
+  const file = kitFile(r, finish(coasterParts(track, look, off)));
   const report: BakeReport = {
     id,
     target: { kind: 'civic', def: id, design: 1 },

@@ -11,6 +11,7 @@ import {
 import { PLAIN, readLook, type Look } from '../../look/look';
 import type { Stranger } from '../../render/roadFlow';
 import { GONE } from '../../seat/together';
+import { HeardDrive } from '../../seat/rides/wheels';
 import { Heard } from '../../seat/turns';
 import type { VehicleLights } from '../../render/vehicleLights';
 import type { Blobs } from '../blobs';
@@ -42,6 +43,8 @@ export class Friend {
   said: { m: StreetPlace; at: number } | null = null;
   /** What they did with their hands on a ride, and when. */
   readonly turns = new Heard();
+  /** How they drive a dodgem. */
+  readonly dodges = new HeardDrive();
   /** The ride they are on the way round on: there they are when they look again, if their page is out of sight. */
   rode: RideSpot | null = null;
   /** How often they have called the others over; null before their first word. */
@@ -86,6 +89,7 @@ export class Friend {
     if (this.away) this.turns.away();
     else {
       this.turns.hear(m.k, m.s[0], m.at);
+      this.dodges.hear(m.k, m.d);
       this.rode = m.k?.[3] === GONE ? m.k : null;
     }
     const calls = m.c ?? 0;

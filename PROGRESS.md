@@ -1,6 +1,6 @@
 # PROGRESS
 
-## Two in one car, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): being joined
+## Two in one car, the dodgems, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): joined
 For the update after the one below, with its tip (feaecea3) in it. In it so far:
 - **`two-in-a-car`** (1249df3d): hop in beside a friend who drives, with a horn of your own and the pizzas to throw; a hose each at
   a fire (docs/plans/two-in-a-car.md).
@@ -13,13 +13,15 @@ For the update after the one below, with its tip (feaecea3) in it. In it so far:
   `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`), so a town of a thousand has its first ride in one to two months instead of five
   to sixteen. Every card of the park's row says its price. Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are
   at the end of the plan.
+- **`dodgems`** (abb84ecc; docs/plans/theme-park.md, "The dodgems"): driven with a thumb: a bump takes the top hat off somebody, nose
+  to nose swaps the piles, and a hen picks the winner. Every page reckons all nine cars by itself from which way each thumb pushed.
+  Now every ride of the park can be ridden; and a coaster has no leg where another ride stands under it.
 - **`lost-tap`** (00206e6c; docs/plans/lost-tap.md): no tap in a room is lost without a word: a finger on a toy is the toy's and not a
   chair's or a friend's behind it, a tap beside a resting thumb counts, and what can't be says why.
 - **Where they meet**: whoever goes down second comes out beside a friend on foot (`Mates.near`), but not beside one who races, hides,
   drives or sits in somebody's car.
-- **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in, and the first
-  park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
-- **Still to come**: `dodgems`, a game of its own, on protocol 16 as well.
+- **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
+  how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
 - **Checked on 0eed49de**: types, lint and format; the unit suite (13,990; three stand-ins of tests lacked what the page has by now, and
   have it); in Chromium `two-in-a-car`, `first-ride`, `park-small`, `mates-toys`, `mates-inside`, `street-mates`, `inside`,
   `inside-words` and `m30-rooms`; in WebKit `two-in-a-car`, `first-ride` and `street-mates`, and peer to peer `m30-rooms`, `m43-match`

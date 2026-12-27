@@ -4600,3 +4600,31 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *Nothing of it is the city's*: no rule, no save, no message between players has changed.
 
 Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.mjs`, and `unitshot.mjs` with `NIGHT=1`).
+
+## The dodgems, driven (December 2026)
+
+- *Nobody's page decides a bump, and nobody is asked who was right*: every page reckons all nine cars by one rule from the only thing
+  that is anybody's own, which way each thumb pushed in each tenth of a second. A car that its own page moves would have hit on one
+  page and missed on the other.
+- *A car flies at once, and a hat three tenths later*: the first has to feel good, the second has to be true, and it is in the air for
+  that long anyway.
+- *The score is the pile on their heads.* No table, no number over a car: the leader can be seen from across the floor, and is chased.
+- *Nose to nose swaps the piles*, so nobody is out of it before the bell, and whoever has nine is afraid of whoever has one.
+- *Everybody's own hat is at the foot of their pile*, the last to go: losing it is worth a word ("Sam has YOUR hat!"), a park's hat isn't.
+- *A hen picks the winner*, because a tall pile looks like a nest. Of two that are as tall a player's goes before a guest's (nobody
+  minds losing to more hats, but to a guest with as many they do), and among players whoever got there first. She drives too, badly, and
+  can't pick herself. "So close!" is said of one hat too few, never of as many.
+- *One sees oneself on this ride*, the only one seen from outside: half the joke is on one's own head.
+- *"Steady" looks from the back of the ride*: over the way in there is a sign as high as a house.
+- *No guest drives in a colour that could be taken for a player's*, a broad ring lies on the floor round one's own car, and an arrow is over
+  it as they set off and after a swap: one knows oneself by one's hats, and those have just gone.
+- *At the end the view goes round to the winner's face, not straight there*: whoever won themselves was looked at from right above on the way.
+- *A coaster over another ride leaves its legs out there* instead of the ride being refused: parks that have one like that already are
+  mended by it, and nothing in the sim changes.
+- *The view is near rather than wide* (3.7 m behind, 54 degrees): from further off, half the time some guest's car was larger than one's own.
+- *Friends' names are over their hats here*, though on the other rides whoever sits beside one has none: here one looks for them.
+- *A whole round is said in three words* and not with a higher limit for one: a word that is lost is a third of it.
+- *The guests drive a fifth slower and mostly in each other's way*: with quicker ones a player lost a hat every four seconds and never
+  knew to whom.
+- *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.
+- *Protocol 16*: a page of before knows nothing of how somebody drives and would have another round.

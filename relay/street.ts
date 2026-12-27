@@ -85,6 +85,18 @@ export type AlongSpot = [driver: number, seat: number, throws: number, hose: num
 export const ALONG = { seats: 3, hose: 14, job: 64, most: 1e7, thrown: 3 } as const;
 
 /**
+ * How somebody drives a dodgem (docs/plans/theme-park.md, "The dodgems"), beside `k`: which way their thumb pushed in each
+ * tenth of a second of the round, a letter each, from the one numbered `from` on. With a `seat` it is what was heard of
+ * somebody who has got off since, said for whoever has only just come. What the letters mean is for the pages.
+ */
+export type DriveWord = [from: number, letters: string, seat?: number];
+/**
+ * Tenths there are in a round, letters there may be, and as many as go into one word: a whole round is said in three. (A
+ * region reads nothing of the street that is as long as 600 characters, `streetWords`, and a look goes along now and then.)
+ */
+export const DRIVES = { beats: 750, most: 250, letters: /^[A-Za-z0-9_.-]+$/ } as const;
+
+/**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
  * plain one), and what they have on, as places in the wardrobe's lists (`src/look/look.ts`). A room only sees to it that
  * those are a few small numbers; what a page can't make sense of there it draws as the plain person's. None: the plain one.
@@ -99,10 +111,10 @@ export const LOOK = { slots: 24, most: 99 } as const;
 
 /**
  * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
- * often they have waved; on a coaster `k`, which and in what seat (`s` is its station); in a friend's car `a`, whose, with
- * `h` as in a room (`s` is where the car was when they last said something) and `o`, the last things they threw out of it;
- * from whoever drives one `j`, the job they are on, for those who ride along; and from anywhere `c`, how often they have
- * called the others over.
+ * often they have waved; on a coaster `k`, which and in what seat (`s` is its station), and on the dodgems `d`, how they
+ * drive; in a friend's car `a`, whose, with `h` as in a room (`s` is where the car was when they last said something) and
+ * `o`, the last things they threw out of it; from whoever drives one `j`, the job they are on, for those who ride along;
+ * and from anywhere `c`, how often they have called the others over.
  */
 export interface StreetPlace {
   t: 'st';
@@ -111,6 +123,7 @@ export interface StreetPlace {
   b?: number;
   r?: RoomSpot;
   k?: RideSpot;
+  d?: DriveWord;
   a?: AlongSpot;
   /** To whom, the newest last: the home's number twice, and one more for a great throw. The driver's page judges it. */
   o?: number[];
@@ -255,6 +268,18 @@ export function cleanJob(v: unknown): number[] | null {
 export const ridesWith = (a: Readonly<AlongSpot> | undefined | null): number | null =>
   a && a[1] >= 0 ? a[0] : null;
 
+/** How they drive, or null for anything that isn't that. */
+export function cleanDrive(v: unknown): DriveWord | null {
+  if (!Array.isArray(v) || (v.length !== 2 && v.length !== 3)) return null;
+  const from = whole(v[0], 0, DRIVES.beats - 1);
+  const letters: unknown = v[1];
+  if (from === null || typeof letters !== 'string' || !DRIVES.letters.test(letters)) return null;
+  if (letters.length > DRIVES.most || from + letters.length > DRIVES.beats) return null;
+  if (v.length === 2) return [from, letters];
+  const seat = whole(v[2], 0, RIDES.seats - 1);
+  return seat === null ? null : [from, letters, seat];
+}
+
 /** Which room it is, to hold against another's; null: none. */
 export const roomKey = (r: Readonly<RoomSpot> | undefined | null): string | null =>
   r ? `${r[0]}/${r[1]}/${r[2]}` : null;
@@ -288,6 +313,8 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     const within = DOINGS[s[6]] === 'inside';
     // (Behind a door, in a train or in a friend's car: one of them. Beside it at a fire they are in none.)
     const k = within && !r ? cleanRide(m.k) : null;
+    // (Nobody drives a dodgem before it has set out.)
+    const d = k?.[3] ? cleanDrive(m.d) : null;
     const along = r || k ? null : cleanAlong(m.a);
     const a = along && along[1] >= 0 === within ? along : null;
     const [y, h] = [r && cleanToys(m.y), r || a ? times(m.h) : null];
@@ -300,6 +327,7 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       ...(b !== null ? { b } : {}),
       ...(r ? { r } : {}),
       ...(k ? { k } : {}),
+      ...(d ? { d } : {}),
       ...(a ? { a } : {}),
       ...(o ? { o } : {}),
       ...(j ? { j } : {}),
@@ -481,8 +509,8 @@ export class StreetDesk {
       (!!was && c !== was.c) ||
       a?.[0] !== was?.a?.[0] ||
       a?.[1] !== was?.a?.[1];
-    const { k: _, a: __, j, o, ...rest } = m;
-    const said = { ...rest, ...(k ? { k } : {}), ...(a ? { a } : {}) };
+    const { k: _, a: __, d, j, o, ...rest } = m;
+    const said = { ...rest, ...(k ? { k } : {}), ...(k && d ? { d } : {}), ...(a ? { a } : {}) };
     const here = this.spot(me.down)!;
     for (const p of this.peers()) {
       if (p.id === from) continue;

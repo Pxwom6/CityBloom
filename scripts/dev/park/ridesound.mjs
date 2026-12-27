@@ -22,7 +22,7 @@ try {
   page.on('pageerror', (e) => console.log('page error:', e.message));
   await page.goto('about:blank');
   await page.addScriptTag({ content: outputFiles[0].text });
-  const kinds = arg('only', 'coaster,wheel,tower,ship,carousel,teacups,haunted,slide').split(',');
+  const kinds = arg('only', 'coaster,wheel,tower,ship,carousel,teacups,haunted,slide,dodgems').split(',');
   console.log('              seconds    all  phone   peak  loudest at (s)');
   for (const kind of kinds) {
     const r = await page.evaluate(([k, n]) => window.heard(k, n), [kind, Number(arg('with', '0'))]);

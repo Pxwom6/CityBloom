@@ -12,8 +12,8 @@ import type { Bent } from './bent';
 export interface FindDoing {
   /** Bent over the next piece (`bent.ts`): how it is freed. Its button's words are the find's own (`FindWords.doing`). */
   free(street: StreetHost, effects: DigEffects, view: Bent['View']): Bent;
-  /** Down there with it, whatever has come out: made as they come near the pit. */
-  play?(street: StreetHost, effects: DigEffects): FindPlay;
+  /** Down there with it, whatever has come out: made as they come near the pit. (`view`: for a lens of its own.) */
+  play?(street: StreetHost, effects: DigEffects, view: Bent['View']): FindPlay;
 }
 
 /** Somebody down there: their number in the room, and where, in the lot's own metres. */

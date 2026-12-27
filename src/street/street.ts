@@ -913,6 +913,10 @@ export class Street implements StreetHost {
     return no ?? this.parts.reduce<string | null>((why, p) => why ?? p.shut?.(b) ?? null, null);
   }
 
+  lamplight(on: number): void {
+    if (!this.car) this.figure.glow(on);
+  }
+
   nameOf(b: NearBuilding): string {
     return placeName(this.game, b.kind, b.id);
   }

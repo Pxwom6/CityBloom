@@ -4,6 +4,7 @@ import { prefersReducedMotion } from '../../client/settings';
 import { PIT_STATES } from '../../data/dig';
 import { Clods } from './clods';
 import type { FindPost, FindShow } from './find';
+import { warmed } from './lamplight';
 import { DEEPEST, floorAt, RIM } from './pit';
 import { BOW, half, MAST, PAINT, shipBits, STERN } from './shipBody';
 import { ALL, Bits, FAR, FOOT, hose, MID, NEAR, type Bit } from './shipKit';
@@ -449,7 +450,7 @@ export class ShipShow implements FindShow {
   }
 
   lit(on: number): void {
-    this.material.color.setRGB(1 + 1.5 * on, 1 + 1.15 * on, 1 + 0.6 * on);
+    warmed(this.material.color, on);
     // (Somebody has left the light on, all this time.)
     if (Math.abs(on - this.shone) < 0.04 && (on > 0 || !this.shone)) return;
     this.shone = on;

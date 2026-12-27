@@ -38,7 +38,10 @@ export function dig(street: StreetHost): StreetPart {
     street.lens = DOINGS[e.pit!.dig!.find].free(street, e, BentView);
     game.drawNow();
   };
+  /** The lamps are on them: to be told when they aren't any more. */
+  let shone = 0;
   const gone = () => {
+    if (shone) street.lamplight((shone = 0));
     play?.it?.dispose?.();
     play = null;
     posts.length = built.length = 0;
@@ -51,6 +54,7 @@ export function dig(street: StreetHost): StreetPart {
       lens?.frame(dt);
       const { place } = street;
       if (!e) return gone();
+      e.line = lens?.line ?? null;
       if (!place.besides.includes(posts)) place.besides.push(posts);
       if (!place.built.includes(built)) place.built.push(built);
       const show = e.find!;
@@ -60,7 +64,7 @@ export function dig(street: StreetHost): StreetPart {
       show.lookFrom(near ? me : null);
       if (play?.of !== show) {
         gone();
-        play = { of: show, it: DOINGS[e.pit!.dig!.find].play?.(street, e) ?? null };
+        play = { of: show, it: DOINGS[e.pit!.dig!.find].play?.(street, e, BentView) ?? null };
         show.shifted = true;
       }
       if (show.shifted) {
@@ -85,6 +89,12 @@ export function dig(street: StreetHost): StreetPart {
           for (const part of parts) play?.it?.heard?.(mate, part);
         return [mate];
       });
+      // (By the lamps' light, whoever is down there: friends as well.)
+      const lamps = (z: { x: number; z: number }) =>
+        floorAt(show.state, z.x, z.z) === null ? 0 : e.lamps * 1.7;
+      shone = lamps(me);
+      street.lamplight(shone);
+      for (const m of friends) game.mates.here?.friends.get(m.id)?.lamplight(lamps(m));
       if (near) play.it?.frame(dt, { show, at, camera: game.renderer.camera, me, friends, busy: !!lens });
     },
     noCar() {
@@ -183,26 +193,28 @@ function BentView({ street }: { street: StreetHost }) {
   }, [brush]);
   if (!brush) return null;
   const { out, all } = brush.count;
-  const first = out === 0 && !brush.said;
-  const d = game.world.civics.get(game.renderer.dig.effects?.pit?.id ?? -1)?.dig;
+  const words = brush.said ?? brush.hint;
   return (
     <div class="brush-view" data-testid="brush">
       <div class="brush-pad" ref={pad} data-testid="brush-pad" />
       <div class="brush-top">
-        <div
-          class="brush-pips"
-          role="img"
-          aria-label={`${out} of ${all} out`}
-          data-testid="brush-count"
-          data-out={out}
-        >
-          {Array.from({ length: all }, (_, k) => (
-            <i key={k} data-on={k < out ? '' : undefined} />
-          ))}
-        </div>
-        {(brush.said || first) && (
+        {all > 0 && (
+          <div
+            class="brush-pips"
+            role="img"
+            aria-label={`${out} of ${all} out`}
+            data-testid="brush-count"
+            data-find={game.renderer.dig.effects?.pit?.dig?.find}
+            data-out={out}
+          >
+            {Array.from({ length: all }, (_, k) => (
+              <i key={k} data-on={k < out ? '' : undefined} />
+            ))}
+          </div>
+        )}
+        {words && (
           <div class="brush-said" data-testid="brush-said" role="status" key={brush.said ?? 'first'}>
-            {brush.said ?? (d && FIND_WORDS[d.find].doing.how)}
+            {words}
           </div>
         )}
       </div>

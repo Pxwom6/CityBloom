@@ -33,7 +33,7 @@ export const FINDS: Readonly<Record<FindId, FindDef>> = {
     hall: 'digtram',
     name: 'The 8:14',
     blurb: 'A tram from 1911, at a stop of its own. It is running late.',
-    drawn: false,
+    drawn: true,
   },
 
   bones: {
@@ -41,7 +41,7 @@ export const FINDS: Readonly<Record<FindId, FindDef>> = {
     hall: 'digbones',
     name: 'Hall of the digger',
     blurb: 'Somebody very large was digging here first.',
-    drawn: false,
+    drawn: true,
   },
 
   ship: {

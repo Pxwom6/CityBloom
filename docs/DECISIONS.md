@@ -4575,5 +4575,22 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *Whoever goes down is set down along the front rank, not with their back to the wall*: the pit's edge filled a third of a phone held upright.
 - *A phone draws forty gnomes in 2,000 triangles from the map* (3,600 with the earth on them), and only the two nearest with every button when
   somebody stands among them.
+- *Each find has a movement of its own for a thumb*: the gnomes are rubbed, the digger is knocked at, the 8:14 is wound up. Four times the same
+  rubbing would have been one find with four pictures.
+- *What a find is lives in its own files* (docs/plans/the-dig.md has the list), so that two can be made at once and a sixth later.
+- *The digger works to music and the snail doesn't*: whoever plays on its ribs sees at once that something came of it.
+- *The driver's sandwich is never finished, and the tram's bell only says that it has stopped*: nothing down there can be used up, so whoever comes
+  later finds what the first one found.
+- *What friends do down there goes over the street's own small numbers* (which rib, which end), checked and capped, so `STREET_PROTOCOL` stays 13; a
+  page that doesn't know them hears nothing.
+- *The lamps of a pit are one more mesh with their light on it, not lights of three.js's*: those would have every material in the city made again.
+- *Diggers step out of the picture of whoever is bent over a piece*: on a phone held upright one of them filled a third of it.
+- *The ship is hauled, not dug*: a rope to pull on hand over hand, because a rub, a knock and a winch were taken, and because it is the one thing one
+  would do to a ship. It slips back a little, never past where a lump of earth has come off, so nobody loses what they have done.
+- *A sock flies at whoever is nearest to the cannon*, and nobody aims: every page works out the same head from the same places, so all a friend's page
+  has to hear is that somebody fired.
+- *A room may lean* (`Toy.roll`): the picture is turned, not the room, so nobody falls over and a finger still finds what it points at. With less
+  motion asked for it stays level, and only what is loose slides.
+- *What slides takes its time* (`Turn.slow`): everything else in a room opens in a blink, which is right for a drawer and wrong for a barrel.
 - *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
   somebody in an open pit was told that something new stands there, and set down outside.

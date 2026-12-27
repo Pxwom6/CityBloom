@@ -1,9 +1,10 @@
 import { PIT_STATES } from '../../data/dig';
 import { IN_FAR, type ModelBuilder } from '../assets/builder';
 import { Army, GNOME_COST } from './army';
-import type { FindKind, Spot } from './find';
+import type { FindKind } from './find';
 import { brushed, GNOMES, type Earth } from './gnomes';
-import { beam, DEEPEST, EARTH, floorAt, sheet, type P } from './pit';
+import { beam, DEEPEST, EARTH, sheet, type P } from './pit';
+import { before } from './stand';
 
 /** The gnomes as a find: where one stands to brush them, and the bones of their hat. */
 
@@ -14,32 +15,6 @@ export const sideOf = (e: Earth): number => {
   // (Halves are brushed from the front as well as from their own side: one sees what one does.)
   return e.a1 - e.a0 > 3 ? Math.PI * 1.5 + (mid > Math.PI * 1.5 ? 0.75 : -0.75) : mid;
 };
-
-/**
- * Before a lump of earth, near enough to brush it, and turned so that it is beside them in the picture. The front rank
- * has a wall close before it: they come to it along the rank, so that the view has room behind them in the pit.
- */
-function before(e: Earth, state: number, off = 2.3): Spot {
-  const g = GNOMES[e.gnome]!;
-  const straight = sideOf(e);
-  const at = (lean: number): Spot => {
-    const side = straight + lean;
-    const way = side + Math.PI + (lean > 0 ? -BESIDE : BESIDE);
-    return [g.x + Math.cos(side) * off * g.size, g.z + Math.sin(side) * off * g.size, way];
-  };
-  for (const view of VIEWS)
-    for (const lean of LEANS) {
-      const [u, v, way] = at(lean);
-      if (floorAt(state, u, v) === null) continue;
-      if (floorAt(state, u - Math.cos(way) * view, v - Math.sin(way) * view) !== null) return [u, v, way];
-    }
-  return at(0);
-}
-/** Turned so far past it, and so far round it from straight before it, the best first (radians). */
-const BESIDE = 0.38;
-const LEANS = [-1.2, -0.8, 1.2, 0.8, -1.45, 1.45, -1.1, 1.1, 0] as const;
-/** Where the view is, so far behind them (m; `FOLLOW`): on a phone held upright, and on anything else. */
-const VIEWS = [4.3, 3.5] as const;
 
 /** The hall is a hat (`recipes/dighall.ts`). */
 const HAT = { r: 12, z: 3, y: 7, h: 21, leans: 6.5, ribs: 10 };
@@ -92,8 +67,9 @@ export const gnomes: FindKind = {
   },
   standBy(state, piece) {
     const e = piece === null ? null : brushed(state, piece);
-    if (e) return before(e, state);
-    return state < PIT_STATES ? before(brushed(state, 0)!, state, 2.7) : [-14.6, -9.6, 0.5];
+    const to = (o: Earth, off?: number) => before(GNOMES[o.gnome]!, sideOf(o), state, off);
+    if (e) return to(e);
+    return state < PIT_STATES ? to(brushed(state, 0)!, 2.7) : [-14.6, -9.6, 0.5];
   },
   near: 3.4,
   bones: hat,

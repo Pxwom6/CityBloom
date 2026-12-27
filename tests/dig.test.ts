@@ -64,6 +64,8 @@ const why = (sim: Sim, cmd: Command, by = 0): string => {
   if (!r.ok) expect(checksum(sim)).toBe(before);
   return r.ok ? 'done' : r.reason;
 };
+/** So many hours a piece of the first hole takes the diggers. */
+const EACH = Math.ceil(DIG.hours / FINDS[findOf('clonk')].pieces[0]);
 /** Where the flag is, as the page would order it. */
 const clonk = (sim: Sim): Command => {
   const { cost: _, on: __, ...at } = digSpot(sim)!;
@@ -344,7 +346,7 @@ describe('a dig', () => {
     expect(pit(sim).dig.free).toBe(0);
     expect(why(sim, { type: 'digBrush', civic: c.id, piece: 0 })).toMatch(/dry out and be mended/);
     c.damage = 0;
-    hours(sim, 12);
+    hours(sim, EACH + 3);
     expect(pit(sim).dig.free).toBeGreaterThan(0);
   });
 });
@@ -420,9 +422,9 @@ describe('taken back', () => {
     must(sim, { type: 'undo' });
     hours(sim, 3);
     expect(pit(sim).dig.free).toBe(0);
-    hours(sim, 9);
-    // (The diggers begin with the last of the three.)
-    expect(pit(sim).dig.free).toBe(4);
+    hours(sim, EACH);
+    // (The diggers begin with the last of them, and there is time for that one only.)
+    expect(pit(sim).dig.free).toBe(1 << (FINDS[findOf('clonk')].pieces[0] - 1));
   });
 });
 

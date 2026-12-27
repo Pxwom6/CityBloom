@@ -81,12 +81,18 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   One lifts his hat a hand's breadth, and something looks out; two lift it right off, and there is another general in there.
   *(One picture that everybody in the room sees at the same moment, and it ends as it began: so it needs no state.)*
 
-**2. The digger.** The bones of a very large dinosaur, who was digging.
-- A toe; ribs, like a boat; a long tail; and then an arm with a brush in its hand and a hard hat on its head. It had found a
-  smaller dinosaur, who had found a smaller one, who had found a snail. The snail is still going.
+**2. The digger** (made). The bones of a very large dinosaur, who was digging.
+- *What comes out:* its hips, as big as a bath and as good to sit in; eight ribs a side, like a boat; a long tail with a bow on it; and then an
+  arm with a brush in its hand, and a hard hat with the lamp on. It had found a smaller dinosaur, who had found a smaller one, who had found a
+  snail. The snail is still going, and is not to be helped.
 - *The paper:* "Bath found" · "Bath is a boat" · "Boat had a tail" · "Somebody was here first".
-- *Down there:* a bone that is brushed clean is tapped, and rings a note; the ribs are a xylophone, and two can play it.
-- *The hall:* shaped like a hard hat. The big one brushes the small one, who brushes the smallest, who brushes you.
+- *With a thumb:* **knock.** The crust is baked on. Each tap has a chip off it, and every chip is a note, from low on the left to high on the
+  right; the last one plays them all back as a chord run up. A drag doesn't do it: it is a different thing to do than rubbing.
+- *Afterwards, and for two:* "Play" stands one over the ribs, a xylophone of eight. One of them has always been a bit flat. As long as there is
+  music **the three of them work to it**, a stroke a note; when two play within a few seconds of each other it is a duet, and they hop.
+- *The hall:* a hard hat as big as a roof with its lamp over the door, the way in through some ribs, the tail out at the side with its bow.
+  *Inside:* the big one brushes the small one, who brushes the smaller one, who brushes whoever stands on the spot. *For two:* one turns the
+  handle and one is on the spot: a whole one has been found, with shoes on, and gets a rope, an arch and a label.
 
 **3. The teapot.** A giant's, blue and white, and still warm.
 - A spout; a handle; a lid with a knob; all of it, and steam comes out.
@@ -95,18 +101,33 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   to lift, or one and the diggers' winch: in there a family of moles is having a bath.
 - *The hall:* a cosy, knitted. A tap at the spout, a queue with cups, and once an hour somebody very big says "Ah" outside.
 
-**4. The 8:14.** A tram from 1911, polished, with the driver's lunch in it.
-- A lamp; a roof with a row of windows; a step and a bell; all of it, with a bite out of the sandwich.
+**4. The 8:14** (made). A tram from 1911, polished, with the driver's lunch in it.
+- *What comes out:* two lamps, one of them on; a roof with a row of windows; seats and a bell with a note on it; all of it, with a bite out of
+  the sandwich, at a stop whose clock says 8:13.
 - *The paper:* "Lamp post is taller than thought" · "Greenhouse found" · "Greenhouse has a bell" · "8:14 is running late".
-- *Down there:* ring for it to stop. It has. Two at the ends can rock it, and out of the back fall umbrellas, one after another.
-- *The hall:* a platform, with a clock at 8:13. Pull the cord and the street goes past the windows, painted on a cloth that two mice wind.
+- *With a thumb:* **wind.** A rope is on it, and a winch stands in the lower half of the picture: round and round, either way, three times for a
+  piece, and the wheel clicks as it goes. In the last hole it is the tram itself that comes up, one corner at a time, and leans.
+- *Afterwards, and for two:* ring for it to stop (it has); have a bite of the driver's sandwich (it is never finished); push at either end. One
+  rocks it a little. Two in turn have it rocking, and out of the back fall umbrellas, one after another, and lie about.
+- *The hall:* the tram as big as a house, at its stop. *Inside:* pull the cord and the street goes past the windows, painted on a cloth that two
+  mice in caps wind. There is a sandwich with somebody in it, and every umbrella anybody ever left. *For two:* one rings and one drives, and the
+  board, which has said 8:13 since 1911, says 8:14.
 
-**5. The ship.** A pirate ship, a long way from the sea.
-- A pole; a rope with washing on it; a wheel; the ship, and a parrot who is still on duty.
+**5. The ship** (made). A pirate ship, a long way from the sea. They were on holiday, and they turned left at the island.
+- *What comes out:* a pole with a barrel and a smiling flag; a washing line with socks that don't match and the captain's bloomers; a wheel, a bell,
+  a cannon, a deck chair and a blow-up flamingo; and then an anchor, a parasol, a beach ball, a plank and a rudder that is stuck on left. When
+  nothing holds her any more **she comes up like a cork**: she shakes, the earth flies, her masts shoot out one after another, her sails fall
+  open, and the parrot asks whether they are there yet. Whoever stands on her comes up with her.
 - *The paper:* "Very old tree found" · "Tree has socks" · "Tree could be steered" · "Ship turned left at the island".
-- *Down there:* a cannon that fires one sock at a time, at a friend. The chest under the captain's bunk wants two keys; in it are a bucket,
-  a spade and a map to exactly here.
-- *The hall:* it still leans. Turn the wheel, and it leans the other way, with everybody in it. "Are we there yet?" says the parrot.
+- *With a thumb:* **haul.** A rope is tied to it. Pull down, and again, hand over hand; it creaks, comes a bit with every pull, slips back a
+  little if nobody holds on, and lets go with a plop. A friend by the same heap has a hand on the rope, and it comes nearly twice as fast.
+- *Afterwards, and for two:* one walks up the plank. The cannon fires **one sock at a time**: at the nearest friend, who then wears it, up to three
+  one on another, or into the washing basket. The wheel turns left. The parrot has a list.
+- *The hall:* the ship on the lawn, her bow in the air, before a sea sawn out of board that rocks; palms, parasols, an anchor and her washing.
+  *Inside:* turn her wheel, and **the whole room leans**: the soup slides down the table, a barrel rolls past the windows, the oranges
+  after it, and the lanterns hang straight down all the while. A sock cannon that always hits the flamingo; a map that is only the other way up;
+  a mole in goggles at the porthole. *For two:* the captain's chest has two keys, too far apart for one; in it are a bucket, a spade and a
+  map to exactly here.
 
 *Nothing of it was ever alive or is sad: bones that were at work, clay, china, a tram, socks.* A sixth can be added later without touching
 a city that has begun.
@@ -116,11 +137,11 @@ a city that has begun.
 One walks in by the ramp, or is set down at the edge of it from the card. The pit is really there: the lawn is cut out where it is, and
 its steps, planks and pieces are walked on and round like any building.
 
-**With a thumb, alone.** By a piece with earth on it the button says "Brush". The view leans in over it, the stick is gone, and a finger
-on the picture is the brush: rub, and the earth falls off where it is rubbed, in crumbs, with a puff and a scrape. Four parts in five and
-the rest drops by itself; a gleam, a *pling*, a word about what it is. "Next" goes to the next one, "Get up" stands up again. Three to
-five seconds a piece, eight pieces at most in a state. By mouse the same with the button held, by keys Space held.
-*A scratch card is the one thing every thumb knows how to do. A button to hold down was the other idea, and no fun after two.*
+**With a thumb, alone.** By a piece with earth on it the button says what one does to this find: "Brush", "Knock", "Wind", "Haul". The view leans in over
+it, the stick is gone, and the whole picture is the finger's. Three to eight seconds a piece, five pieces or so in a state. A gleam, a *pling*,
+a word about what it is; "Next" goes to the next one, "Get up" stands up again. By mouse the same, by keys Space held.
+*Each find has a movement of its own (rub, tap, round and round, pull down), so that a friend's city is worth going down in. A button to hold down was the
+other idea, and no fun after two.*
 
 **With friends.** Whatever one brushes free is free for all of them at that moment; each takes another piece, and a state goes twice as fast.
 The largest piece of each find has two sides, a brush for each; alone one does one side after the other. And then each find has its own thing for
@@ -169,8 +190,23 @@ the thing in that room that answers a tap, and has a half for each of two.
   they look). The same pieces from the map and from down there; the earth on them is one mesh more, and falls off piece by piece.
 - **A late part** (`src/late/dig.ts`), fetched by a city with a flag or a pit. Nothing in the first download.
 - **The flag** grows with the distance and turns to whoever looks, so it is seen from as high as one plays. *At its own size it was a red dot.*
-- **After dark** there are lamps on the corners, as on any building site, and their light on the floor: the gnomes are at their best at night.
+- **After dark** there are lamps on the corners, as on any building site, and their light is on the floor, on the walls, on whatever has come out
+  and on whoever is down there, friends as well (`lamplight.ts`: one more mesh that is only there at night, and no light of three.js's, which every
+  surface in the city would have to reckon with).
+- **The first hole is a place of work**: a cart with planks and a lantern, a watchman's striped hut with a kettle on, the next hole chalked out on the
+  grass, and two or three people who look in, one with a sandwich. *A square hole alone said nothing from the map.*
 - **The scaffold** in the fifth state is the hat's bones, with the first red cloth on it. *Planks alone said "building site"; this says "what?".*
+
+**What a find is made of**, so that another can be added without touching the rest:
+
+| | |
+| --- | --- |
+| `src/data/digs/<find>.ts` | its words: the five states, the pieces, the paper, what the button says |
+| `src/data/dig.ts` | one line: how many pieces a state has, what they weigh in time, its hall, `drawn` |
+| `src/render/dig/<find>.ts` | a `FindKind`: what is seen of it in each state, its earth, its solids (`FindShow`), and what the scaffold hides |
+| `src/street/dig/<find>.ts` | a `FindDoing`: the lens one frees a piece with (`Bent`), and what there is to do afterwards (`FindPlay`) |
+| `src/models/recipes/dig<find>.ts`, `inside/town/dig<find>.ts` | the hall and its room; pieces of its own in `kit/shelves/dig<Find>.ts` |
+| `finds.ts` in `render/dig` and `street/dig`, `digs/all.ts` | a line each |
 
 **What it costs a phone** (its own quality, against the same view with the gnomes taken away, 27 December 2026):
 
@@ -190,4 +226,4 @@ button, the next six what a computer draws of the crowd, and the rest what the m
 1. The rules, with their tests: place, commands, states, save 36, protocol 17.
 2. The gnomes from end to end: flag, four states, brush, hall, room. **Then pictures, before anything else is made.**
 3. The paper, the notices, by phone both ways up and by mouse; two friends.
-4. The other four, a day each.
+4. The other four: the tram, the digger and the ship are made; the teapot on `the-dig-2`.

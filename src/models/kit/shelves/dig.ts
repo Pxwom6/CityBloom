@@ -4,6 +4,10 @@ import { drum, fine, pipe } from '../drawing';
 import { box, cap, lathe, loft, ngon, type P2, type Tris, type V3 } from '../geometry';
 import { pick, piece, size, yes, type Maker } from '../piece';
 
+// (And each other find's, in a file of its own.)
+export * from './digBones';
+export * from './digTram';
+
 /**
  * What came out from under the hill (docs/plans/the-dig.md): a hat big enough to be a roof, a face for the front of a
  * house, whose way in is through its beard, and a garden gnome, for whoever has a garden. Each is a closed solid.

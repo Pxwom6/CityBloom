@@ -62,7 +62,8 @@ export const ship: FindKind = {
     const p = PIECES[state - 1]?.[piece];
     if (!p) return null;
     const { x, z } = heapAt(state, piece);
-    return { x, z, size: Math.max(1, p.heap[0]) };
+    // (In the last hole her side is right behind it.)
+    return { x, z, size: Math.max(1, p.heap[0]), wall: state === PIT_STATES };
   },
   standBy(state, piece) {
     if (piece !== null) return before(state, piece);

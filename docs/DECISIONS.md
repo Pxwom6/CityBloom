@@ -4633,3 +4633,17 @@ All of it, with the reasons, is in the plans: `docs/plans/step-inside.md`, `stre
 - *One a town, from 3,000 residents, with three shops*: with four, one more of fifteen saved towns had no street for it.
 - *Given back, a quarter comes back*, as with whatever is bulldozed.
 - *A town without one saves, hashes and plays to the bit as before* (the peace, war and challenge goldens haven't moved).
+- *A street that is refused lights up three that wouldn't be*: a plain no is a riddle in a town where 39 pieces of 88 get one. The road that
+  would jam is lit up too, since that is what to widen.
+- *What is in the clock goes by the street's name, not by dice*: a street made wider keeps its goose, and a friend's street has something else.
+- *Fairs and match stalls keep off the High Street*, though the plan had them move in: its own stalls stand there, and two rows of stalls in one place
+  are none.
+- *No street lamps, no benches of the city's there*: it brings its own, and they stood in one another.
+- *All one does there is on the one button there is*: one sits, serves or plays until one walks off. Nothing has a menu, nothing can be lost, nothing is
+  paid for or paid out. If serving paid, somebody would stand behind the counter for it.
+- *At a stall for two, one hears and can only point*: with words alone it would be a game for friends on a call.
+- *Which customers come is worked out on both pages, and only what is handed over is sent*: no new message, no new protocol, and a page can't make the other's say
+  anything.
+- *A friend's drum sounds on the next beat*: word of it takes a tenth of a second or two, and on the beat late is wrong and a beat later is right.
+- *Whoever sits in the fountain is put out as the siren comes*, before it goes down: nobody is ever under the street.
+- *The bulldozer asks before a piece of the High Street goes, by mouse as well*: five steps of it were paid for, and a click is quick.

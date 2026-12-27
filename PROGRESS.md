@@ -1,16 +1,22 @@
 # PROGRESS
 
-## The High Street (branch `high-street`, 27 December 2026): the rules stand, nothing is drawn yet
+## The High Street (branch `high-street`, 27 December 2026): the rules stand and are measured; the page, its looks and what one does there are written and have never run
 From `the-dig-2` (ad055732), for a later update (docs/plans/high-street.md, with what a closed street does to a town):
 - **One street a town, five steps** (`highStreet {step, seg?}`, step 0 gives it back): from the second on it is closed to cars. Which street, prices
   and undo in `src/sim/systems/highStreet.ts`, what closing does to the roads in `highWays.ts`, where a car is left at a house in `kerbs.ts`,
   figures in `src/data/highStreet.ts`. Permission `projects`; none in challenges, scenarios while they are played, matches and maps.
 - **Saves 38, protocol 19** (36/17 are the dig's, 37/18 the mayor's house's; the migrations to 37 and 38 change nothing).
-- Tests: `tests/highStreet.test.ts`, `highStreetFuzz.test.ts` (`SEED= RUNS= STEPS=`), `tests/lockstep/highSection.ts`; probe
-  `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
 - **Measured** in three saved towns and, nine months on, in 23 small ones: nobody cut off, nobody out of work, about 5 % longer to work.
-- **Not yet**: the page (drawing, cars, driving oneself, jobs and the inspector don't know a closed street; the plan lists the files), the button, what
-  the town gains, the looks. **Waits for a free iMac**: the unit suite whole, and the cross-browser test in all three.
+- **The page** (40e07fbe): `ClientWorld.closedToCars()`, paving in `roadStyle.ts`, people on to their door in `src/render/toTheDoor.ts`, guide, rescue and jobs.
+- **Its looks and its card** (56ef2854): `src/render/high/` (late part `high`, `renderer.high`), `src/ui/HighStreet.tsx`, `src/ui/HighButton.tsx` (`tool-high`),
+  `src/client/high.ts` (`game.high`); the `highStreets` query says why not and which streets would do.
+- **On foot** (e0108e82): `src/street/high/` (late part `highDown`, stub `src/street/highPart.ts`): lanterns, tables, fountain, stall, band, benches, noon.
+  `StreetHost.settle(Stay)` is new: somebody stays put, sitting or standing, until they walk off. Test API `getHighStreet()` (`drawn`, `counter`).
+- Tests: `tests/highStreet.test.ts`, `highStreetFuzz.test.ts` (`SEED= RUNS= STEPS=`), `tests/lockstep/highSection.ts` (these ran), `highStreetPage`,
+  `highStreetShow`, `highStreetDown`, `bulldozeTool` (these haven't); probe `npx tsx scripts/dev/highstreet.ts <saves> [--all] [--months N] [--street name]`.
+- **Waits for a free iMac**, in this order: types and lint; those tests and their neighbours (festivals, match day, dig, street, road style, words, first
+  download); how long `highChoices` takes in a big city; the unit suite whole; the cross-browser test; then browsers: pictures by day and night on a phone held sideways,
+  an engine coming through, two friends at a stall, the cost in calls and triangles, how loud its noises are. **Not yet**: what the town gains.
 
 ## Something under the hill (branches `the-dig` and, with all of it, `the-dig-2`, 27 December 2026): five finds stand, each from the flag to the room
 From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):

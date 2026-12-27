@@ -2,18 +2,19 @@
 
 A town of 3,000 has money lying about, and no middle (`first-ride.md`, the end). So its mayor points at a street, and it
 becomes the High Street, in five steps paid for one at a time. From the second on no car drives along it. Branch
-`high-street`, for a later update. **The rules stand and are measured; nothing is drawn yet.** Why each thing is as it is
-stands in *slanted* letters.
+`high-street`, for a later update. **The rules stand and are measured. How it looks, its card and what one does there on
+foot are written and wait for their first run; what the town gains by it is still to come.** Why each thing is as it is stands in
+*slanted* letters.
 
 ## The five steps
 
 | | Costs | From the map | On foot |
 | --- | --- | --- | --- |
-| 1 lanterns and bunting | $8,000 | strings of flags across, a lantern at every door; cars still | the lanterns come on one after another as one walks under them at dusk |
-| 2 tables and a fountain | $14,000 | paving where the road was, a round fountain, cafe tables; **no cars** | sit down anywhere and be brought something; jump in the fountain |
-| 3 Saturday market | $20,000 | two rows of striped roofs, one day a week | a stall one can stand behind: hold up what the customer points at |
-| 4 buskers | $28,000 | a ring of people round somebody small | who play better the more people listen; pick up the triangle and join in |
-| 5 the clock | $40,000 | a big silly clock over the middle | at noon a door opens, and something comes out that shouldn't have been let in there |
+| 1 lanterns and bunting | $8,000 | strings of flags across, poles with a lantern each, benches; cars still | after dark each lantern comes on as one walks under it, with a note of its own; sit on a bench |
+| 2 tables and a fountain | $14,000 | paving where the road was, a round fountain, cafe tables; **no cars** | sit down and be brought something nobody ordered; jump in the fountain and splash |
+| 3 the market | $20,000 | striped roofs all the way along | a stall one can stand behind: find out what the customer wants |
+| 4 the busker | $28,000 | a ring of people round a dog with an accordion | which plays better the more people listen; join in with a triangle or a drum |
+| 5 the clock | $40,000 | a big crooked clock astride the street | at noon a door opens, and something comes out that shouldn't have been let in there |
 
 $110,000 in all, from 3,000 residents. *The towns measured for `first-ride.md` had $110,000 to $330,000 idle at that size.
 The first step is worth having by itself, and costs nobody their way to work.* Given back to the cars, a quarter comes back.
@@ -39,8 +40,9 @@ boulevard on the ground, joined to the highway, with three shops on it. Every "n
 | | |
 | --- | --- |
 | The only way to anything | "Cars have no other way round: build a road behind it first." Asked from each of its corners to each other, by the arrows, so a way round that runs one way only is half of one. |
-| Too many cars for the way round | "3,900 cars a day would go round by Bramble Way, and it can’t take them: widen it, or build another road." |
-| A way round of more than a minute and a half | "400 cars a day would drive a long way round: build them a shorter one behind it first." |
+| Too many cars for the way round | "That one would jam Bramble Way: 3,900 cars a day would go round by it. Make it wider first." |
+| A way round of more than a minute and a half | "That one would send 400 cars a day a long way round: build them a shorter one behind it first." |
+| Fewer than three shops | "Only one shop here: a High Street has at least 3." |
 | A bridge, the highway, a dirt road, a level crossing | Not these. |
 | A tram, a bus stop | "The tram runs here." "Move the stop round the corner first." *Moving them for the player would move the houses' way to work without a word.* |
 | A fire station, clinic, depot, landfill, port or base with its gate on it | "The fire station needs this road." |
@@ -104,18 +106,72 @@ the other has no street with three shops on it.
 **Is it worth it?** Yes. The fallback was a street that only looks like one, with the cars still on it. It isn't needed: nobody can be cut off
 by it, nobody has to look after it, and people hardly drive further.
 
+## A "no" that helps
+
+*In Town20k 39 pieces of street in 88 are refused, and a plain no is a riddle.* So "Our High Street?" on a road's card asks about this street
+and about all the others at once (the `highStreets` query, `highChoices` in the sim):
+
+- It would do: its whole stretch lights up on the map, with the price of the first step.
+- It wouldn't: why, in a sentence, with the road that is in the way (the one to be widened) lit up red, and **the three
+  best streets that would do lit up green, each a button that takes the view there**. *The best are those with
+  the most shops.*
+- None in town would do: that is said, with what it takes.
+
+## How it looks
+
+From above and from the pavement it is the same things: `src/render/high/plan.ts` says where each stands (sums alone, so every
+page of a room and whoever walks there has the same street), `models.ts` and `clockThings.ts` what they are made of, `show.ts` draws them.
+
+- Across the street from the middle: a way kept clear for an engine, tables and stalls by the kerb, the pavement, and the poles
+  at the back of it. What one step brings stays where it is with the next.
+- **An engine comes**: bollards and the fountain go down into the street, tables hop aside with whoever sits at them, the
+  dog's listeners step to the kerb, strollers too. When it has gone everything comes back. It is what one shows a friend.
+- Strings of lights and lanterns by night, from above one after another from one end to the other; on foot they are low until somebody
+  walks under them. Less motion: no swaying, no hopping, flags hang.
+- Fairs and match stalls keep off it (`freeStreetOf`), and it has no street lamps or benches but its own.
+- The clock's thing goes by the street's name: a goose in a bow tie, a cow, a bath with somebody in it, a washing machine, a snowman with
+  a fan. *By the name and not by dice, so that it is one's own street's, and a friend's street has another.*
+
+## On foot
+
+`src/street/high/`, a late part of its own (`highDown`), fetched once somebody is down in a city that has one. Everything is offered on
+the one button there is for that; nothing has a menu. One walks off, or jumps, and is done.
+
+- **Lanterns**: a scale without a wrong note in it (C D E G A), up the street and down again. Two friends make a tune of it.
+- **A table**: one sits down, and after a moment something comes: a tower of pancakes, five doughnuts, somebody's birthday cake. A press is a bite, and
+  one sees it get less. **With a friend on the other chair it is one sundae as high as they are, and two spoons.** Who had how many is said at the end.
+- **The fountain**: in one goes, up to the middle. "Splash" hits the nearest friend within 4.5 m. When a siren comes everybody is put out before it
+  goes down.
+- **A stall**: a customer comes up and says what they want without saying it ("Something with a lid.", "I never water anything."); four big buttons.
+  A wrong one gets a funny look and another try. **With a friend there, one hears what is said and can only point; the
+  other hears "Mmf mm mmmf?", sees the pointing, and has the things.** They change about after every second customer. *Pointing
+  and not only talking, because not everybody is on a call.*
+- **The band**: the dog plays a polka by the clock the room shares, so it is at the same bar on every phone, with fewer wrong notes the
+  more listen. One takes the triangle, the next one the drum; a ring round one's feet closes on the beat. A friend's hit
+  sounds on the next beat here, however late its word came.
+- **A bench**, for two. **Noon**: three strikes, a creak, and then the goose.
+
+Friends' pages are told with the codes the dig uses (`Hands.did`, 1 to 63) and one word more of what they are doing (`sit`, which
+rooms had already): no new protocol. Of a stall's customers nothing is sent but which thing went to which: both pages work them out
+from who the two are. A word lost on its way puts nobody out for more than a customer.
+
+In a city founded without "Step inside" none of this is offered, as nothing of the street is.
+
 ## What a phone pays
 
-Nothing yet. For the looks: one set of things a step, merged into one mesh along the street and drawn with the street's
-own chunk, so one or two draw calls; people as the crowds of a festival are, inside their cap. Down there they come with a late part, as the
-dig does. The first download: some words and the button.
+*Reckoned, not measured yet.* From above: some ten draw calls and 15,000 triangles for a street of 120 m, 33,000 for the longest there can be, and
+at most 54 people (150 on a good computer) in one of those calls. It draws nothing beyond 2.6 km, no tables beyond 1.4, no people beyond 800 m. On foot people near by are the
+street's own and count under its cap; a meal, a splash and the ring are a call each while they are there. The first download gets some words and a button; the looks come
+with the first High Street, and what there is to do there with the first walk.
 
-## What the page still has to learn
+## What the page knows of a closed street
 
-A closed street is so far only true in the sim. Drawing and walking read one-way roads in `src/render/{traffic,roadShape,roadFlow,roads,roadMesh,turnRound}.ts`,
-`src/street/{street,rescue,guide}.ts`, `src/street/jobs/{cityMap,chase}.ts`, `src/tools/roadTool.ts`, `src/ui/Inspector.tsx` and
-`src/client/{world,overlay}.ts`; each needs the same look at `RoadSegment.high`. The page knows the marks already.
-Whoever drives a car themselves in the street: bollards at both ends, which fold away for a fire engine.
+Which pieces are closed it works out from its own copy of the roads (`ClientWorld.closedToCars()`), as the sim does. It draws no car and no bus there
+and nobody calls one down there; people who live there walk on from the corner to their door (`toTheDoor.ts`); it is paved from kerb
+to kerb without lines, and a wide road's planted middle goes; the guide, the rescue jobs and the taxi's map of the city go round. On the traffic
+map it has no colour, as nothing drives there. The road tool says the sim's own words for what can't be done to it (an arrow, a tram, a stop, a
+narrower or wider kind without pavements), and the bulldozer asks first, by mouse as well. Bollards stand at both ends for whoever drives themselves,
+and go down for an engine.
 
 ## Not in the first version
 
@@ -126,5 +182,8 @@ Whoever drives a car themselves in the street: bollards at both ends, which fold
 
 ## In what order
 
-1. The button on a road's card, the stretch shown before it is paid, its price and its "no" with the place pointed at. Steps 1 and 2 drawn.
-2. The market and the stall. 3. The buskers. 4. The clock. Then what the town gains, last, when it can be weighed.
+1. The rules, measured. Done.
+2. What the page knows, how it looks, its card. Written, not run.
+3. On foot. Written, not run.
+4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured.
+5. What the town gains, last, when it can be weighed: a fifth more customers, land worth a bit more, a bit more cheer near by, a few visitors.

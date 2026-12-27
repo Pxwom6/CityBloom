@@ -102,8 +102,8 @@ the size of a person. Made of clay, a different hat, beard and hobby each, and o
   with a bite out of it, a teabag, a rubber duck; something round that has landed and won't lie down, a cup with room for five, its saucer, a
   brush for a very itchy back; and then a jug that is a cow, a shower cap (size: mole), and nothing but pot. When the last of the steam is let
   go **it comes up on its own steam**, one hop after another, and its lid flies once round it like what it was taken for, and sits down on top.
-- *The picture on it* is of the player's own town: twenty of its buildings and what it is proud of, painted on in blue, each on the side it
-  stands on. A dig in another town has another pot.
+- *The picture on it* is of the player's own town: twenty places of it painted on in blue, houses, works and towers as it has them, and a
+  tree now and then. A dig in another town has another pot.
 - *The paper:* "Elephant's trunk found" · "Elephant has one large ear" · "Elephant is a flying saucer" · "Milk?"
 - *With a thumb:* **hold it in, and let go.** The heaps steam. A thumb on a hole and the lump swells, hums and begins to whistle; let go, and it
   flies. Too soon and it says pff. At the very last moment two go at once. Whoever can't let go at all has it go off under the thumb. A friend
@@ -255,6 +255,9 @@ button, the next six what a computer draws of the crowd, and the rest what the m
 
 The ship, against the same pit without her: one call and 440 to 3,540 triangles more from 90 m, by state, 3,130 all out (1,480 from 200 m); on foot
 two calls and 3,770. Her hall is 6,960 triangles near, 3,780 from further off and 820 on the skyline; her room 22,300.
+
+The teapot, against the same pit without it: two calls and 5,900 triangles more from 60 and 90 m with all of it out (6,900 with the earth on), one call and
+3,000 from 200 m on; on foot two calls and 6,400. The twenty sights painted on it are no mesh of their own. Its hall is 6,300 triangles near; its room 24,200.
 
 ## The order
 

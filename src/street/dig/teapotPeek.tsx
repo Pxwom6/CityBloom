@@ -60,7 +60,8 @@ function PeekView({ street }: { street: StreetHost }) {
   return (
     <div class="brush-view" data-testid="peek">
       <div class="brush-pad" onPointerDown={() => lens.press()} />
-      <div class="brush-top">
+      {/* (Under the picture, as in a film: over it hangs the lid, and in a room the friends' button.) */}
+      <div class="brush-foot">
         <div class="brush-said" role="status">
           {lens.said}
         </div>

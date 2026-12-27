@@ -12,7 +12,7 @@ import { ALL, Bits, FAR, FOOT, MID, type Bit } from './shipKit';
 import { FLIES, onItsWay } from './shipPieces';
 import { Soup, type P } from './soup';
 import { Steam } from './steam';
-import { angleOf, CHINA, PLACES, potBits, RIM, type Sight } from './teapotBody';
+import { CHINA, PLACES, potBits, RIM, type Sight } from './teapotBody';
 import { CUP_AT, heapAt, homeOf, HOPS, LANDS, LID, LID_AT, lidAt, LUMPS, lumpWay, PIECES, pieceOf, POPS, poseAt, POT, potAt, seenFrom, SHUT, SIDES, SPOUT_ROPE, stuckOf, SUNK, tipOf, type Lift, type PotBit, type PotPiece } from './teapotPieces'; // prettier-ignore
 import { cupSolid } from './teapotSolid';
 import { crockery, CUP, vent } from './teapotThings';
@@ -209,29 +209,35 @@ export class TeapotShow implements FindShow {
 
   // ---------------------------------------------------------------- its picture
 
-  /** The town it stands by is the one that is painted on it: each side of it has what one would see that way. */
+  /**
+   * The town it stands by is the one that is painted on it, as one would see it who turned round once. It goes all the way
+   * round the pot, wherever it lies: most digs are at the edge of a town, and from three sides there would be trees.
+   */
   look(world: Pick<ClientWorld, 'buildings'>, at: Seat): void {
-    // (High and low by turns, as long as there are both: towers all round would be a fence.)
-    const best = Array.from({ length: PLACES }, (): [Sight, number] => ['tree', 0]);
-    const wants = (k: number, what: Sight) =>
-      (what === 'tower' || what === 'block') === (k % 2 === 1) ? 12 : 1;
+    const seen: { what: Sight; a: number; far: number }[] = [];
     for (const b of world.buildings.values()) {
       const p = toLot(at, b.x, b.z);
       const [x, z] = [p.x - POT.x, p.z - POT.z];
       const far = Math.hypot(x, z);
       if (far > 1_500) continue;
       const what: Sight = b.def.startsWith('I') ? 'works' : b.density > 2 ? 'tower' : b.density > 1 ? 'block' : 'house'; // prettier-ignore
-      const score = COUNTS[what] / (60 + far);
-      const a = Math.atan2(z, x);
-      let [k, off] = [0, Infinity];
-      for (let i = 0; i < PLACES; i++) {
-        const d = Math.abs(Math.atan2(Math.sin(a - angleOf(i)), Math.cos(a - angleOf(i))));
-        if (d < off) [k, off] = [i, d];
-      }
-      const its = score * wants(k, what);
-      if (off < 0.3 && its > best[k]![1]) best[k] = [what, its];
+      seen.push({ what, a: Math.atan2(z, x), far });
     }
-    this.town = best.map(([what]) => what);
+    seen.sort((p, q) => p.a - q.a || p.far - q.far);
+    // (Now and then a tree. And high and low by turns, as long as there are both: towers all round would be a fence.)
+    const share = seen.length / (PLACES - PLACES / 5);
+    let from = 0;
+    this.town = Array.from({ length: PLACES }, (_, k): Sight => {
+      if (k % 5 === 4) return 'tree';
+      const high = k % 2 === 1;
+      let [best, most]: [Sight, number] = ['tree', 0];
+      for (const o of seen.slice(Math.floor(from * share), Math.floor((from + 1) * share))) {
+        const its = (COUNTS[o.what] / (60 + o.far)) * ((o.what === 'tower' || o.what === 'block') === high ? 12 : 1); // prettier-ignore
+        if (its > most) [best, most] = [o.what, its];
+      }
+      from++;
+      return best;
+    });
     this.stale = true;
   }
   get picture(): readonly Sight[] {

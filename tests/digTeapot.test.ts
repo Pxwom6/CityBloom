@@ -8,7 +8,7 @@ import { buildRoom } from '../src/inside/recipe';
 import room from '../src/models/recipes/inside/town/digteapot';
 import { toCity, type Seat } from '../src/render/dig/hole';
 import { DEEPEST } from '../src/render/dig/pit';
-import { angleOf, PLACES } from '../src/render/dig/teapotBody';
+import { PLACES } from '../src/render/dig/teapotBody';
 import { CUP_AT, heapAt, LID, lidAt, POPS, poseAt, POT, potAt, POURS, pullAt, RAMP, SHUT, SUNK, tipOf } from '../src/render/dig/teapotPieces'; // prettier-ignore
 import { COLD, POT_COST, TeapotShow } from '../src/render/dig/teapotShow';
 import { CUP } from '../src/render/dig/teapotThings';
@@ -171,27 +171,32 @@ describe('how it comes up', () => {
     }
   });
 
-  it('wears the town it stands by: what one would see on that side of it', () => {
+  it('wears the town it stands by, all the way round it, wherever that lies', () => {
     const s = show(5, 0);
-    // A tower on one side of it, a works on another, and a cottage before the tower.
-    const put = (k: number, far: number, o: Partial<BuildingData>): BuildingData => {
-      const a = angleOf(k);
-      return { ...toCity(AT, POT.x + Math.cos(a) * far, POT.z + Math.sin(a) * far), ...o } as BuildingData;
+    const wears = (list: { a: number; far: number; def: string; density: number }[]) => {
+      const all = list.map(({ a, far, ...o }) => ({ ...toCity(AT, POT.x + Math.cos(a) * far, POT.z + Math.sin(a) * far), ...o }) as BuildingData); // prettier-ignore
+      s.look({ buildings: new Map(all.map((b, i) => [i, b])) }, AT);
+      expect(s.picture).toHaveLength(PLACES);
+      return s.picture;
     };
-    const list = [put(3, 200, { def: 'R301', density: 3 }), put(3, 60, { def: 'R101', density: 1 }), put(14, 90, { def: 'I101', density: 1 }), put(7, 5_000, { def: 'R301', density: 3 })]; // prettier-ignore
-    s.look({ buildings: new Map(list.map((b, i) => [i, b])) }, AT);
-    const kinds = s.picture;
-    expect(s.picture).toHaveLength(PLACES);
-    expect(s.picture[3]).toBe('tower');
-    expect(s.picture[14]).toBe('works');
-    expect(s.picture.filter((w) => w !== 'tree')).toHaveLength(2);
+    const some = (n: number, a: number, def: string, density: number, far = 200) =>
+      Array.from({ length: n }, (_, i) => ({ a: a + i * 0.012, far: far + i, def, density }));
+    const count = (what: string) => s.picture.filter((w) => w === what).length;
+    // Nobody lives there yet, or far too far off.
+    wears(some(30, 1, 'R301', 3, 5_000));
+    expect(count('tree')).toBe(PLACES);
+    // A village behind it: houses all round, the works they work at, and trees.
+    wears([...some(60, 2, 'R101', 1), ...some(4, 2.9, 'I101', 1)]);
+    expect(count('tree')).toBe(PLACES / 5);
+    expect(count('works')).toBeGreaterThan(0);
+    expect(count('house')).toBeGreaterThan(PLACES / 2);
+    // Towers and cottages: a town and not a fence, high and low by turns.
+    wears([...some(200, -2, 'R301', 3), ...some(200, -2, 'R101', 1, 400)]).forEach((w, k) =>
+      expect(w, `${k}`).toBe(k % 5 === 4 ? 'tree' : k % 2 ? 'tower' : 'house'),
+    );
     s.update(0.05, new PerspectiveCamera());
     expect(s.where('tower3')).not.toBeNull();
     expect(s.where('house3')).toBeNull();
-    // With towers and cottages all round it is a town and not a fence: high and low by turns.
-    const all = kinds.flatMap((_, k) => [put(k, 90, { def: 'R301', density: 3 }), put(k, 400, { def: 'R101', density: 1 })]); // prettier-ignore
-    s.look({ buildings: new Map(all.map((b, i) => [i, b])) }, AT);
-    s.picture.forEach((w, k) => expect(w, `${k}`).toBe(k % 2 ? 'tower' : 'house'));
     s.dispose();
   });
 });

@@ -184,8 +184,8 @@ test('the 8:14, one at each end, in turn: the back door flies open, on both page
   check();
 });
 
-/** So far apart may two pages have begun the same thing (ms): a word's way there, and a slow frame or two. */
-const APART = 450;
+/** So far apart may two pages have begun the same thing (ms): a word's way there, and a slow page's frames (WebKit: 453). */
+const APART = 800;
 const room = async (page: Page) => (await page.evaluate(() => window.__game!.getInside()))!;
 /** A finger on a toy, as near its middle as it can be found by one. */
 const press = async (page: Page, name: string) => {

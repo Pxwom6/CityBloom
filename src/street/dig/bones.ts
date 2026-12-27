@@ -1,8 +1,8 @@
-import { Vector3 } from 'three';
+import { Box3, PerspectiveCamera, Vector3 } from 'three';
 import { RIB_WORDS } from '../../data/digs/bones';
 import { BonesShow, pieceAt } from '../../render/dig/bones';
 import { RIBS, ribAt } from '../../render/dig/bonesShape';
-import { DEEPEST, FLOORS, floorAt } from '../../render/dig/pit';
+import { DEEPEST, FLOORS, floorAt, RIM } from '../../render/dig/pit';
 import type { P } from '../../render/dig/soup';
 import type { DigEffects } from '../../render/dig/show';
 import type { Lens, Offer, StreetHost } from '../parts';
@@ -18,6 +18,13 @@ import { bone, crumble } from './noises';
 
 /** By itself, a bit so often (s); and at the end the notes come back so close behind one another. */
 const EACH = { knock: 0.17, back: 0.065 };
+/** The last so many bits can't hold on by themselves: one of them may well be round the back, where no finger gets. */
+const LAST = 2;
+/** Nobody knocks from further off than this (m). */
+const FURTHEST = 12;
+/** In a narrow picture, from further off than this (m) one tries so far round it as well (radians). */
+const ROUND = { from: 5.2, by: [0.45, -0.45, 0.85, -0.85] } as const;
+const UP = new Vector3(0, 1, 0);
 
 export class Knocking extends Bent {
   private readonly show: BonesShow | null;
@@ -31,35 +38,98 @@ export class Knocking extends Bent {
     this.next();
   }
 
+  /** The middle of its earth. */
+  private readonly middle = new Vector3();
+
   private get from(): { at: Vector3; to: Vector3; out: number } {
     const { at, to, out } = pieceAt(this.show!.state, this.piece);
-    return { at: new Vector3(at[0], at[1], at[2]), to: new Vector3(to[0], 0, to[1]), out };
+    const way = new Vector3(to[0], 0, to[1]).applyAxisAngle(UP, this.turned);
+    return { at: new Vector3(this.middle.x, at[1], this.middle.z), to: way, out };
+  }
+  private open(): void {
+    const { to } = this.from;
+    const crust = this.show?.open(this.piece, new Vector3(to.x, 0.45, to.z).normalize());
+    // (It may be two lumps, side by side: one looks between them.)
+    if (crust) new Box3().setFromPoints([...crust.places]).getCenter(this.middle);
   }
 
-  protected begin(piece: number): void {
+  protected begin(): void {
     this.last = null;
     this.notes = [];
     this.next_ = 0;
-    if (this.show) this.show.open(piece, new Vector3(this.from.to.x, 0.45, this.from.to.z).normalize());
+    this.turned = 0;
+    this.stood.key = '';
+    this.open();
   }
   protected end(): void {
     this.show?.close();
   }
 
-  protected sight(): Sight | null {
-    const { show } = this;
+  /** So far off (m) one stands from this piece in this picture: close by, or as far as it takes to have all of it in it. */
+  private readonly stood = { key: '', off: 0 };
+  /** And so far round it (radians) from where one usually stands. */
+  private turned = 0;
+
+  protected sight(cam: PerspectiveCamera): Sight | null {
+    const { show, stood } = this;
     if (!show || this.over) return null;
+    const key = `${this.piece}:${cam.aspect.toFixed(2)}`;
+    if (stood.key !== key) {
+      stood.key = key;
+      stood.off = this.far(cam);
+      if (cam.aspect < 1 && stood.off > ROUND.from && show.crust?.left === show.crust?.all) this.round(cam);
+    }
+    return this.seen(stood.off);
+  }
+
+  /** Two lumps side by side are small in a narrow picture: from more along them they are closer together. */
+  private round(cam: PerspectiveCamera): void {
+    let best = { turned: 0, off: this.stood.off, by: this.stood.off };
+    for (const turned of ROUND.by) {
+      this.turned = turned;
+      this.open();
+      const off = this.far(cam);
+      if (off + Math.abs(turned) < best.by) best = { turned, off, by: off + Math.abs(turned) };
+    }
+    this.turned = best.turned;
+    this.stood.off = best.off;
+    this.open();
+  }
+
+  /** So far off all of it is in the picture. */
+  private far(cam: PerspectiveCamera): number {
+    let off = 1.8 + this.from.out * 1.15;
+    while (off < FURTHEST && !this.inPicture(this.seen(off), cam)) off += 0.2;
+    return off;
+  }
+
+  /** What one sees from so far off, over a step or over the edge of the hole if it takes as far as that. */
+  private seen(off: number): Sight {
     const { at, to, out } = this.from;
-    const floor = FLOORS[show.state - 1]!;
-    // (Held upright the picture is narrow: from further off.)
-    let off = (1.2 + out * 1.15) * (this.aspect < 1 ? 1.35 : 1) + 0.6;
-    while (off > 1.5 && floorAt(show.state, at.x + to.x * (off + 0.3), at.z + to.z * (off + 0.3)) === null)
-      off -= 0.2;
+    const { state } = this.show!;
+    const floor = FLOORS[state - 1]!;
     const y = Math.max(at.y + DEEPEST, floor);
+    let up = Math.max(floor + 0.75, y + 0.35 + off * 0.18 + out * 0.15);
+    for (let d = 0.8; d < off + 0.3; d += 0.2) {
+      const ground = floorAt(state, at.x + to.x * d, at.z + to.z * d) ?? RIM;
+      if (ground > floor + 0.01) up = Math.max(up, y + ((ground + 0.35 - y) * off) / d);
+    }
     return {
-      eye: new Vector3(at.x + to.x * off, Math.max(floor + 0.75, y + 0.5 + out * 0.35), at.z + to.z * off),
+      eye: new Vector3(at.x + to.x * off, up, at.z + to.z * off),
       at: new Vector3(at.x, y - 0.1, at.z),
     };
+  }
+
+  /** Is every bit of its crust where a thumb gets to: clear of the edges, and of the button under it? */
+  private inPicture({ eye, at }: Sight, { fov, aspect }: PerspectiveCamera): boolean {
+    const cam = new PerspectiveCamera(fov, aspect, 0.1, 100);
+    cam.position.copy(eye);
+    cam.lookAt(at);
+    cam.updateMatrixWorld();
+    return (this.show?.crust?.places ?? []).every((p) => {
+      const o = new Vector3(p.x, p.y + DEEPEST, p.z).project(cam);
+      return Math.abs(o.x) < 0.74 && o.y < 0.72 && o.y > -0.52;
+    });
   }
 
   press(x: number, y: number): void {
@@ -85,9 +155,17 @@ export class Knocking extends Bent {
     if (bit !== null) this.knock(bit);
   }
 
+  override frame(dt: number): void {
+    super.frame(dt);
+    const { crust } = this.show ?? {};
+    if (!crust || this.held || crust.left > LAST) return;
+    this.byItself(dt);
+  }
+
   private knock(bit: number): void {
     const { show, street } = this;
     if (!show?.crust) return;
+    this.next_ = EACH.knock;
     show.knock(bit);
     this.notes.push(bit);
     bone(street.sound(), bit, 0.9);

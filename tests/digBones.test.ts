@@ -6,7 +6,7 @@ import { BonesShow, pieceAt } from '../src/render/dig/bones';
 import { bonesEarth, digger, LITTLE, RIBS, SNAIL, snailAt } from '../src/render/dig/bonesShape';
 import { FLOORS, floorAt } from '../src/render/dig/pit';
 import type { DigEffects } from '../src/render/dig/show';
-import { bones, Playing } from '../src/street/dig/bones';
+import { bones, Knocking, Playing } from '../src/street/dig/bones';
 import type { FindPlay } from '../src/street/dig/find';
 import { pitchOf } from '../src/street/dig/noises';
 import type { StreetHost } from '../src/street/parts';
@@ -61,6 +61,39 @@ describe('the digger', () => {
       }
       show.dispose();
     }
+  });
+
+  it('has every bit of its earth where a thumb goes to, on a phone either way up and on a laptop', () => {
+    const missed: string[] = [];
+    for (const [aspect, fov] of [
+      [390 / 844, 70],
+      [844 / 390, 54],
+      [1280 / 800, 54],
+    ] as const)
+      for (let state = 1; state <= PIT_STATES; state++)
+        for (let piece = 0; piece < FINDS.bones.pieces[state - 1]!; piece++) {
+          const show = new BonesShow(state, (1 << piece) - 1, 'phone');
+          const street = {
+            ...{ lens: null, sound: () => null, sounds: { play: vi.fn() }, say: vi.fn() },
+            game: { lessMotion: true, drawNow: vi.fn(), dispatch: () => Promise.resolve({ ok: true }) },
+          };
+          const pit = { id: 1, dig: { find: 'bones', state, free: (1 << piece) - 1 } };
+          const effects = { find: show, at: AT, pit } as unknown as DigEffects;
+          const lens = new Knocking(street as unknown as StreetHost, effects, () => null);
+          const cam = new PerspectiveCamera(fov, aspect, 0.1, 200);
+          for (let t = 0; t < 2; t += 0.05) lens.aim(cam, 0.05);
+          // The middle of the picture: clear of the button under it, and of the words at its top corner.
+          let taps = 0;
+          for (let y = 0.7; y > -0.5; y -= 0.1)
+            for (let x = -0.7; x < 0.71; x += 0.1, taps++) if (show.crust?.left) lens.press(x, y);
+          const { left } = show.crust ?? { left: 0 };
+          // (The last of it can't hold on by itself.)
+          for (let t = 0; t < 0.6; t += 0.05) lens.frame(0.05);
+          if (!lens.said) missed.push(`${aspect.toFixed(2)}, state ${state}, piece ${piece}: ${left} of ${show.crust!.all} left`); // prettier-ignore
+          expect(taps).toBeGreaterThan(100);
+          show.dispose();
+        }
+    expect(missed).toEqual([]);
   });
 
   it('rings from the left to the right, five notes to the octave', () => {

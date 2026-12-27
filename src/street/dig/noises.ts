@@ -47,10 +47,10 @@ export function bell(bus: Bus | null, gain = 1): void {
   if (!bus) return;
   for (const after of [0, 0.24])
     for (const [f, g, l] of [
-      [1318, 0.09, 1.5],
-      [2637, 0.045, 0.9],
-      [3560, 0.025, 0.5],
-      [5280, 0.015, 0.25],
+      [1318, 0.072, 1.5],
+      [2637, 0.036, 0.9],
+      [3560, 0.02, 0.5],
+      [5280, 0.012, 0.25],
     ] as const)
       ping(bus, f, g * gain * (after ? 1 : 0.8), l, 'sine', after);
 }
@@ -78,9 +78,9 @@ export const pitchOf = (k: number, flat = 0): number =>
 export function bone(bus: Bus | null, k: number, gain = 1, after = 0, flat = 0): void {
   if (!bus) return;
   const f = pitchOf(k, flat);
-  ping(bus, f, 0.26 * gain, 0.55, 'sine', after);
-  ping(bus, f * 3.93, 0.07 * gain, 0.16, 'sine', after);
-  ping(bus, f * 9.2, 0.03 * gain, 0.05, 'triangle', after);
+  ping(bus, f, 0.185 * gain, 0.55, 'sine', after);
+  ping(bus, f * 3.93, 0.05 * gain, 0.16, 'sine', after);
+  ping(bus, f * 9.2, 0.022 * gain, 0.05, 'triangle', after);
 }
 /** The crust comes off. */
 export function crumble(bus: Bus | null, gain = 1): void {

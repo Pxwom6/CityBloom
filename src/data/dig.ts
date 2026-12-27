@@ -24,7 +24,7 @@ export const FINDS: Readonly<Record<FindId, FindDef>> = {
     pieces: [3, 6, 8, 8],
     hall: 'dighall',
     name: 'Hall of the gnomes',
-    blurb: 'What was under the hill, where it was found, with a roof on.',
+    blurb: 'Forty garden gnomes, standing to attention. Try not to blink.',
     drawn: true,
   },
 

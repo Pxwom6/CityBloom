@@ -45,8 +45,9 @@ same one as long as it is free. The first of these that a city has:
    *A city built up to the last lot still has an edge. The path is there because a hall wants visitors, and visitors want a road.*
 
 Then the same three again, further out and on steeper ground. **Never under a house, a park or a road: nothing is pulled down for
-it.** Ten saved cities were tried as they are and with every lot zoned (`scripts/dev/digspots.ts`): each has its flag. Only an island built up to
-the shore has none.
+it.** Fourteen saved cities were tried (`scripts/dev/digspots.ts`): five have free land by a road, nine have their flag on an empty lot, and with every
+lot zoned all fourteen have it on one. Looking for it takes the city 1 to 28 ms (23 with 100,000 residents), once a day. Only an island built up
+to the shore has none.
 
 **Nothing is in its way, and it is in nobody's.** The flag is a word, not a building: it takes no ground. Whoever zones,
 builds or lays a road there does so, unasked, and the flag is somewhere else next morning ("It goes on further than we

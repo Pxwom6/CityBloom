@@ -57,13 +57,13 @@ export const tub = (): Made =>
   });
 
 /** What is on a stall's counter, told apart by its colour. */
-const HEAP: Record<StallKind, string> = {
-  food: '#d99a4e',
-  drinks: '#e07b39',
-  flowers: '#ef8fb4',
-  sweets: '#f29ac0',
-  gifts: '#4f7fc9',
-  harvest: '#d9772f',
+export const HEAP: Record<StallKind, Color> = {
+  food: new Color('#d99a4e'),
+  drinks: new Color('#e07b39'),
+  flowers: new Color('#ef8fb4'),
+  sweets: new Color('#f29ac0'),
+  gifts: new Color('#4f7fc9'),
+  harvest: new Color('#d9772f'),
 };
 export const stall = (kind: StallKind, awning: Color): Made =>
   made((m) => {
@@ -71,7 +71,7 @@ export const stall = (kind: StallKind, awning: Color): Made =>
     for (const x of [-w, w])
       for (const e of [-0.06, 0.06])
         m.quad([x - e, 0, -0.95], [x - e, 2.1, -0.95], [x + e, 2.1, -0.95], [x + e, 0, -0.95], INK.woodDark);
-    m.box(-w, w, 0, 0.95, -1.0, -0.42, INK.wood, new Color(HEAP[kind]));
+    m.box(-w, w, 0, 0.95, -1.0, -0.42, INK.wood, HEAP[kind]);
     m.quad([-w, 0.44, -1.03], [-w, 0.96, -1.03], [w, 0.96, -1.03], [w, 0.44, -1.03], awning);
     for (let i = 0; i < 6; i++) {
       const x0 = -w - 0.15 + (i * (w + 0.15)) / 3;

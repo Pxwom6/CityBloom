@@ -17,6 +17,7 @@ import {
   Vector4,
 } from 'three';
 import { hash2 } from '../sim/rng';
+import { LIT } from './festivalModels';
 
 export interface Glow {
   x: number;
@@ -48,8 +49,11 @@ vec3 sway(vec3 p, float t, float on) {
   return vec3(0.05 * w, 0.03 * sin(t * 2.1 + p.x * 0.4 + p.z * 0.3), 0.06 * w) * on;
 }`;
 
-/** What a fair's one mesh is painted with (`Merger`): what hangs from its strings sways with them. */
-export function fairMaterial(): {
+/**
+ * What a fair's one mesh is painted with (`Merger`): what hangs from its strings sways with them. `lights`: and what is
+ * `LIT` shines by so much of its own colour, so that it can be told what lies in the shade of an awning.
+ */
+export function fairMaterial(lights = 0): {
   mat: MeshLambertMaterial;
   time: { value: number };
   on: { value: number };
@@ -68,8 +72,21 @@ export function fairMaterial(): {
         '#include <begin_vertex>',
         '#include <begin_vertex>\nif (aSway > 0.5) transformed += sway(position, uSwayTime, uSwayOn);',
       );
+    if (!lights) return;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vLit;')
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>\nvLit = aSway > 0.5 ? 0.0 : aSway * ${(1 / LIT).toFixed(3)};`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vLit;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * vLit * ${lights.toFixed(3)};`,
+      );
   };
-  mat.customProgramCacheKey = () => 'festival-fair';
+  mat.customProgramCacheKey = () => `festival-fair${lights || ''}`;
   return { mat, time, on };
 }
 

@@ -108,7 +108,7 @@ function slim(g: BufferGeometry): BufferGeometry {
       c16[i * 4 + k] = Math.round(Math.max(0, Math.min(1, col![i * 3 + k]!)) * 65535);
     }
     c16[i * 4 + 3] = 65535;
-    s8[i * 4] = sway![i]! ? 255 : 0;
+    s8[i * 4] = Math.round(sway![i]! * 255);
   }
   const out = new BufferGeometry();
   out.setAttribute('position', g.getAttribute('position'));

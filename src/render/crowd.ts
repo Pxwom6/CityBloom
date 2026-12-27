@@ -271,6 +271,7 @@ export class Crowd {
     tall = size,
     /** On a chair, and the `y` the street has for them there. */
     sits?: number,
+    lean = 0,
   ): void {
     const { on, list, far, reach } = closeBy;
     const off = on ? Math.hypot(x - closeBy.x, z - closeBy.z) : CLOSE;
@@ -280,7 +281,7 @@ export class Crowd {
         ...{ id: this.first + id, x, y: sits ?? y, z, heading: -yaw },
         ...{ shirt, size: tall, lift: up, sits: sits !== undefined },
       });
-    else this.add(x, y, z, yaw, shirt, up, size);
+    else this.add(x, y, z, yaw, shirt, up, size, lean);
   }
 
   /** A flag held up by whoever stands there. */

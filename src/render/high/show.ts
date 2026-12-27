@@ -18,15 +18,25 @@ import type { Calm } from '../calm';
 import { closeBy, Crowd, SHIRTS } from '../crowd';
 import { Bulbs, fairMaterial, Pools, type Glow, type Pool } from '../festivalLights';
 import { BRIGHT, Merger, stall, type Made } from '../festivalModels';
-import { alongRope, onStreet, planStroll, strollAt, type Stroll } from '../festivalPlan';
+import { alongRope, onStreet, planStroll, strollAt, type StallKind, type Stroll } from '../festivalPlan';
 import { Sent } from '../geom';
 import type { LifeFrame } from '../life';
 import type { RoadFlow } from '../roadFlow';
 import { StreetLine } from '../streetLine';
 import { clockThing, CLOCK_THINGS, type ClockThing } from './clockThings';
 import { Drops, Lanterns } from './glow';
+import { goods } from './goods';
 import * as models from './models';
-import { aroundIt, BASIN, piecesOf, planHigh, streetSeed, type HighPlan, type Turned } from './plan';
+import {
+  aroundIt,
+  BASIN,
+  piecesOf,
+  planHigh,
+  streetSeed,
+  type HighPlan,
+  type Piece,
+  type Turned,
+} from './plan';
 import { Standing, type Thing } from './standing';
 import * as thin from './thin';
 
@@ -41,14 +51,13 @@ import * as thin from './thin';
 
 /**
  * How many people it has at its fullest, and drops in its fountain; and how near a thing is to be drawn as it is from
- * close to (m). `faces`: whoever is nearer than this to the player is drawn round and with a face, which is thirty times the
- * triangles (m).
+ * close to (m).
  */
-const LOOKS: Record<Quality, { people: number; drops: number; near: number; faces: number }> = {
-  phone: { people: 54, drops: 32, near: 15, faces: 11 },
-  low: { people: 54, drops: 32, near: 15, faces: 11 },
-  medium: { people: 100, drops: 56, near: 32, faces: 18 },
-  high: { people: 150, drops: 96, near: 64, faces: 26 },
+const LOOKS: Record<Quality, { people: number; drops: number; near: number }> = {
+  phone: { people: 54, drops: 32, near: 15 },
+  low: { people: 54, drops: 32, near: 15 },
+  medium: { people: 100, drops: 56, near: 32 },
+  high: { people: 150, drops: 96, near: 64 },
 };
 /** Of those people: round the dog, behind the stalls, and at the tables; whoever is left strolls. */
 const SHARE = { ring: 0.22, stalls: 0.28, tables: 0.24 };
@@ -58,15 +67,19 @@ export const isFree = (table: number): boolean => table % 3 === 1;
 const WHO = { ring: 1000, sells: 2000, sits: 3000 };
 /** On foot nobody further off than this (m) is drawn. */
 const AWAY = 85;
-/** Its strings keep every flag, the clock its numbers and the tables their chairs for so much longer. */
-const KEEPS = { strings: 3.2, clock: 3, tables: 1.5 };
+/** Its strings keep every flag, the clock its numbers and the tables their chairs for so much longer; a mug is small. */
+const KEEPS = { strings: 3.2, clock: 3, tables: 1.5, goods: 0.75 };
 /** Seen from this far, by how far the camera is: all of it, its people, their arms, and the small things that move (m). */
 const FAR = { all: 2_600, people: 820, arms: 75, small: 170 };
 /** Something comes through: how near it is as each of them gets out of its way (m). */
-const WAY = { bollard: 17, table: 10, fountain: 24, people: 13 };
+const WAY = { bollard: 17, table: 10, fountain: 24, people: 26, ring: 30 };
+/** From an engine's middle to somebody who has stepped aside; and how near the kerb they may stand: there are stalls (m). */
+const ROOM = { side: 1.45, kerb: 1.5 };
 const PACE = 1.4 * VEHICLE_SPEED_SCALE * 0.5;
 /** On foot after dark a lantern is low until somebody walks under it, and stays bright for a while (s). */
 const LAMP = { near: 4.2, low: 0.32, lasts: 9 };
+/** How much of their own colour the things on the stalls shine by: under an awning it is dark at noon. */
+const SHINES = 0.35;
 /** Noon, in hours: how long whatever comes out is out. */
 export const NOON = { from: 12, lasts: 1.6 };
 
@@ -93,13 +106,17 @@ const every = <T>(list: readonly T[], n: number): T[] =>
 /** Somewhere along it that something drives now. */
 interface Coming {
   piece: number;
+  /** How far along it, and how far off its middle. */
   s: number;
+  v: number;
 }
 interface Walker {
   piece: number;
   walk: Stroll;
   shirt: Color;
   size: number;
+  /** Which way they step out of the way of what comes now: along the street's right, or its left; 0: nothing comes. */
+  dodge: number;
   own: number;
 }
 
@@ -129,7 +146,7 @@ export class HighEffects {
   readonly stats = { people: 0, tables: 0, stalls: 0, triangles: 0, ms: 0 };
 
   private key = '';
-  private readonly paint = fairMaterial();
+  private readonly paint = fairMaterial(SHINES);
   /** Tables and bollards, their parasols in a colour of each one's own. */
   private readonly tints = tintMaterial();
   private readonly solid = new MeshLambertMaterial({ vertexColors: true });
@@ -295,9 +312,12 @@ export class HighEffects {
     if (this.shut) {
       const [tub, tubThin] = [models.tub(), thin.tub()];
       for (const t of plan.tubs) things.put(tub, tubThin, t, t.yaw);
+      const made = new Map<string, Made>();
+      const wares = (kind: StallKind) => made.get(kind) ?? made.set(kind, goods(kind)).get(kind)!;
       for (const s of plan.stalls) {
         const awning = BRIGHT[s.colour]!;
-        things.put(stall(s.kind, awning), thin.stall(s.kind, awning), s, s.yaw);
+        things.put(stall(s.kind, awning, thin.HEAP[s.kind]), thin.stall(s.kind, awning), s, s.yaw);
+        things.put(wares(s.kind), null, s, s.yaw, 1, KEEPS.goods, 1);
       }
       if (plan.busker) things.put(models.buskerBox(), thin.buskerBox(), plan.busker, plan.busker.yaw);
       const shades = models.SHADES.map((_, i) => [models.table(i), thin.table(i)] as const);
@@ -387,7 +407,7 @@ export class HighEffects {
           piece: k,
           walk: planStroll({ from: seed & 0xffff, civic: p.seg }, p, stops, i, PACE * (0.8 + 0.4 * own)),
           shirt: SHIRTS[Math.floor(hash2(i, p.seg, 8) * SHIRTS.length)]!,
-          ...{ size, own },
+          ...{ size, own, dodge: 0 },
         });
       }
     }
@@ -429,12 +449,17 @@ export class HighEffects {
       if (m.gone || m.kind === 'car') continue;
       const l = m.legs[m.leg];
       const on = l && by.get(l.seg);
-      if (l && on !== undefined) out.push({ piece: on, s: l.s0 + Math.sign(l.s1 - l.s0) * m.t });
+      if (l && on !== undefined) {
+        const s = l.s0 + Math.sign(l.s1 - l.s0) * m.t;
+        out.push({ piece: on, s, v: across(plan.pieces[on]!, s, m) });
+      }
       const next = m.legs[m.leg + 1];
       const into = next && by.get(next.seg);
       if (next && into !== undefined) {
         const p = plan.pieces[into]!.curve.pointAt(next.s0);
-        if (Math.hypot(p.x - m.x, p.z - m.z) < WAY.bollard) out.push({ piece: into, s: next.s0 });
+        // (Still round the corner: it will be in its lane.)
+        const lane = Math.sign(next.s1 - next.s0) * Math.max(0, plan.pieces[into]!.half - 2.95);
+        if (Math.hypot(p.x - m.x, p.z - m.z) < WAY.bollard) out.push({ piece: into, s: next.s0, v: lane });
       }
     }
     // The player's own fire engine, and a friend's, with its blue lights on.
@@ -442,7 +467,7 @@ export class HighEffects {
       if (!s.blue) continue;
       for (const [k, p] of plan.pieces.entries()) {
         const at = p.curve.project(s);
-        if (at.d < p.half + 3) out.push({ piece: k, s: at.s });
+        if (at.d < p.half + 3) out.push({ piece: k, s: at.s, v: across(p, at.s, s) });
       }
     }
     return out;
@@ -479,7 +504,7 @@ export class HighEffects {
       }
       this.posts.send();
     }
-    if (plan.busker) this.parted = ease(this.parted, near(plan.busker, WAY.people + 5) ? 1 : 0, 1.8);
+    if (plan.busker) this.parted = ease(this.parted, near(plan.busker, WAY.ring) ? 1 : 0, 1.8);
     if (this.basin && plan.fountain) {
       this.sunk = ease(this.sunk, near(plan.fountain, WAY.fountain) ? 1 : 0, 1.5);
       const k = this.sunk * this.sunk * (3 - 2 * this.sunk);
@@ -585,13 +610,17 @@ export class HighEffects {
       const p = plan.pieces[w.piece]!;
       strollAt(w.walk, f.tick, tmp);
       let { v } = tmp;
-      const edge = Math.max(0.8, p.half - 1.6);
+      const inBasin = plan.fountain?.piece === w.piece ? tmp.s - plan.fountain.s : Infinity;
+      v = aroundIt(v, inBasin, BASIN + 0.45);
+      let near = false;
       for (const c of coming) {
-        if (c.piece !== w.piece) continue;
         const d = Math.abs(c.s - tmp.s);
-        if (d < WAY.people) v += ((v < 0 ? -edge : edge) - v) * smooth(WAY.people, 6, d);
+        if (c.piece !== w.piece || d > WAY.people) continue;
+        near = true;
+        w.dodge ||= v < c.v ? -1 : 1;
+        v += (stepAside(v, c.v, w.dodge, p.half) - v) * smooth(WAY.people, 8, d);
       }
-      if (plan.fountain?.piece === w.piece) v = aroundIt(v, tmp.s - plan.fountain.s, BASIN + 0.45);
+      if (!near) w.dodge = 0;
       this.lines[w.piece]!.place(tmp.s, v, at);
       if (closeBy.on && Math.hypot(at.x - this.eye.x, at.z - this.eye.z) > AWAY) continue;
       left--;
@@ -600,7 +629,7 @@ export class HighEffects {
     }
   }
 
-  /** One more of them: where the player can see their face the street draws them, round and with one. */
+  /** One more of them: whoever is near the player the street draws, round and with a face (`Crowd.stroll`). */
   private person(
     id: number,
     x: number,
@@ -613,9 +642,7 @@ export class HighEffects {
     lean = 0,
     sits?: number,
   ): void {
-    const near = closeBy.on && Math.hypot(x - closeBy.x, z - closeBy.z) < LOOKS[this.quality].faces;
-    if (near) this.crowd.stroll(id, x, y, z, yaw, shirt, up, size, size, sits);
-    else this.crowd.add(x, y, z, yaw, shirt, up, size, lean);
+    this.crowd.stroll(id, x, y, z, yaw, shirt, up, size, size, sits, lean);
   }
 
   private takeDown(): void {
@@ -660,16 +687,42 @@ export class HighEffects {
   }
 }
 
+/** How far off the middle of its street something is: over on the right, seen along it, is more than nought. */
+function across(p: Piece, s: number, o: { x: number; z: number }): number {
+  const [q, t] = [p.curve.pointAt(s), p.curve.tangentAt(s)];
+  return (o.z - q.z) * t.x - (o.x - q.x) * t.z;
+}
+
+/**
+ * Where somebody `v` off the middle stands as something goes by at `at`: on the side of it they step to (`way`), or on its
+ * other one where there is no room between it and the kerb.
+ */
+export function stepAside(v: number, at: number, way: number, half: number): number {
+  const kerb = half - ROOM.kerb;
+  const side = Math.abs(at + way * ROOM.side) > kerb + 0.05 && Math.sign(at) === way ? -way : way;
+  const to = at + side * ROOM.side;
+  return side * Math.max(side * v, Math.min(kerb, side * to));
+}
+
 /** Everything that stands still, laid out one after another: each as it is from close to, and thin. */
 class Laid {
   readonly list: Thing[] = [];
   private readonly all = new Merger();
 
   /** `up`: how high the middle of it is. Without a thin shape it isn't there from far off. Returns its number. */
-  put(near: Made, far: Made | null, at: Omit<Turned, 'yaw'>, yaw: number, up = 1, keeps = 1): number {
+  put(
+    near: Made,
+    far: Made | null,
+    at: Omit<Turned, 'yaw'>,
+    yaw: number,
+    up = 1,
+    keeps = 1,
+    /** How far it is in a light of its own, from close to. */
+    lit = 0,
+  ): number {
     const { all } = this;
     const from = all.corners;
-    all.add(near, at, yaw);
+    all.add(near, at, yaw, 1, lit);
     const mid = all.corners;
     if (far) all.add(far, at, yaw);
     return this.listed({ x: at.x, y: at.y + up, z: at.z }, from, mid, keeps);

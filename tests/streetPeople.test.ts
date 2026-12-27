@@ -1,0 +1,133 @@
+import { Color, type BufferGeometry, type InstancedMesh } from 'three';
+import { describe, expect, it } from 'vitest';
+import { Blobs } from '../src/street/blobs';
+import { CLOSE_TO, Townsfolk } from '../src/street/people';
+import { plainGeometry } from '../src/street/plain';
+import { BODY, personParts } from '../src/street/toys';
+
+/** Everybody else out on foot, seen from the street: from close to as they are, and plainer further off. */
+type Passer = Parameters<Townsfolk['update']>[0][number];
+const shirt = new Color('#c94c4c');
+const passer = (id: number, x: number, more: Partial<Passer & { sits: boolean }> = {}): Passer => ({
+  ...{ id, x, y: 0, z: 0, heading: 0, shirt, indoors: undefined },
+  ...more,
+});
+const me = { x: 0, z: 0, heading: 0, speed: 0, half: 0.3, wide: 0.3 };
+const triangles = (g: BufferGeometry) => (g.index?.count ?? g.attributes.position!.count) / 3;
+
+function street(phone: boolean) {
+  const folk = new Townsfolk();
+  folk.few = phone;
+  const mesh = (name: string) => folk.group.getObjectByName(`street-people-${name}`) as InstancedMesh;
+  return {
+    folk,
+    mesh,
+    /** So many frames of a sixtieth: how many are drawn from close to, and how many plainer. */
+    frame(list: readonly Passer[], frames = 2, eye = me) {
+      for (let i = 0; i < frames; i++) {
+        folk.update(list, [], eye, { ...me, x: eye.x, z: eye.z }, 1 / 60, i / 60, new Blobs());
+        folk.end();
+      }
+      return { close: mesh('rest').count, plain: mesh('plain').count };
+    },
+    cost: () =>
+      folk.group.children.reduce((n, c) => {
+        const m = c as InstancedMesh;
+        return n + (m.visible ? m.count * triangles(m.geometry) : 0);
+      }, 0),
+  };
+}
+
+describe('people in the street', () => {
+  it('on a phone the nearest few are as from close to, and all the others plainer, whoever hands them over', () => {
+    const { frame, cost } = street(true);
+    const crowd = Array.from({ length: 40 }, (_, i) => passer(i + 1, 2 + ((i * 17) % 40) * 0.6));
+    expect(frame(crowd)).toEqual({ close: CLOSE_TO.phone.most, plain: 34 });
+    // (All forty as from close to were 89,000.)
+    expect(cost()).toBeLessThan(22_000);
+    // Never more of them than that, however they walk about; and always nearly as many.
+    for (let i = 0; i < 90; i++) {
+      const about = crowd.map((p, k) => ({ ...p, x: p.x + Math.sin(i / 9 + k) * 1.5 }));
+      const { close } = frame(about, 1);
+      if (i < 2) continue;
+      expect(close).toBeLessThanOrEqual(CLOSE_TO.phone.most + 1);
+      expect(close).toBeGreaterThanOrEqual(CLOSE_TO.phone.most - 2);
+    }
+    // Nobody near: nobody of those.
+    expect(frame([passer(1, 30), passer(2, 50)])).toEqual({ close: 0, plain: 2 });
+    expect(cost()).toBeLessThan(700);
+  });
+
+  it('a good computer draws a whole street of them from close to', () => {
+    const { frame } = street(false);
+    const crowd = Array.from({ length: 50 }, (_, i) => passer(i + 1, 2 + i * 0.7));
+    expect(frame(crowd)).toEqual({ close: 50, plain: 0 });
+  });
+
+  it('nobody goes back and forth between the two on every step', () => {
+    const { frame } = street(true);
+    let [was, changes] = [frame([passer(1, 9.2)]).close, 0];
+    expect(was).toBe(0);
+    for (let i = 0; i < 120; i++) {
+      const { close } = frame([passer(1, 8.9 + Math.sin(i) * 0.3)], 1);
+      if (close !== was) changes++;
+      was = close;
+    }
+    expect([was, changes]).toEqual([1, 1]);
+  });
+
+  it('the plainer one has the same outline: as tall, as wide, the same head, hands and shoes', () => {
+    const near = personParts('#3a4150', '#dfae88', '#2e3138');
+    const box = (at: [BufferGeometry, number, number][]) => {
+      const b = { x: [9, -9], y: [9, -9], z: [9, -9] };
+      for (const [g, dy, dz] of at) {
+        const p = g.attributes.position!;
+        for (let i = 0; i < p.count; i++)
+          for (const [k, v] of [
+            ['x', p.getX(i)],
+            ['y', p.getY(i) + dy],
+            ['z', p.getZ(i) + dz],
+          ] as const)
+            // prettier-ignore
+            [b[k][0], b[k][1]] = [Math.min(b[k][0]!, v), Math.max(b[k][1]!, v)];
+      }
+      return [...b.x, ...b.y, ...b.z];
+    };
+    const full = box([
+      [near.rest, 0, 0],
+      [near.shirt, 0, 0],
+      [near.hair, 0, 0],
+      [near.arm, BODY.shoulder, BODY.arms],
+      [near.arm, BODY.shoulder, -BODY.arms],
+      [near.leg, BODY.hip, BODY.apart],
+      [near.leg, BODY.hip, -BODY.apart],
+    ]);
+    const plain = plainGeometry();
+    box([[plain, 0, 0]]).forEach((v, i) => expect(Math.abs(v - full[i]!), `side ${i}`).toBeLessThan(0.035));
+    expect(triangles(plain)).toBeLessThan(340);
+    // Every corner knows whose it is: the body or one of four limbs, in a colour of its own, the shirt's or the hair's.
+    const parts = new Set(plain.attributes.aPart!.array);
+    expect([...parts].sort((a, b) => a - b)).toEqual([0, 1, 2, 3, 4, 8, 9, 10, 16]);
+  });
+
+  it('they sit on their chairs, walk, and wave back in either', () => {
+    for (const x of [4, 20]) {
+      const { folk, frame, mesh } = street(true);
+      const pose = () => [...(mesh('plain').geometry.attributes.iPose!.array as Float32Array)].slice(0, 4);
+      frame([passer(1, x, { sits: true })]);
+      if (x > 9) {
+        const [, , left, right] = pose();
+        expect([left, right]).toEqual([1.5, 1.5]);
+      }
+      // One who walks has one leg before the other.
+      const legs: number[] = [];
+      for (let i = 0; i < 60; i++) {
+        frame([passer(2, x + i * 0.025)], 1);
+        if (x > 9) legs.push(pose()[2]!);
+      }
+      if (x > 9) expect(Math.max(...legs) - Math.min(...legs)).toBeGreaterThan(0.4);
+      frame([passer(3, Math.min(x, 12))]);
+      expect(folk.greet(0, 0)).toBeGreaterThan(0);
+    }
+  });
+});

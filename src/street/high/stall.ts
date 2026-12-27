@@ -1,7 +1,8 @@
-import { Color, Matrix4, Mesh, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3, type PerspectiveCamera } from 'three'; // prettier-ignore
+import { BufferGeometry, Color, Matrix4, Mesh, MeshLambertMaterial, Quaternion, Vector3, type PerspectiveCamera } from 'three'; // prettier-ignore
 import { GOODS, STALL_WORDS as WORDS, type Good } from '../../data/highStall';
 import { closeBy, SHIRTS } from '../../render/crowd';
 import type { Stall } from '../../render/festivalPlan';
+import { good, SHELF } from '../../render/high/goods';
 import { hash2 } from '../../sim/rng';
 import type { Lens, Offer, StreetHost } from '../parts';
 import { fromHand, hears, orderOf, pairSeed, toHand, whichOne, type Order } from './orders';
@@ -232,13 +233,15 @@ export class Serving implements Lens {
 export class Stalls implements Play {
   private at: Serving | null = null;
   private readonly thing: Mesh;
-  private readonly paint = new MeshLambertMaterial({ color: '#ffffff' });
+  private readonly paint = new MeshLambertMaterial({ vertexColors: true });
+  /** What has been given out so far, each as it stands on the counter. */
+  private readonly shapes = new Map<string, BufferGeometry>();
 
   constructor(
     private readonly street: StreetHost,
     private readonly view: Lens['View'],
   ) {
-    this.thing = new Mesh(new SphereGeometry(0.13, 10, 8), this.paint);
+    this.thing = new Mesh(new BufferGeometry(), this.paint);
     this.thing.visible = false;
     this.thing.name = 'high-thing';
     street.scene.add(this.thing);
@@ -260,10 +263,21 @@ export class Stalls implements Play {
     this.thing.visible = !!f;
     if (!this.at || !f) return;
     const k = f.t / FLIES;
-    const { stall, goods } = this.at;
-    const p = by(stall, (-0.9 + f.item * 0.6) * (1 - k), -0.7 + (LINE.w + 0.35 + 0.7) * k);
-    this.thing.position.set(p.x, stall.y + 1.15 + Math.sin(k * Math.PI) * 0.35, p.z);
-    this.paint.color.set(goods[f.item]!.colour);
+    const { stall } = this.at;
+    const p = by(
+      stall,
+      (SHELF.from + f.item * SHELF.step) * (1 - k),
+      SHELF.z + (LINE.w + 0.35 - SHELF.z) * k,
+    );
+    this.thing.position.set(p.x, stall.y + SHELF.y + Math.sin(k * Math.PI) * 0.35 + 0.1 * k, p.z);
+    this.thing.rotation.y = stall.yaw;
+    this.thing.geometry = this.shape(stall.kind, f.item);
+  }
+
+  private shape(kind: Stall['kind'], item: number): BufferGeometry {
+    const key = `${kind} ${item}`;
+    if (!this.shapes.has(key)) this.shapes.set(key, good(kind, item));
+    return this.shapes.get(key)!;
   }
 
   offer(h: Here): Offer | null {
@@ -320,7 +334,7 @@ export class Stalls implements Play {
   dispose(): void {
     this.stop();
     this.thing.removeFromParent();
-    this.thing.geometry.dispose();
+    for (const g of this.shapes.values()) g.dispose();
     this.paint.dispose();
   }
 }

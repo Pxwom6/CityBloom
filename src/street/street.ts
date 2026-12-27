@@ -39,7 +39,15 @@ import { offTheTrack } from './trains';
 import { GEARS, Pace, streetFps, THIRTY } from './pace';
 import { placeName, stoodAs } from './placeName';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
-import { PARTS, type Lens, type Lift, type Offer, type Stay, type StreetHost, type StreetPart } from './parts';
+import {
+  PARTS,
+  type Lens,
+  type Lift,
+  type Offer,
+  type Stay,
+  type StreetHost,
+  type StreetPart,
+} from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { lookPast, lookPastNobody } from './seeThrough';
@@ -1172,6 +1180,7 @@ export class Street implements StreetHost {
     const { walkers } = game.renderer.pedestrians;
     // (Over a counter one looks from elsewhere: whoever stands before the view behind them isn't in the way of that.)
     const cam = this.lens ? null : this.view;
+    people.few = !!this.pace;
     people.update(walkers, closeBy.list, near, this.me, dt, this.clock, blobs, cam);
     // (Handed over by the park's and the zoo's crowds from here on.)
     nextCloseBy(near.x, near.z, !!this.pace);

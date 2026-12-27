@@ -1,4 +1,4 @@
-import { Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, SphereGeometry, Vector3 } from 'three'; // prettier-ignore
+import { Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, SphereGeometry, TorusGeometry, Vector3, type BufferGeometry } from 'three'; // prettier-ignore
 import { DOWN_WORDS, MEALS, SUNDAE, type Meal } from '../../data/highWords';
 import type { Table } from '../../render/high/plan';
 import type { Offer, StreetHost } from '../parts';
@@ -16,16 +16,34 @@ const NEAR = 1.7;
 const SEAT = 0.48;
 const TOP = 0.76;
 const HOP = 0.75;
+/** The meal stands so far off the table's middle, towards the street (m): there is the parasol's pole. */
+const ASIDE = 0.17;
 /** So long until it comes, and until the next thing does (s). */
 const COMES = { first: 1.6, race: 1.3, next: 5 };
 
+/** A bite's shape: a scoop, a slice of something round, or that with a hole in it; all as wide and as high as 1. */
+const SHAPES = {
+  ball: () => new SphereGeometry(1, 12, 8),
+  slice: () => new CylinderGeometry(1, 1, 2, 14),
+  ring: () => new TorusGeometry(0.64, 0.36, 7, 14).rotateX(Math.PI / 2).scale(1, 1 / 0.36, 1),
+};
 /** What a bite of each looks like: how wide and how high, how far one lies over the next (m), and in which colours. */
-const LOOKS: Record<string, { r: number; h: number; up: number; cols: string[] }> = {
-  pancakes: { r: 0.2, h: 0.03, up: 0.048, cols: ['#e3b268', '#d69f52'] },
-  'ice cream': { r: 0.095, h: 0.095, up: 0.13, cols: ['#f6e3c5', '#f2a9c0', '#7d4d31', '#b9e0b0'] },
-  doughnuts: { r: 0.14, h: 0.045, up: 0.08, cols: ['#ef8fb4', '#7d4d31', '#fbf4e4'] },
-  cake: { r: 0.18, h: 0.05, up: 0.075, cols: ['#fbf4e4', '#ef8fb4'] },
+const LOOKS: Record<
+  string,
+  { shape: keyof typeof SHAPES; r: number; h: number; up: number; cols: string[] }
+> = {
+  pancakes: { shape: 'slice', r: 0.2, h: 0.018, up: 0.04, cols: ['#e3b268', '#d69f52'] },
+  'ice cream': {
+    shape: 'ball',
+    r: 0.095,
+    h: 0.095,
+    up: 0.13,
+    cols: ['#f6e3c5', '#f2a9c0', '#7d4d31', '#b9e0b0'],
+  },
+  doughnuts: { shape: 'ring', r: 0.15, h: 0.045, up: 0.08, cols: ['#ef8fb4', '#7d4d31', '#fbf4e4'] },
+  cake: { shape: 'slice', r: 0.17, h: 0.035, up: 0.07, cols: ['#fbf4e4', '#ef8fb4'] },
   sundae: {
+    shape: 'ball',
     r: 0.105,
     h: 0.105,
     up: 0.135,
@@ -36,6 +54,7 @@ const LOOKS: Record<string, { r: number; h: number; up: number; cols: string[] }
 export class Tables implements Play {
   private readonly group = new Group();
   private readonly bits: InstancedMesh;
+  private readonly shapes = new Map<keyof typeof SHAPES, BufferGeometry>();
   private readonly plate: Mesh;
   private readonly paint = new MeshLambertMaterial({ color: '#ffffff' });
   private readonly turns = new Turns();
@@ -53,7 +72,7 @@ export class Tables implements Play {
   private readonly s = new Vector3();
 
   constructor(private readonly street: StreetHost) {
-    this.bits = new InstancedMesh(new SphereGeometry(1, 12, 8), this.paint, SUNDAE.bites);
+    this.bits = new InstancedMesh(this.shape('ball'), this.paint, SUNDAE.bites);
     this.bits.setColorAt(0, new Color('#ffffff'));
     this.bits.count = 0;
     this.bits.frustumCulled = false;
@@ -63,6 +82,14 @@ export class Tables implements Play {
     this.group.name = 'high-meal';
     this.group.visible = false;
     street.scene.add(this.group);
+  }
+
+  private shape(kind: keyof typeof SHAPES): BufferGeometry {
+    const had = this.shapes.get(kind);
+    if (had) return had;
+    const g = SHAPES[kind]();
+    this.shapes.set(kind, g);
+    return g;
   }
 
   /** Both chairs of a table with a player at it are kept: nobody of the town takes the other. */
@@ -190,7 +217,8 @@ export class Tables implements Play {
     const { meal, group, bits, plate } = this;
     group.visible = !!meal && meal.left > 0;
     if (!meal || !group.visible) return;
-    group.position.set(t.x + t.out.x * out, t.y + TOP, t.z + t.out.z * out);
+    const off = out - ASIDE;
+    group.position.set(t.x + t.out.x * off, t.y + TOP, t.z + t.out.z * off);
     // (It comes down onto the table with a wobble; a high one goes on wobbling.)
     const look = LOOKS[meal.what.name]!;
     const down = Math.max(0, 1 - this.age / 0.25);
@@ -208,6 +236,7 @@ export class Tables implements Play {
     bits.instanceMatrix.needsUpdate = true;
     if (!this.dirty) return;
     this.dirty = false;
+    bits.geometry = this.shape(look.shape);
     for (let i = 0; i < meal.what.bites; i++) bits.setColorAt(i, new Color(look.cols[i % look.cols.length]!));
     bits.instanceColor!.needsUpdate = true;
   }
@@ -219,7 +248,7 @@ export class Tables implements Play {
 
   dispose(): void {
     this.group.removeFromParent();
-    this.bits.geometry.dispose();
+    for (const g of this.shapes.values()) g.dispose();
     this.plate.geometry.dispose();
     this.paint.dispose();
     this.bits.dispose();

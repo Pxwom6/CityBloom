@@ -101,8 +101,9 @@ describe('on foot in a park', () => {
       const me = { x: at.x, z: at.z, heading: 0, speed: 0, half: 0.3, wide: 0.3 };
       street.update([], near, at, me, 1 / 60, 0, new Blobs());
       street.end();
+      // (Head, shirt, hair, arms and legs of each; and nobody is near enough to a computer's player to be plainer.)
       const drawn = street.group.children.map((c) => (c as unknown as { count: number }).count);
-      expect(new Set(drawn)).toEqual(new Set([near.length]));
+      expect(drawn).toEqual([...Array<number>(7).fill(near.length), 0]);
     } finally {
       Object.assign(closeBy, { on: false, list: [] });
     }

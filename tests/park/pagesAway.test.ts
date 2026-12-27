@@ -1,5 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PLAIN } from '../../src/look/look';
 import { RACE } from '../../src/seat/rides/race';
+import { Watched } from '../../src/seat/rides/replay';
+import type { Aboard as Aboard_ } from '../../src/seat/ridden';
 import { BACK, WAITS, GONE, Together, TIMES, type Aboard, type Rider } from '../../src/seat/together';
 import { Heard } from '../../src/seat/turns';
 import { city, mates, RIDE, ride, type Kind, type Page } from './pages';
@@ -288,6 +291,72 @@ describe('whoever says "Again!" while the others are already on their way round'
       }
       expect(wrong).toEqual([]);
     });
+});
+
+describe('a line that drops for a moment in the middle of a ride', () => {
+  const story = (p: Page) =>
+    [p.gallop, p.stir, p.ghosts, p.race].flatMap((o) => o.sums.done.map((q) => `${q.tick} ${q.seat} ${q.what}`)); // prettier-ignore
+  /** Three of them, and the second has no line for so long (ms) from 14 s on. `still`: nobody has their hands out meanwhile. */
+  const rides = (seed: number, what: 'horses' | 'cups' | 'beds' | 'mats', long: number, still: boolean) => {
+    const c = city(seed, mates(seed, 3), what);
+    const b = c.pages[1]!;
+    const goes = (till: () => boolean) => {
+      for (let k = 0; !till(); k++) {
+        expect(k).toBeLessThan(200_000);
+        c.step(1);
+        c.draw((p) => {
+          if (still && p.t > 11.5 && p.t < 15.5 + long / 1000) return p.out;
+          return c.roll() < p.kind.frame() / 1000 / (p.out ? 2 : 1.2);
+        });
+      }
+    };
+    c.waits(700);
+    for (const p of c.pages) p.sits();
+    goes(() => b.seat!.state === GONE && b.t > 14);
+    c.drops(b);
+    b.cut();
+    const at = c.clock.now();
+    goes(() => c.clock.now() - at > long);
+    c.returns(b);
+    goes(() => c.pages.every((p) => p.t > p.seat!.round / 1000 - 1.5));
+    return c.pages;
+  };
+
+  for (const what of ['horses', 'cups', 'beds', 'mats'] as const)
+    it(`takes nothing from it on any page that anybody did before or after (${what})`, () => {
+      const wrong: string[] = [];
+      for (let seed = 0; seed < 10; seed++) {
+        const [a, ...rest] = rides(seed + 3100, what, 1500, true) as [Page, ...Page[]];
+        for (const p of rest)
+          if (story(p).join() !== story(a).join() || ends(p) !== ends(a))
+            wrong.push(`round ${seed}, page ${p.id}: ${ends(p)} / ${ends(a)}`);
+      }
+      expect(wrong).toEqual([]);
+    });
+
+  it('is nothing to the others, who go on as one', () => {
+    const wrong: number[] = [];
+    for (let seed = 0; seed < 16; seed++) {
+      const [a, , d] = rides(seed + 3100, 'cups', 4000, false) as [Page, Page, Page];
+      if (story(a).join() !== story(d).join()) wrong.push(seed);
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('has whoever is gone slide on without them to the end of the round, and not into the next', () => {
+    const w = new Watched();
+    const o = { id: 2, seat: 1, hands: false, look: PLAIN, shirt: '#d8433b' };
+    const at = (t: number, all: object[]) =>
+      w.riders({ all, t, dt: 0.1, time: t, mine: 0 } as unknown as Aboard_, 8, false);
+    expect([...at(1, [o]).keys()].sort()).toEqual([0, 1]);
+    expect([...at(2, []).keys()].sort()).toEqual([0, 1]);
+    // (Somebody else in their seat begins there; and one who only moved isn't in two.)
+    expect(at(3, [{ ...o, id: 3 }]).get(1)!.who).toBe(3);
+    expect([...at(4, [{ ...o, id: 3, seat: 2 }]).keys()].sort()).toEqual([0, 2]);
+    at(5, []);
+    w.again();
+    expect([...at(1, []).keys()]).toEqual([0]);
+  });
 });
 
 describe('a room that shuts while friends wait in the station', () => {

@@ -150,10 +150,12 @@ export class CarouselCarrier implements Carrier {
     for (let seat = 0; seat < STANDS.length; seat++) {
       if (players.has(seat)) continue;
       const before = players.has(partner(seat));
-      if (!before && !GUESTS.includes(seat)) continue;
-      const hands = before && guestDangles(this.t.id, seat, t);
-      if (before) held.set(seat, { player: false, moves: this.guest(seat) });
-      sits.push(guest(this.t.id, seat, before ? hands : gallop.all > 0.45 && seat % 3 !== 0));
+      // (A friend who is gone: a guest has the stick as they left it.)
+      const left = held.get(seat);
+      if (!before && !left && !GUESTS.includes(seat)) continue;
+      const hands = left ? !!left.moves.at(-1)?.out : before && guestDangles(this.t.id, seat, t);
+      if (before && !left) held.set(seat, { player: false, moves: this.guest(seat) });
+      sits.push(guest(this.t.id, seat, before || left ? hands : gallop.all > 0.45 && seat % 3 !== 0));
     }
     const own = mine >= 0 ? { seat: mine % 12, out: this.mine } : null;
     gallop.to(t, held, dt, (seat, what) => this.news.push({ seat, what }), own);

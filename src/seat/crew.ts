@@ -5,6 +5,7 @@ import type { Track } from '../sim/park/track';
 import { Balloons, HOLDS, longOf, onTheWay, wayOf, type Way } from './arrive';
 import { isGuest } from './guests';
 import { asSeen } from './neighbour';
+import type { Drove } from './rides/wheels';
 import type { Turn } from './turns';
 import { acrossOf, rowOf, seated, sitIn } from './sit';
 
@@ -17,6 +18,8 @@ export interface Sitter {
   /** Since when they are on their way, and when their hands went out and back (ms), as their page told (`Heard`). */
   since?: number | undefined;
   turns?: readonly Turn[];
+  /** How they drive (`rides/wheels.ts`). */
+  drove?: Drove | null;
   look: Look;
   shirt: string;
 }

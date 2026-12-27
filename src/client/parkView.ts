@@ -1,3 +1,4 @@
+import type { FloorView } from '../seat/ridden';
 import type { Game } from '../game';
 import type { ParkHands } from '../tools/parkHands';
 import type { ParkStats } from '../render/parkPicture';
@@ -41,6 +42,8 @@ export interface ParkView {
     gauge: string;
     /** How far out what they sit in swings (radians); null: it doesn't. */
     swing: number | null;
+    /** The dodgems' cars and hats (`Ridden.floor`); null on any other ride. */
+    floor: FloorView | null;
     hands: boolean;
     /** In a place of the ride's own that is drawn instead of the city (the haunted house's rooms). */
     inside: boolean;
@@ -119,7 +122,7 @@ function seatView({ seat, renderer }: Game): ParkView['seat'] {
   const { phase, t, on, handsUp, photo, together } = seat;
   return {
     ...{ phase, t, gauge: on.gauge(t, seat).join(' '), seconds: on.seconds, hands: handsUp },
-    swing: on.swing?.(seat) ?? null,
+    ...{ swing: on.swing?.(seat) ?? null, floor: on.floor?.() ?? null },
     inside: !!renderer.stage,
     ...{ photo: !!photo, shouts: on.shouts, photoAt: on.photoAt, head: seat.head.yaw },
     gear: seat.gears?.gear ?? null,

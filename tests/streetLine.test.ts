@@ -142,6 +142,51 @@ describe('looking round a friend’s city', () => {
     await vi.advanceTimersByTimeAsync(600_000);
     expect(tries).toBe(7);
     expect(line.you).toBe(0);
+    // Down there again, it is tried anew.
+    line.open();
+    expect(tries).toBe(8);
+  });
+
+  it('a phone that is taken up again, or finds a network, has its friends back at once, however long it was away', async () => {
+    const ears = new Map<string, () => void>();
+    const target = {
+      addEventListener: (what: string, ear: () => void) => ears.set(what, ear),
+      removeEventListener: (what: string) => ears.delete(what),
+    };
+    const page = { ...target, hidden: false };
+    vi.stubGlobal('window', { ...target, document: page });
+    try {
+      const { connect, links } = region();
+      await owner(connect);
+      let net = true;
+      const line = new VisitLine(() => (net ? connect() : Promise.reject(new Error('no'))), 1, {
+        ...{ name: 'Sam', color: 2 },
+      });
+      line.open();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(line.you).toBe(101);
+      for (const what of ['online', 'visibilitychange']) {
+        page.hidden = true;
+        net = false;
+        links.at(-1)!.drop();
+        await vi.advanceTimersByTimeAsync(300_000);
+        net = true;
+        ears.get('visibilitychange')!();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(line.you, 'still in a pocket').toBe(0);
+        page.hidden = false;
+        // (Twice at once, as phones do.)
+        const made = links.length;
+        ears.get(what)!();
+        ears.get(what)!();
+        await vi.advanceTimersByTimeAsync(0);
+        expect([line.you, links.length], what).toEqual([101, made + 1]);
+      }
+      line.close();
+      expect(ears.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

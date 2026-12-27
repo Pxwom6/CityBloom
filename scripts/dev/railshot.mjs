@@ -1,25 +1,35 @@
 // Dev (M20): a town with a railway from the regional link, a level crossing, two stations, trams on
 // the avenue and a rail freight terminal; screenshots of each and the ridership map.
 // Usage: node scripts/dev/railshot.mjs outDir [ticks] [hour]   (after npm run build:test)
+// Env: DIST=dist-test, PORT=4186, METAL=1 (a Mac's GPU without a window)
 import { chromium } from '@playwright/test';
 import { spawn } from 'node:child_process';
 const out = process.argv[2];
 const ticks = Number(process.argv[3] ?? 4320);
 const hour = Number(process.argv[4] ?? 8);
-const server = spawn('npx', ['vite', 'preview', '--outDir', 'dist-test', '--port', '4186', '--strictPort'], {
+const port = process.env.PORT ?? '4186';
+const dist = process.env.DIST ?? 'dist-test';
+const server = spawn('npx', ['vite', 'preview', '--outDir', dist, '--port', port, '--strictPort'], {
   stdio: 'ignore',
   detached: true,
 });
-await new Promise((r) => setTimeout(r, 1500));
+const up = () =>
+  fetch(`http://localhost:${port}/`).then(
+    (r) => r.ok,
+    () => false,
+  );
+for (let i = 0; i < 240 && !(await up()); i++) await new Promise((r) => setTimeout(r, 250));
 const browser = await chromium.launch({
-  args: ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
+  args: process.env.METAL
+    ? ['--use-angle=metal', '--ignore-gpu-blocklist']
+    : ['--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--ignore-gpu-blocklist'],
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors = [];
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
-  await page.goto(`http://localhost:4186/?paused=1&seed=${process.env.SEED ?? 'goods'}`);
+  await page.goto(`http://localhost:${port}/?paused=1&seed=${process.env.SEED ?? 'goods'}`);
   await page.waitForFunction(() => window.__game?.ready, null, { timeout: 60000 });
   const info = await page.evaluate(
     async ({ ticks, hour }) => {

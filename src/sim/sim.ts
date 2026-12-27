@@ -734,6 +734,8 @@ export class Sim {
     // Piers that sank to the river bed when something was built beside them stand on their piles again.
     for (const c of state.civics.values())
       if (c.y < SHORE_HEIGHT && CIVIC.get(c.def)?.waterfront === 'pier') c.y = civicSeat(sim, c);
+    // A house an undo brought back alight before undo saw to it is burning still, and on no list.
+    sim.listFires(state.buildings.keys());
     // A city meeting seasons for the first time (Phase 2 review): say what winter will ask of it.
     const g = state.weather.grace;
     if (g && g.from === state.tick) sim.events.push({ kind: 'seasonsNew', id: g.until });
@@ -2600,6 +2602,17 @@ export class Sim {
     return back;
   }
 
+  /**
+   * Every one of these buildings that burns is on the list of fires: on no list it would burn for ever, with no
+   * engine sent to it. (Not in a challenge from before City Life while it is played: its run is recorded without.)
+   */
+  private listFires(ids: Iterable<number>): void {
+    if (lifeForbids(this)) return;
+    const { burning, buildings } = this.state;
+    const more = [...ids].filter((id) => (buildings.get(id)?.fire ?? 0) > 0 && !burning.includes(id));
+    if (more.length) this.state.burning = [...burning, ...more].sort((a, b) => a - b);
+  }
+
   /** Re-index and tell the client about everything an undo or redo changed. */
   private afterEdit(t: Touched): void {
     if (t.values.has('rng')) for (const s of RNG_STREAMS) this.rng[s] = new Rng(this.state.rng[s]);
@@ -2626,14 +2639,8 @@ export class Sim {
     }
     // Units and training (M34) came back or went with their base.
     if (t.ids.units || t.ids.orders) this.warChanged();
-    // One brought back alight is among the burning again: it left the list a tick after it was bulldozed, and on
-    // no list it would burn for ever, with no engine sent to it.
-    const burning = this.state.burning;
-    const alight = [...(t.ids.buildings ?? [])].filter(
-      (id) => (this.state.buildings.get(id)?.fire ?? 0) > 0 && !burning.includes(id),
-    );
-    if (alight.length && !lifeForbids(this))
-      this.state.burning = [...burning, ...alight].sort((a, b) => a - b);
+    // One brought back alight is among the burning again: it left the list a tick after it was bulldozed.
+    this.listFires(t.ids.buildings ?? []);
     for (const id of t.ids.buildings ?? []) {
       if (this.state.buildings.has(id)) {
         this.removedBuildings.delete(id);

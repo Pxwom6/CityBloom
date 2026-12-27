@@ -3,6 +3,7 @@ import type { ParkThing } from '../sim/park/plan';
 import { CoasterRide, TrainCarrier } from './coaster';
 import type { Carrier, Ridden } from './ridden';
 import { CarouselCarrier, CarouselRide } from './rides/carousel';
+import { DodgemsCarrier, DodgemsRide } from './rides/dodgems';
 import { HauntedCarrier, HauntedRide } from './rides/haunted';
 import { HelterCarrier, HelterRide } from './rides/helter';
 import { ShipCarrier, ShipRide } from './rides/ship';
@@ -31,6 +32,7 @@ export function riddenOf(t: ParkThing, picture: ParkPicture | null, town: Town):
   if (t.kind === 'teacups') return new TeacupsRide(t, picture);
   if (t.kind === 'haunted') return new HauntedRide(t, picture);
   if (t.kind === 'slide') return new HelterRide(t, picture);
+  if (t.kind === 'dodgems') return new DodgemsRide(t, picture);
   return null;
 }
 
@@ -44,5 +46,6 @@ export function carrierOf(t: ParkThing, picture: ParkPicture | null, town: Town)
   if (t.kind === 'teacups') return new TeacupsCarrier(t, picture);
   if (t.kind === 'haunted') return new HauntedCarrier(t, picture);
   if (t.kind === 'slide') return new HelterCarrier(t, picture);
+  if (t.kind === 'dodgems') return new DodgemsCarrier(t, picture);
   return null;
 }

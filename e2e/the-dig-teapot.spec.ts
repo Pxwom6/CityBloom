@@ -3,15 +3,13 @@ import { POT_WORDS } from '../src/data/digs/teapot';
 import { pullAt } from '../src/render/dig/teapotPieces';
 import { digTown } from './digTown';
 import { closeContextsAfterEach, watchErrors } from './helpers';
-import { insets, ownersPhone } from './phone';
-import { net, player } from './rides';
+import { insets, ownersPhone, touches } from './phone';
 import { openTown } from './smallTown';
-import { settings } from './ui';
 
 /**
  * The giant's teapot under the hill (docs/plans/the-dig.md), on a phone: a thumb on the last of its steam, up it comes, and
- * whoever has quick legs gets its lid off by themselves, two friends without running; and in its hall the big cup is filled
- * by two. (How the steam feels, and what the lid does: tests/digTeapot.test.ts.)
+ * whoever has quick legs gets its lid off by themselves; and in its hall the big cup is filled by two. (Two friends at the lid:
+ * the-dig-two.spec.ts. How the steam feels, and what the lid does: tests/digTeapot.test.ts.)
  */
 closeContextsAfterEach();
 const held = ownersPhone('landscape');
@@ -56,13 +54,10 @@ test('the teapot is let go of, comes up, and has moles in it', async ({ page }) 
   await expect(act).toHaveText(/Hold/, { timeout: 60_000 });
   await act.tap();
   await expect(page.getByTestId('brush-count')).toHaveAttribute('data-out', '4');
-  const cdp = await page.context().newCDPSession(page);
+  const send = await touches(page);
   const { width: w, height: h } = page.viewportSize()!;
   const thumb = (type: 'touchStart' | 'touchEnd') =>
-    cdp.send('Input.dispatchTouchEvent', {
-      type,
-      touchPoints: type === 'touchStart' ? [{ x: w / 2, y: h / 2, id: 1 }] : [],
-    });
+    send(type, type === 'touchStart' ? [{ x: w / 2, y: h / 2, id: 1 }] : []);
   /** How much steam there is behind the thumb. */
   const behind = () =>
     page.evaluate(() => {
@@ -152,60 +147,4 @@ test('the big cup in its hall is filled by two', async ({ page }) => {
   const { both } = await press('the big cup');
   await expect.poll(async () => both.includes((await room()).said ?? ''), { timeout: 20_000 }).toBe(true);
   errs.check();
-});
-
-test('a lid for two: each has a rope, and both have a look in', async ({ browser }) => {
-  test.setTimeout(600_000);
-  const playing = (p: Page) =>
-    expect.poll(async () => (await net(p).catch(() => null))?.state, { timeout: 120_000 }).toBe('playing');
-  const both = [await player(browser, 'Ada', 0, true), await player(browser, 'Sam', 3, true)] as const;
-  const [ada, sam] = both;
-  const errs = both.map((p) => watchErrors(p));
-  // (They have walked before: a newcomer's thumbs are shown the way first, and the buttons come after.)
-  for (const p of both) await settings(p, { streetCard: true });
-  await openTown(ada, digTown(), false);
-  await expect.poll(async () => (await seen(ada)).spot, { timeout: 90_000 }).not.toBeNull();
-  // It stands there with its lid on. (Asked for before he comes: nobody cheats in a room.)
-  await ada.evaluate(async () => {
-    const g = window.__game!;
-    const { cost: _, on: __, ...at } = g.getDig().spot!;
-    await g.dispatch({ type: 'placeBuilding', def: 'dig', ...at });
-    await g.dispatch({ type: 'cheat', cheat: 'dig', find: 'teapot', state: 4, free: 31 });
-  });
-  await ada.getByTestId('menu-button').tap();
-  await ada.getByTestId('pause-invite').tap();
-  await playing(ada);
-  await sam.goto(`./?join=${(await net(ada))!.invite}`);
-  await playing(sam);
-  for (const p of both) {
-    await expect
-      .poll(async () => (await seen(p)).pit?.dig ?? null, { timeout: 60_000 })
-      .toMatchObject({ find: 'teapot', state: 4, free: 31 });
-    const id = (await seen(p)).pit!.id;
-    await p.evaluate((id) => window.__game!.street.game().select({ kind: 'civic', id }), id);
-    await p.getByTestId('dig-down').tap();
-    await expect
-      .poll(() => p.evaluate(() => window.__game!.street.now()?.phase), { timeout: 240_000 })
-      .toBe('on');
-  }
-  await go(ada, pullAt('l', 5.6));
-  await go(sam, pullAt('r', 5.6));
-  // (On a slow machine a rope may be up again before the other one is down: then they try once more.)
-  await expect
-    .poll(
-      async () => {
-        for (const p of both) await expect(p.getByTestId('street-offer')).toHaveText(/Pull/, { timeout: 60_000 }); // prettier-ignore
-        await Promise.all(both.map((p) => p.getByTestId('street-offer').tap()));
-        const looks = both.map((p) =>
-          p.getByTestId('peek').waitFor({ timeout: 8000 }).then(
-            () => true,
-            () => false,
-          ),
-        ); // prettier-ignore
-        return (await Promise.all(looks)).every(Boolean);
-      },
-      { timeout: 180_000 },
-    )
-    .toBe(true);
-  for (const e of errs) e.check();
 });

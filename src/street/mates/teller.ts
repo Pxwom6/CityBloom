@@ -54,6 +54,14 @@ export class Teller {
   beep(): void {
     this.beeps++;
   }
+  /** How often they have sounded one, at the wheel or beside somebody who is. */
+  get toots(): number {
+    return this.beeps;
+  }
+  /** When the last word went (page clock, ms). */
+  get at(): number {
+    return this.sent?.at ?? -Infinity;
+  }
 
   /** They have done something with their hands to something out there: which part of it (`HANDS`). */
   did(part: number, now: number): void {
@@ -108,7 +116,7 @@ export class Teller {
     const did = n && now - at < PACE.hands.again;
     this.sent = { pose: fromSample(s), at: now, look: wear, again: !this.changing(me) && !!sent?.again };
     this.count++;
-    return { t: 'st', s, ...(say ? { w: look } : {}), ...(this.beeps ? { b: this.beeps } : {}), ...(did ? { d: [n, ...last] } : {}) }; // prettier-ignore
+    return { t: 'st', s, ...(say ? { w: look } : {}), ...(this.beeps ? { b: this.beeps } : {}), ...(did ? { g: [n, ...last] } : {}) }; // prettier-ignore
   }
 
   private changing(me: Readonly<Pose>): boolean {

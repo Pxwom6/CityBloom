@@ -5,6 +5,7 @@
 import { cleanName, parseInvite, PLAYER_COLORS } from '../../relay/protocol';
 import type { RegionBinding } from '../sim/save';
 import { places } from './places';
+import type { SharedCity } from './autosave';
 
 const KEY = 'citybloom.player';
 const SUGGEST = [
@@ -63,21 +64,25 @@ export function saveProfile(p: Profile): void {
   }
 }
 
+/** A player's place in a room; `city`: they made it, of this city of theirs. */
+export interface RoomSeat {
+  id: number;
+  secret: string;
+  city?: SharedCity;
+}
+
 /** Who this tab is in a room, so a reload of the page can rejoin as the same player. */
-export function roomCredentials(code: string): { id: number; secret: string } | null {
+export function roomCredentials(code: string): RoomSeat | null {
   try {
-    return JSON.parse(sessionStorage.getItem(`citybloom.room.${code}`) ?? 'null') as {
-      id: number;
-      secret: string;
-    } | null;
+    return JSON.parse(sessionStorage.getItem(`citybloom.room.${code}`) ?? 'null') as RoomSeat | null;
   } catch {
     return null;
   }
 }
 
-export function keepRoomCredentials(code: string, id: number, secret: string): void {
+function keepRoomCredentials(code: string, seat: RoomSeat): void {
   try {
-    sessionStorage.setItem(`citybloom.room.${code}`, JSON.stringify({ id, secret }));
+    sessionStorage.setItem(`citybloom.room.${code}`, JSON.stringify(seat));
   } catch {
     /* no session storage: a reload joins as a new player */
   }
@@ -88,16 +93,23 @@ export function keepRoomCredentials(code: string, id: number, secret: string): v
  * tab closed since (a host opening their room again), but never one another tab is being now, which a
  * duplicated tab remembers as its own: two tabs are two players. Null for somebody new.
  */
-export async function roomPlace(code: string): Promise<{ id: number; secret: string } | null> {
+export async function roomPlace(code: string): Promise<RoomSeat | null> {
   const mine = roomCredentials(code);
   if (mine && (await places.back('room', code, mine.id))) return mine;
-  return places.claim<{ id: number; secret: string }>('room', code);
+  return places.claim<RoomSeat>('room', code);
 }
 
 /** Keep this tab's place in a room, for its reload and for a later tab (`places.ts`). */
-export function keepRoomPlace(code: string, id: number, secret: string, host: boolean): void {
-  keepRoomCredentials(code, id, secret);
-  places.keep('room', code, id, { id, secret }, host);
+export function keepRoomPlace(
+  code: string,
+  id: number,
+  secret: string,
+  host: boolean,
+  city: SharedCity | null = null,
+): void {
+  const seat: RoomSeat = { id, secret, ...(city ? { city } : {}) };
+  keepRoomCredentials(code, seat);
+  places.keep('room', code, id, seat, host);
 }
 
 /**

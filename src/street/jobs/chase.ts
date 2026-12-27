@@ -3,7 +3,17 @@ import type { Leg } from '../../sim/systems/graph';
 import { evenly, type CityMap } from './cityMap';
 import { shopNear } from './choose';
 import { result, RULES } from './rules';
-import { pick, type Job, type JobEvent, type Me, type Result, type Roll, type Stop } from './types';
+import type { Reader } from './tell';
+import {
+  pick,
+  type Clock,
+  type Job,
+  type JobEvent,
+  type Me,
+  type Result,
+  type Roll,
+  type Stop,
+} from './types';
 import { CHASE, where } from './words';
 
 const R = RULES.chase;
@@ -349,6 +359,75 @@ export class Chase implements Job {
     this.dropped = this.dropped.filter((c) => c.got >= 0);
     this.left = Math.max(this.left!, R.last / 2);
     this.events.push({ what: 'say', words: CHASE.back });
+  }
+
+  // With a friend who rides along (`shared.ts`) ----------------------------------------------------------
+
+  tells(): number[] {
+    const { x, y, z, heading } = this.way.pos;
+    return [
+      ...[x * 100, y * 100, z * 100, heading * 1000, this.up * 100, this.speed * 100],
+      ...[this.dropped.length, this.picked],
+    ];
+  }
+  /** On a friend's go: how far he is shown from where he was last said to be, and how high he was. */
+  private off = { x: 0, y: 0, z: 0, up: 0 };
+  private high = 0;
+
+  /** A friend's go as their page tells it: a new one, or this page's own of it made to be the same. */
+  static shown(r: Reader, was: Chase | null, clock: Clock, roll: Roll): Chase | null {
+    const [x, y, z] = [r.num(-1e6, 1e6) / 100, r.num(-6e4, 6e4) / 100, r.num(-1e6, 1e6) / 100];
+    const [heading, up, speed] = [r.num(-6300, 6300) / 1000, r.num(0, 1500) / 100, r.num(0, 6000) / 100];
+    const [fell, picked] = [r.num(0, R.coins), r.num(0, R.coins)];
+    if (r.bad) return null;
+    const way = was?.way ?? Getaway.from(r.map, { x, z, heading }, 0, roll);
+    if (!way) return null;
+    const t = was ?? new Chase(way, null, roll);
+    if (!was) t.events = [{ what: 'start' }];
+    const { pos } = way;
+    const off = { x: pos.x - x, y: pos.y - y, z: pos.z - z, up: t.up - up };
+    t.off = was && Math.hypot(off.x, off.z) < 20 ? off : { x: 0, y: 0, z: 0, up: 0 };
+    Object.assign(pos, { x: x + t.off.x, y: y + t.off.y, z: z + t.off.z, heading });
+    if (up > 0.3 && t.high <= 0.3 && was) t.events.push({ what: 'boing' });
+    t.high = up;
+    Object.assign(t, { speed, left: clock.left ?? 0 });
+    // (Where each coin lies is this page's own to say: by his wheels, as he loses it.)
+    while (t.dropped.length < fell) t.dropped.push({ x: pos.x, y: pos.y, z: pos.z, t: 0, got: -1 });
+    while (t.picked < picked) t.pick();
+    return t;
+  }
+  /** The driver has got one: the oldest that lies there. */
+  private pick(): void {
+    const c = this.dropped.find((d) => d.got < 0);
+    if (c) c.got = c.t;
+    this.picked++;
+    this.events.push({ what: 'coin', n: this.picked });
+  }
+  drift(me: Me, dt: number): void {
+    for (const c of this.dropped) c.t += dt;
+    if (this.result) return;
+    const { pos } = this.way;
+    this.left = Math.max(0, this.left! - dt);
+    this.near = Math.hypot(me.x - pos.x, me.z - pos.z);
+    // On along the way he was going, and over to where he really was.
+    const k = 1 - Math.exp(-dt / 0.15);
+    const { off } = this;
+    const go = this.speed * dt;
+    pos.x += Math.cos(pos.heading) * go - off.x * k;
+    pos.z += Math.sin(pos.heading) * go - off.z * k;
+    pos.y -= off.y * k;
+    off.x -= off.x * k;
+    off.y -= off.y * k;
+    off.z -= off.z * k;
+    off.up -= off.up * k;
+    this.up = Math.max(0, this.high + off.up);
+    this.way.at += go;
+  }
+  ends(r: Result): void {
+    this.result = r;
+    this.tagged = r.won;
+    if (r.won) this.events.push({ what: 'cheer' }, { what: 'say', words: r.words });
+    this.events.push({ what: 'done', won: r.won });
   }
 
   told(): JobEvent[] {

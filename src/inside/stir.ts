@@ -9,8 +9,9 @@ import type { Built } from './recipe';
 
 /** So many triangles go in a box together: few enough that a rope's boxes lie along the rope. */
 const TOGETHER = 10;
-/** So often is it looked at (s). */
+/** So often is it looked at (s): twice as often at first, while what was thrown is in the air and gets past in between. */
 const EVERY = 0.2;
+const AT_FIRST = { secs: 1, every: 0.1 };
 /** What has moved less than this (m) since it was last looked at is where it was. */
 const SAME = 0.02;
 
@@ -44,8 +45,9 @@ export function stir(
   const used = new Set(boxes.map((b) => b.mover));
   const last: Mat[] = [];
   const out: number[] = [];
-  for (let time = 0; time <= secs; time += EVERY) {
-    if (time) go.step(EVERY);
+  for (let time = 0, on = 0; time <= secs; time += on) {
+    if (time) go.step(on);
+    on = time < AT_FIRST.secs - 0.001 ? AT_FIRST.every : EVERY;
     const at: Mat[] = [];
     moves(room.movers, go, now, (i, m) => {
       if (used.has(i) && !gone(m) && !same(m, last[i])) at[i] = last[i] = m;

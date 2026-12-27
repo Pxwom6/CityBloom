@@ -1,4 +1,5 @@
-import { RIDES, type RideSpot } from '../../relay/street';
+import { RIDES, type DriveWord, type RideSpot } from '../../relay/street';
+import type { Driven, Drove } from './rides/wheels';
 import { Own, type Turn } from './turns';
 
 /**
@@ -49,6 +50,8 @@ export interface Rider {
   /** Since when they are on their way, and when their hands went out and back (`Heard`; ms). */
   since?: number | undefined;
   turns?: readonly Turn[];
+  /** How they drive, where that is what the ride is about (`rides/wheels.ts`). */
+  drove?: Drove | null;
   /** Their page is out of sight: they sit there till this round is over, and nobody waits for them to go again. */
   away?: boolean;
 }
@@ -68,7 +71,9 @@ export interface Aboard {
   /** The room's clock (ms), and how long a word is on its way there. */
   now(): number;
   readonly way?: number;
-  tell(k: RideSpot, look: boolean): void;
+  /** The room asked everybody to be brief. */
+  readonly slow?: boolean;
+  tell(k: RideSpot, look: boolean, d?: DriveWord): void;
 }
 
 /** Which of the waiting go together, and when: the first train that takes `me`. */
@@ -105,6 +110,8 @@ export class Together {
   hands = false;
   /** It matters on this ride when they are out: said on the beat (`turns.ts`). */
   beats = false;
+  /** They drive it themselves: what each of them does at the wheel, and what there is to say of that. */
+  drive: Driven | null = null;
   private readonly own = new Own();
   /** They won't wait any longer. */
   private hurried = false;
@@ -222,6 +229,7 @@ export class Together {
     this.floor += by;
     this.left += by;
     this.since += by;
+    if (this.drive) this.drive.left += by;
     if (this.began !== null) this.began += by;
   }
 
@@ -248,6 +256,7 @@ export class Together {
         this.at = this.left = missed?.at ?? t.leaves;
         this.crew = new Set(missed ? [missed.id] : t.ids);
         this.own.fresh();
+        this.drive?.again();
         // (Whoever looked at their photo as the others set out sat there all the while, and was carried along: so the others
         // have it, and so has this page.)
         this.since = this.been ? this.at : now;
@@ -259,11 +268,11 @@ export class Together {
         if (o.state === GONE && this.shares(o))
           this.at = Math.min(this.at, Math.max(o.at, this.left - TIMES.same));
     // (Two sat down in one seat at the same moment, and had set out before either heard of it: the one the others show in
-    // the next one sits there. Where it matters what each of them does, that is.)
-    if (this.beats && this.state === GONE && now - this.at < TIMES.same && l)
+    // the next one sits there. Where it matters what each of them does, that is. And so for two who get on as it goes.)
+    if (this.beats && this.state === GONE && now - Math.max(this.at, this.since) < TIMES.same && l)
       if (this.all.some((o) => o.seat === this.seat && o.id < l.you && o.state === GONE))
         this.seat = freeSeat(this.all.map((o) => o.seat));
-    this.look();
+    this.look(now);
     this.say(now, l);
     return set;
   }
@@ -306,6 +315,7 @@ export class Together {
     this.state = BACK;
     this.been = true;
     this.hands = false;
+    this.drive?.again();
   }
 
   /** Once more round. */
@@ -317,14 +327,27 @@ export class Together {
     this.at = this.plan(now, false);
   }
 
-  private look(): void {
-    const is = new Set(this.here().map((o) => o.id));
+  private look(now: number): void {
+    const here = this.here();
+    const is = new Set(here.map((o) => o.id));
     // (Whoever is beside them out there is one of them till the end, however late the one page or the other is home.)
     if (this.state === GONE) for (const id of is) this.crew.add(id);
-    for (const id of is) if (!this.here_.has(id)) this.news(id, true);
+    for (const o of here) {
+      if (this.here_.has(o.id)) continue;
+      this.news(o.id, true);
+      // (They have heard nothing of how it went till now.)
+      if (now - this.at > TIMES.same) this.briefs(now, o.seat, here);
+    }
     for (const id of this.here_) if (!is.has(id)) this.news(id, false);
     if (is.size && !this.here_.size) this.own.fresh();
     this.here_ = is;
+  }
+
+  /** Somebody is told all that was driven so far (`seat`: the car they have; null: they only look on). */
+  private briefs(now: number, seat: number | null, here: readonly Rider[]): void {
+    const you = this.aboard?.you;
+    if (!this.drive || this.state !== GONE || !you) return;
+    this.drive.tells(now, seat, here, here.filter((o) => o.id < you && !o.away).length);
   }
 
   private since = 0;
@@ -348,24 +371,28 @@ export class Together {
   /** Somebody new is in the city, or the line is: said again. */
   fresh(): void {
     this.sent = null;
+    this.briefs(this.now(), null, this.here());
   }
 
   /** What the others need to know, once it has changed; and once more a moment later. */
   private say(now: number, l: Aboard | null): void {
     if (!l) return void (this.sent = null);
     // (Whose hands are up is for whoever sits there with them, and for nobody else.)
-    const want = this.hands && this.here_.size > 0;
+    const want = this.hands && this.here_.size > 0 && !this.drive;
     const may = !this.sent || now - this.sent.at >= 120;
     const beats = this.beats && this.state === GONE;
     const hands = (beats ? this.own.says(want, now + (l.way ?? 0), this.at, may) : want) ? 1 : 0;
     const k: RideSpot = [this.coaster, this.seat, Math.round(this.at), this.state, hands];
     const is = k.join();
     const { sent } = this;
-    if (sent?.k === is && (sent.again || now - sent.at < TIMES.twice)) return;
-    // (A thumb that drums on the button.)
-    if (sent && sent.k !== is && now - sent.at < 120) return;
+    const d = this.state === GONE ? this.drive?.word(now, l.others, this.here_.size, l.slow) : null;
+    if (!d) {
+      if (sent?.k === is && (sent.again || now - sent.at < TIMES.twice)) return;
+      // (A thumb that drums on the button.)
+      if (sent && sent.k !== is && now - sent.at < 120) return;
+    }
     this.sent = { k: is, at: now, again: sent?.k === is };
     this.count++;
-    l.tell(k, !sent);
+    l.tell(k, !sent, d ?? undefined);
   }
 }

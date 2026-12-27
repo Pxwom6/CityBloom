@@ -214,6 +214,11 @@ class Band implements FindPlay {
     this.me = o.me;
   }
 
+  /** Whose ribs they play. */
+  get of(): BonesShow | null {
+    return this.show;
+  }
+
   offer(me: { x: number; z: number }): Offer | null {
     if (!this.show?.tuned) return null;
     const away = Math.min(...RIBS.map((o) => Math.hypot(o.at[0] - me.x, o.at[2] - me.z) - o.wide));
@@ -367,8 +372,10 @@ export class Playing extends Bent {
     this.street.game.drawNow();
   }
   override frame(dt: number): void {
-    const { effects } = this;
-    if (!(effects.find instanceof BonesShow) || !effects.find.tuned || !effects.pit?.dig) return this.leave();
+    const { find, pit } = this.effects;
+    // (A friend may have dug on meanwhile: those ribs are gone, and there is another band by the new ones.)
+    if (!(find instanceof BonesShow) || !find.tuned || !pit?.dig || this.band.of !== find)
+      return this.leave();
     if (this.held && this.lean > 0.9) this.byItself(dt);
     if (!this.said) return;
     this.tells -= dt;

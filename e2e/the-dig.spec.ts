@@ -39,6 +39,8 @@ const ask = async (page: Page, find: 'gnomes' | 'tram' | 'bones', state: number,
     free,
   } as const);
   await expect.poll(async () => (await seen(page)).pit?.dig).toMatchObject({ find, state, free });
+  // (The city knows of the new hole a frame before it is drawn.)
+  await page.evaluate(() => window.__game!.waitFrames(2));
 };
 
 /** To and fro over the whole picture, until this many are out. */

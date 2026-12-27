@@ -96,7 +96,7 @@ export function highDown(street: StreetHost, stallView: Lens['View']): HighDown 
       const friends: Mate[] = [];
       const heard: [Mate, number][] = [];
       e.feet.length = 0;
-      if (!street.car) e.feet.push({ x: self.x, z: self.z });
+      if (!street.car && !street.guest) e.feet.push({ x: self.x, z: self.z });
       for (const f of mates?.friends.values() ?? []) {
         const { at } = f;
         if (!at || at.doing === 'drive' || f.inside || !on(e, at)) continue;

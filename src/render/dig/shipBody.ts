@@ -42,6 +42,10 @@ export const POOP = -5;
 export const BOW = 10.5;
 /** How much higher the poop is than the deck, and how deep she goes under it (m). */
 export const POOP_UP = 0.85;
+/** The steps up to it: how far out from its front each begins, and how high. (Nobody takes more than half a metre at once.) */
+export const POOP_STEPS = [[0.84, 0.29], [0.42, 0.57]] as const; // prettier-ignore
+/** Half how wide they are. */
+export const POOP_STAIR = 1.1;
 const KEEL = -3.6;
 /** The way in: a gap in her rail on the side towards the road. */
 export const GAP = [-3.5, -1.9] as const;
@@ -159,7 +163,10 @@ function hull(coarse: boolean): Soup {
   }
   const b = half(POOP) - THICK;
   quad(s, [[POOP, 0, b], [POOP, 0, -b], [POOP, POOP_UP, -b], [POOP, POOP_UP, b]], PAINT.hull); // prettier-ignore
-  s.box([POOP + 0.28, 0.21, 0], [0.56, 0.42, 2.2], PAINT.inner, 0, PAINT.deck);
+  POOP_STEPS.forEach(([out, up], k) => {
+    const low = k ? POOP_STEPS[k - 1]![1] : 0;
+    s.box([POOP + out / 2, (low + up) / 2, 0], [out, up - low, POOP_STAIR * 2], PAINT.inner, 0, PAINT.deck);
+  });
   stern(s);
   return s;
 }

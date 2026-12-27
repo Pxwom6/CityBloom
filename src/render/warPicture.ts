@@ -9,6 +9,7 @@ import { BattleEffects } from './battle';
 import type { Calm } from './calm';
 import { SuperEffects } from './shields';
 import { UnitRenderer, type UnitQuality } from './units';
+import type { VehicleLights } from './vehicleLights';
 
 /** Where in the scene each of them goes: their places are kept for them, so what is drawn over what never changes. */
 export type WarPlaces = Record<'units' | 'battle' | 'supers' | 'atom', Group>;
@@ -28,8 +29,9 @@ export class WarPicture {
     terrain: ConstructorParameters<typeof AtomEffects>[1],
     calm: Calm,
     places: WarPlaces,
+    lights: VehicleLights,
   ) {
-    this.units = new UnitRenderer(world);
+    this.units = new UnitRenderer(world, lights, calm);
     this.battle = new BattleEffects(world);
     this.battle.units = this.units;
     this.supers = new SuperEffects(world);

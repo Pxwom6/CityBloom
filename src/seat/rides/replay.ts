@@ -40,6 +40,8 @@ export function movesBy(is: (t: number) => boolean, seconds: number): readonly M
 /** Somebody in a seat: a player, or a guest. */
 export interface Rider {
   player: boolean;
+  /** Which player: whoever comes to a seat that another has left begins there. */
+  who?: number;
   /** Since which step; undefined: from the start, or from now on. */
   since?: number | undefined;
   moves: readonly Move[];
@@ -117,7 +119,7 @@ export class Replay<S extends { n: number }> {
     this.stays.forEach((stays, seat) => {
       const r = riders.get(seat);
       const last = stays.at(-1);
-      if (last && last.till === Infinity && last.player === r?.player) {
+      if (last && last.till === Infinity && last.player === r?.player && last.who === r.who) {
         const { tick, said } = differ(last.moves, r.moves);
         from = Math.min(from, tick);
         for (const o of this.done)
@@ -165,10 +167,19 @@ function differ(a: readonly Move[], b: readonly Move[]): { tick: number; said: n
   return { tick: Infinity, said: Infinity };
 }
 
+/** This page's own player, among the friends by their numbers. */
+const YOU = -1;
+
 /** Who has their hands out, for a page that only knows whether, and not when: as it sees it. */
 export class Watched {
   private readonly past = new Map<number, Move[]>();
   private readonly told = new Map<number, readonly Move[]>();
+  /**
+   * The friends in their seats, as they were last seen. Whoever is gone from theirs in the middle of a round is reckoned with to
+   * the end of it, as they left it: their mat slides on without them. For every page hears of it at a moment of its own; and a
+   * line that drops is most often there again in a second or two, and then they had never been away.
+   */
+  private readonly sat = new Map<number, { is: Rider; gone: boolean }>();
 
   /** `turns`: when, if a friend's page said so (`turns.ts`), by the friends' clock like `left`, when the ride set out. */
   moves(
@@ -195,17 +206,49 @@ export class Watched {
   again(): void {
     this.past.clear();
     this.told.clear();
+    this.sat.clear();
+  }
+
+  private empties(seat: number): void {
+    for (const list of [this.past, this.told, this.sat]) list.delete(seat);
+  }
+  /** Back in their seat, or their page's line is: what is told of them begins anew, and goes on from what was known. */
+  private back(seat: number, since: number, turns: readonly Turn[], left: number): void {
+    const known = [...(this.past.get(seat) ?? []), ...(this.told.get(seat) ?? [])];
+    this.told.delete(seat);
+    const first = turns.find((o) => o.at >= left);
+    // (Their first word says whether they are out now; if they aren't, or came to be only later, they were back by then.)
+    const still = first?.out && Math.abs(first.at - since) < 1;
+    if (known.at(-1)?.out && !still) known.push(moveOf({ at: since, out: false }, left));
+    this.past.set(seat, known);
   }
 
   /** The players on a ride with so many seats; `out`: this page's own player has their hands out. */
   riders({ all, t, mine = -1, left = 0, told }: Aboard, seats: number, out: boolean): Map<number, Rider> {
     const on = new Map<number, Rider>();
-    for (const o of mine < 0 ? all : [...all, { seat: mine, hands: out, ...told }]) {
+    const { sat } = this;
+    for (const o of mine < 0 ? all : [...all, { id: YOU, seat: mine, hands: out, ...told }]) {
       const seat = o.seat % seats;
+      let was = sat.get(seat);
+      // (Somebody else has it now.)
+      if (was && was.is.who !== o.id) {
+        this.empties(seat);
+        was = undefined;
+      }
+      if (was?.gone && o.since !== undefined && o.turns) this.back(seat, o.since, o.turns, left);
       const moves = this.moves(seat, o.hands, t, o.turns, left);
       const since =
         o.since === undefined ? undefined : Math.max(0, moveOf({ at: o.since, out: false }, left).tick);
-      on.set(seat, { player: true, since, moves });
+      const is = { player: true, who: o.id, since: was ? was.is.since : since, moves };
+      on.set(seat, is);
+      sat.set(seat, { is, gone: false });
+    }
+    for (const [seat, o] of sat) {
+      if (on.get(seat) === o.is) continue;
+      // (Unless they have only moved to another.)
+      if (all.some((q) => q.id === o.is.who)) this.empties(seat);
+      else on.set(seat, o.is);
+      o.gone = true;
     }
     return on;
   }

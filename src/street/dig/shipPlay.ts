@@ -18,8 +18,8 @@ import { shipSound } from './shipSounds';
 
 /** What a friend's page is told of (`Hands.did`). */
 export const PART = { sock: 1, wheel: 2 } as const;
-/** Where one stands for each thing, in her own metres, and from how near (m). */
-const AT = { cannon: [3.4, 0.4], wheel: [-9.1, 0], parrot: [-1.7, 2.9] } as const;
+/** Where each thing is done, in her own metres, and from how near (m): at the wheel from before it as from behind. */
+const AT = { cannon: [3.4, 0.4], wheel: [-8.3, 0], parrot: [-1.7, 2.9] } as const;
 const NEAR = 2;
 /** The washing basket, on the lot. */
 export const BASKET = { x: 3.4, z: -2.6 } as const;

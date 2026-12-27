@@ -57,7 +57,7 @@ import type { Built } from './recipe';
 import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
 import { stir } from './stir';
-import { touched } from './touch';
+import { met } from './touch';
 
 /**
  * A room on the screen: a canvas and a graphics context of its own, as the builder has (the city's picture waits
@@ -92,8 +92,13 @@ export interface Shown {
   seen?: number;
 }
 
+type P3 = [x: number, y: number, z: number];
+/** What a finger finds (`pick`). */
+export type Picked = ({ toy: number } | { who: number }) & { far: number; on: boolean };
 /** How far off (as `pick` counts) what a finger is really on is taken to be: only what is small and close by is nearer. */
 const HELD = 55;
+/** Past somebody's middle by more than this (px), a finger on the toy beside them is on the toy. */
+const BESIDE = 12;
 const TILT = { least: 0.24, most: 1.25 };
 const COLOUR_ROWS = 4;
 
@@ -829,18 +834,17 @@ export class RoomView {
 
   // ---- taps
 
-  /** What is under a finger: a toy or somebody, the nearest within `reach` CSS px of it; and how far its middle is. */
-  pick(
-    px: number,
-    py: number,
-    reach: number,
-  ): (({ toy: number } | { who: number }) & { far: number }) | null {
+  /**
+   * What is under a finger: a toy or somebody, the nearest within `reach` CSS px of it; how far its middle is; and
+   * whether the finger is on the thing itself, not only near it.
+   */
+  pick(px: number, py: number, reach: number): Picked | null {
     const room = this.room;
     if (!room) return null;
     // What the finger is really on, whatever else its box reaches over: the swing, not who sits on it. (Something small
     // beside it can still be meant: a finger is wide.)
-    const on = this.under(px, py);
-    let best: (({ toy: number } | { who: number }) & { far: number }) | null = null;
+    const { what: on, far: hit, way } = this.met(px, py);
+    let best: Picked | null = null;
     let least = Infinity;
     const offer = (
       what: { toy: number } | { who: number },
@@ -858,13 +862,21 @@ export class RoomView {
       const held =
         !!on && ('toy' in on ? 'toy' in what && what.toy === on.toy : 'who' in what && what.who === on.who);
       const much = held ? Math.min(score, HELD) : score;
-      if (much < least) [least, best] = [much, { ...what, far }];
+      if (much < least) [least, best] = [much, { ...what, far, on: held }];
     };
     room.toys.forEach((t, i) => t.boxes.forEach((b) => offer({ toy: i }, b.min, b.max)));
     this.cast.forEach((p, i) => {
       if (p.key === 'you' || (p.seen ?? 1) < 0.5) return;
       const h = 1.5 * sizeOf(p.build.age);
       const [x, y, z] = p.at;
+      // (With the finger on a toy, somebody is meant by their name or as good as a touch: not whoever stands behind it,
+      // beside the finger, or over the mat it is on. A friend at the other end of a toy for two was waved to instead.)
+      if (on && 'toy' in on) {
+        const [mid, head] = this.toScreen(x, y + h, z);
+        const [, feet] = this.toScreen(x, y, z);
+        const beside = py > head && Math.abs(px - mid) > BESIDE;
+        if (way(x, y + h / 2, z) > hit || py > feet || beside) return;
+      }
       offer({ who: i }, [x - 0.25, y, z - 0.25], [x + 0.25, y + h, z + 0.25]);
     });
     return best;
@@ -872,19 +884,25 @@ export class RoomView {
 
   /** The toy or the person right under a point of the canvas, if there is one. */
   under(px: number, py: number): { toy: number } | { who: number } | null {
-    const room = this.room;
-    if (!room) return null;
+    return this.room && this.met(px, py).what;
+  }
+  /** What that is, how far off, and how far off a spot in the room is on the way there (m). */
+  private met(px: number, py: number): ReturnType<typeof met> & { way: (...at: P3) => number } {
+    const room = this.room!;
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
     const { origin: o, direction: d } = ray.ray;
     const now = { hour: this.when.hour, folds: this.folds, h: room.h, calm: this.calm };
-    // (You are looked through: what you stand before is meant, never you.)
+    // (You are looked through: what you stand before is meant, never you. And so is a friend who has gone.)
     const people = this.cast.map((p) => ({
       at: p.at,
-      r: p.key === 'you' ? 0 : 0.2,
+      r: p.key === 'you' || (p.seen ?? 1) < 0.5 ? 0 : 0.2,
       h: 1.5 * sizeOf(p.build.age),
     }));
-    return touched(room, this.go, now, [o.x, o.y, o.z], [d.x, d.y, d.z], people);
+    return {
+      ...met(room, this.go, now, [o.x, o.y, o.z], [d.x, d.y, d.z], people),
+      way: (x, y, z) => (x - o.x) * d.x + (y - o.y) * d.y + (z - o.z) * d.z,
+    };
   }
 
   /** The part of the canvas a box is in: left, top, right, bottom. */
@@ -901,14 +919,26 @@ export class RoomView {
     return [x0, y0, x1, y1];
   }
 
-  /** Where on the floor a finger points. */
+  /** Where on the floor a finger points; on a wall, or what hangs there: at the foot of it. */
   floorAt(px: number, py: number): [number, number] | null {
     const ray = new Raycaster();
     ray.setFromCamera(new Vector2((px / this.width) * 2 - 1, 1 - (py / this.height) * 2), this.camera);
     const { origin: o, direction: d } = ray.ray;
     if (d.y > -0.01) return null;
-    const t = -o.y / d.y;
-    return [o.x + d.x * t, o.z + d.z * t];
+    const floor = -o.y / d.y;
+    const { walls, h } = this.room!;
+    const top = Math.max(0, (h - o.y) / d.y);
+    const at = (k: number): [number, number] => {
+      const t = floor + ((top - floor) * k) / 60;
+      return [o.x + d.x * t, o.z + d.z * t];
+    };
+    // From the floor back up its way to the ceiling: the first of it that is in the room.
+    let k = 0;
+    while (k <= 60 && !insidePlan(walls, ...at(k))) k++;
+    // (Over a wall that is folded down one looks out into the street: that is no wall.)
+    const out = k ? at(k - 1) : null;
+    const over = out && walls.findIndex((w) => !insidePlan([w], ...out));
+    return k > 60 || (over !== null && !this.stands(over)) ? at(0) : at(k);
   }
 
   /** A tap on a toy: turned on or off, or set going for a while. */

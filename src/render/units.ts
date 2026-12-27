@@ -30,6 +30,9 @@ import { BattleSpacing, type SpacedUnit } from './battleSpacing';
 import { UnitHandover, type ShownPose } from './unitHandover';
 import { sideColours } from './sideColours';
 import type { Fighter } from './battleStreets';
+import { Calm } from './calm';
+import { unitLamps, type Lamp, type Lit } from './navLights';
+import { VehicleLights } from './vehicleLights';
 
 /**
  * The city's units on screen (phase 5, M34): one instanced mesh per unit kind and level (near, and
@@ -358,8 +361,13 @@ export function unitGeometry(u: BakedUnit, far: boolean): BufferGeometry {
   return g;
 }
 
+/** How big a unit's own lamps are to what it does: nothing at its base or knocked out, all of them on its way. */
+const LIT_OUT: ReadonlySet<UnitActivity> = new Set(['flying', 'sailing', 'battle', 'patrol']);
+
 interface KindMeshes {
   model: BakedUnit;
+  /** Of one that flies or sails: its lamps, at the ends of its shape. */
+  lamps: readonly Lamp[];
   near: InstancedMesh | null;
   far: InstancedMesh | null;
   nearGeo: BufferGeometry;
@@ -410,7 +418,12 @@ export class UnitRenderer {
   private body = new Color();
   private alt = new Color();
 
-  constructor(private world: ClientWorld) {
+  constructor(
+    private world: ClientWorld,
+    /** Everyone's lights after dark, and what the player will have of flashing. */
+    private readonly lights = new VehicleLights(),
+    private readonly calm = new Calm(),
+  ) {
     this.group.name = 'units';
   }
 
@@ -445,8 +458,10 @@ export class UnitRenderer {
       k = undefined;
     }
     if (!k) {
+      const domain = UNIT.get(kind)?.domain ?? 'land';
       k = {
         model,
+        lamps: domain === 'land' ? [] : unitLamps(model, domain === 'sea'),
         near: null,
         far: null,
         nearGeo: unitGeometry(model, false),
@@ -680,8 +695,29 @@ export class UnitRenderer {
     return out;
   }
 
-  /** Move every unit to where it is at `tick`, seen from `eye`; `night` lights their lamps. */
-  update(tick: number, eye: Vector3, night: number): void {
+  private readonly lit: Lit = { nav: 1, wink: 0, ahead: 0.8 };
+  /** The lamps of a unit out and about, after dark: `m` is the matrix it is drawn by. */
+  private light(u: UnitPose, scale: number, m: Matrix4): void {
+    if (u.wreck || !LIT_OUT.has(u.doing)) return;
+    const def = UNIT.get(u.kind);
+    if (!def) return;
+    if (def.domain !== 'land') {
+      // (One under water shows none.)
+      if (u.y > -1) this.lights.shine(this.kindMeshes(u.kind).lamps, m.elements, 0, this.lit);
+      return;
+    }
+    if (def.group === 'infantry' || def.super || scale < 0.6) return;
+    const [length, width, height] = def.size;
+    // (Its front is −z, a car's +x.)
+    const heading = Math.atan2(-Math.cos(u.yaw), -Math.sin(u.yaw));
+    const at = { x: u.x, y: u.y, z: u.z, heading, pitch: u.pitch };
+    this.lights.add(at, length / 2, length / 2, width * 0.34, Math.min(1.4, height * 0.4));
+  }
+
+  /** Move every unit to where it is at `tick`, seen from `eye`; `night` lights their lamps, `time` (s) has them wink. */
+  update(tick: number, eye: Vector3, night: number, time = 0): void {
+    const lit = this.lights.lit > 0;
+    if (lit) this.lit.wink = this.calm.wink(time, 1.5);
     const w = this.world;
     this.shown.length = 0;
     this.field.length = 0;
@@ -772,6 +808,7 @@ export class UnitRenderer {
         this.s.setScalar(scale);
         this.m.compose(this.p, this.q, this.s);
         mesh.setMatrixAt(i, this.m);
+        if (lit) this.light(u, scale, this.m);
         pa[i * 4] = u.turret;
         pa[i * 4 + 1] = u.barrel;
         pa[i * 4 + 2] = u.rolled;

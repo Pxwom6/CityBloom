@@ -33,10 +33,30 @@ export class Calm {
     return this.lessMotion();
   }
 
+  /**
+   * A light that winks (a plane's, a helicopter's), 0 to 1: a short flash every `every` seconds of `time`, `late`
+   * seconds after the others. With flashes softened it swells and ebbs and never goes out, and with less motion it
+   * just shines.
+   */
+  wink(time: number, every: number, late = 0): number {
+    if (this.rest) return 0.55;
+    return winkAt(time - late, every, this.soft);
+  }
+
   /** The view may not shake now. */
   get still(): boolean {
     return !this.moving || this.reduceFlashes || this.lessMotion();
   }
+}
+
+/** How long a winking light's flash is, its fade with it (s). */
+export const WINK = 0.22;
+
+/** A winking light `t` seconds on: up at once and away in a fifth of a second; softened, one slow swell in two flashes' time. */
+export function winkAt(t: number, every: number, soft: boolean): number {
+  if (soft) return 0.45 + 0.2 * Math.sin((t / (every * 2)) * Math.PI * 2);
+  const at = ((t % every) + every) % every;
+  return at < WINK ? 1 - (at / WINK) ** 2 : 0;
 }
 
 /** What the "Soften flashes" setting does, for its line in Settings. */

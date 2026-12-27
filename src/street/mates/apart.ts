@@ -41,7 +41,11 @@ export function makeRoom(me: Shape, others: Iterable<Shape>, dt: number): { x: n
       const deep = me.wide + o.wide - far;
       if (deep <= 0) continue;
       const v = APART.foot * Math.min(1, deep / 0.25);
-      x += (far > 0.02 ? dx / far : first) * v;
+      // (Each sees the other where they were a moment ago. Two who came in at a door side by side each had the other just
+      // behind them, both made room forwards, and so they went on, through the whole room and over the see-saw: the
+      // nearer they are, the more it is one to this side and one to that.)
+      const side = first * (deep / (me.wide + o.wide));
+      x += ((far > 0.02 ? dx / far : 0) + side) * v;
       z += (far > 0.02 ? dz / far : 0) * v;
     }
   }

@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, type Vector3 } from 'three';
 import type { GameKind, StreetGame } from '../../../relay/streetGame';
 import { RoomClock } from './roomClock';
 import { begun, GAME, looks, player } from '../../../relay/streetGame';
@@ -25,6 +25,7 @@ import { Blobs } from '../blobs';
 import { Around, slide, type Moved } from '../body';
 import { OwnCar } from '../cars';
 import { doorstep } from '../doors';
+import { Along } from './along';
 import { beside, streetAt } from '../landing';
 import { inThe } from '../inThe';
 import { placeName } from '../placeName';
@@ -36,7 +37,7 @@ import { makeRoom, type Shape } from './apart';
 import { Balloon, Friend } from './friend';
 import { Tags, type TagWants, type Cover } from './tags';
 import { Teller, type Watcher } from './teller';
-import { toSample } from './track';
+import { toSample, type Pose } from './track';
 
 /** A race's two lengths (m by road). */
 export const RACES = { short: 450, long: 1100 } as const;
@@ -105,8 +106,16 @@ export class Mates {
   /** The room this player is in, while they are in one: it says where they are, and hears who else is in there. */
   private company: Company | null = null;
   /** The coaster this player sits on, while they do: it says where they are, and hears who else is on it. */
-  private sits: { at: Facing & { y: number }; ride: Together; heard: number } | null = null;
+  private sits: {
+    at: Facing & { y: number };
+    ride: Together;
+    heard: number;
+    /** On a ride where they all go their own way: where a friend's name goes (the world's own metres). */
+    over: ((id: number) => Readonly<Vector3> | null) | null;
+  } | null = null;
   private readonly riders: Riders;
+  /** Two in one car: the player in a friend's, and friends in theirs and each other's. */
+  readonly along = new Along(this);
   /** Whose invitation onto a coaster was turned down, until they are off it. */
   private readonly passed = new Set<number>();
   /** Somebody calls: who, and since when (page clock, ms). */
@@ -146,6 +155,8 @@ export class Mates {
     down: boolean;
     hidden: boolean;
     inside: boolean;
+    rides: string | null;
+    beside: boolean;
     with: boolean;
     room: string | null;
     asleep: boolean;
@@ -155,12 +166,15 @@ export class Mates {
     const me = this.g.street?.self;
     return this.line.others().map((p) => {
       const f = this.friends.get(p.id);
-      const at = f?.at;
+      const at = f && (this.along.spot(f)?.at ?? f.at);
       return {
         ...{ id: p.id, name: p.name, color: p.color, ...(p.owner ? { owner: true as const } : {}) },
         down: !!at,
         hidden: this.hides(p.id),
-        inside: !!f?.inside && !this.hides(p.id),
+        inside: !!f?.inside && f.rides === null && !this.hides(p.id),
+        // Whose car they sit in, in a few words.
+        rides: f && !this.hides(p.id) ? this.along.whose(f) : null,
+        beside: this.along.beside.includes(p.id),
         // In the same room as this player; and in which one they are, in a few words.
         with: this.withMe(p.id),
         room: this.roomWords(p.id),
@@ -190,6 +204,7 @@ export class Mates {
     const r = this.roomOf(id);
     const ride = this.rideOf(id);
     if (ride) return `on ${this.coaster(ride[0])}`;
+    if (this.friends.get(id)?.rides != null) return null;
     if (!r) return this.friends.get(id)?.inside && !this.hides(id) ? 'indoors' : null;
     const key = roomKey(r)!;
     // (Asked for every frame, for the name over the door.)
@@ -230,7 +245,9 @@ export class Mates {
       [...this.friends.keys()].flatMap((id) => {
         const k = this.rideOf(id);
         const f = this.friends.get(id)!;
-        return k?.[0] === coaster ? [{ ...riderOf(id, k), ...f.turns.all, away: f.away }] : [];
+        return k?.[0] === coaster
+          ? [{ ...riderOf(id, k), ...f.turns.all, drove: f.dodges.now, away: f.away }]
+          : [];
       });
     return {
       get you() {
@@ -247,26 +264,33 @@ export class Mates {
       get way() {
         return mates.line.box.clock.way;
       },
-      tell: (k, look) => {
+      get slow() {
+        return mates.teller.slow;
+      },
+      tell: (k, look, d) => {
         const { sits } = this;
         if (!sits) return;
         const s = toSample({ ...sits.at, speed: 0, doing: 'inside' }, performance.now());
-        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k });
+        this.tellAll({ t: 'st', s, ...(look ? { w: this.worn(this.g.street) } : {}), k, ...(d ? { d } : {}) }); // prettier-ignore
       },
     };
   }
 
   /** The player sat down on a coaster, whose station is `at`; null: they are off it. */
   sit(at: null): void;
-  sit(at: Facing & { y: number }, ride: Together): void;
-  sit(at: (Facing & { y: number }) | null, ride?: Together): void {
+  sit(at: Facing & { y: number }, ride: Together, over?: (id: number) => Readonly<Vector3> | null): void;
+  sit(
+    at: (Facing & { y: number }) | null,
+    ride?: Together,
+    over?: (id: number) => Readonly<Vector3> | null,
+  ): void {
     if (!at || !ride) {
       if (!this.sits) return;
       this.sits = null;
       this.teller.fresh();
       return;
     }
-    this.sits = { at, ride, heard: this.line.box.clock.heard };
+    this.sits = { at, ride, heard: this.line.box.clock.heard, over: over ?? null };
     // (Any word about a game is answered with what time it is there: the train goes by that.)
     if (!this.line.you || !this.line.others().length) return;
     this.line.send({ t: 'sg', a: 'due' });
@@ -321,8 +345,10 @@ export class Mates {
     const { g, sits } = this;
     const all = [...this.friends.keys()].flatMap((id): Seen[] => {
       const k = this.rideOf(id);
-      const turns = this.friends.get(id)!.turns.all;
-      return k ? [{ ...riderOf(id, k), ...turns, coaster: k[0], ...this.wearing(id) }] : [];
+      const { turns, dodges } = this.friends.get(id)!;
+      return k
+        ? [{ ...riderOf(id, k), ...turns.all, drove: dodges.now, coaster: k[0], ...this.wearing(id) }]
+        : [];
     });
     if (!all.length && !this.riders.busy.size) return;
     const mine = sits && {
@@ -354,7 +380,7 @@ export class Mates {
   }
 
   /** Is this one hiding from me? Then nothing on the page gives them away. */
-  private hides(id: number): boolean {
+  hides(id: number): boolean {
     const g = this.game;
     if (g?.kind !== 'hide' || (g.phase !== 'go' && g.phase !== 'ready')) return false;
     const me = player(g, this.line.you);
@@ -369,12 +395,15 @@ export class Mates {
 
   private hear(w: StreetWord, at: number): void {
     if (w.t === 'gone') {
-      for (const f of this.friends.values()) this.drop(f);
-      this.friends.clear();
+      // (Whoever drives the player is thought to go on for a moment: lines drop, and come back.)
+      const keep = this.along.dropped();
+      for (const id of [...this.friends.keys()]) if (id !== keep) this.forget(id);
       this.company?.dropped();
+      this.company?.teller.fresh();
       this.called = null;
-      this.game = null;
-      this.clock = new RoomClock();
+      // (A game that is on goes on for them till the line is back: their own watch says when they are home.)
+      if (this.me && this.on) this.alone ??= at + GAME.grace;
+      else this.over();
       this.teller.fresh();
       this.g.notify();
       return;
@@ -407,8 +436,16 @@ export class Mates {
     }
     const did = f.hear(w, at);
     this.company?.hear(f, w, at);
+    this.along.hear(f, w);
     if (did === 'call') this.calledBy(f);
-    else if (did && !f.inside) this.sound(did, f);
+    else if (did && (!f.inside || f.rides !== null)) this.sound(did, f);
+  }
+
+  /** Nothing is known of this one any more. */
+  forget(id: number): void {
+    const f = this.friends.get(id);
+    this.friends.delete(id);
+    if (f) this.drop(f);
   }
 
   private drop(f: Friend): void {
@@ -421,10 +458,11 @@ export class Mates {
   /** What a friend does is heard from where they are: nearer is louder. */
   private sound(what: 'horn' | 'wave', f: Friend): void {
     const { street } = this.g;
-    const p = f.track.last;
+    const p = this.along.spot(f)?.at ?? f.track.last;
     if (!street || !p) return;
     const at = { x: p.x, z: p.z };
-    if (what === 'horn') street.sounds.horn(f.car?.model ?? 'hatch', at);
+    if (what === 'horn' && f.rides !== null) street.sounds.play('hornSqueeze', { at });
+    else if (what === 'horn') street.sounds.horn(f.car?.model ?? 'hatch', at);
     else street.sounds.play('wave', { at });
   }
 
@@ -492,6 +530,7 @@ export class Mates {
     const r = g.renderer;
     const s = g.street;
     if (s !== this.was) this.changeOver(s);
+    if (line.you) this.you = line.you;
     const others = line.others();
     const ids = new Set(others.map((p) => p.id));
     // (Somebody new, or the line is: a room that slept meanwhile has forgotten who is where.)
@@ -499,6 +538,7 @@ export class Mates {
       this.teller.fresh();
       this.company?.teller.fresh();
       this.sits?.ride.fresh();
+      this.along.fresh();
     }
     this.comings = line.comings;
     this.others = ids;
@@ -518,20 +558,29 @@ export class Mates {
     const tags: TagWants[] = [];
     this.named = g.photo ? [] : tags;
     const doors = new Map<string, number>();
-    // (Whoever sits in the train with them needs no name over the hat.)
+    // (Whoever sits in the train with them, or in the car, needs no name over the hat; on the dodgems one looks for them.)
     const beside = new Set(this.sits?.ride.here().map((o) => o.id));
+    for (const id of this.along.beside) beside.add(id);
     for (const [id, f] of this.friends) {
       const last = f.track.last;
       const far =
         near && s.phase === 'on' ? null : last && Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z);
-      f.show(now, dt, far, still, this.blobs);
+      if (!this.along.shown(f)) f.show(now, dt, far, still);
+      if (this.blobs) f.shade(this.blobs);
       const { at } = f;
       if (!at) continue;
       const there = strangers.indexOf(f.stranger);
       const seen = !f.inside && !f.away;
       if (!seen && there >= 0) strangers.splice(there, 1);
       else if (seen && there < 0) strangers.push(f.stranger);
-      if (this.hides(id) || beside.has(id)) continue;
+      if (this.hides(id)) continue;
+      if (beside.has(id)) {
+        // (Nor does whoever sits in the same car have a ride to ask.)
+        const p = this.sits?.over?.(id);
+        const by = { note: null, edge: false, dim: false, off: 0 };
+        if (p) tags.push({ id, name: this.name(id), colour: this.colour(id), x: p.x, y: p.y, z: p.z, ...by });
+        continue;
+      }
       const rides = this.riders.spot(id);
       if (rides) {
         const { x, y, z, nth } = rides;
@@ -539,6 +588,16 @@ export class Mates {
         const note = nth || off ? null : this.roomWords(id);
         const by = { edge: near, dim: off > 260, off, up: nth * STACK };
         tags.push({ id, name: this.name(id), colour: this.colour(id), x, y, z, note, ...by });
+        continue;
+      }
+      const seat = this.along.spot(f);
+      if (seat) {
+        // (Over the car, one over the other.)
+        const { x, y, z } = seat.at;
+        const off = near ? Math.hypot(x - s.self.x, z - s.self.z) : 0;
+        const by = { edge: false, dim: off > 260, off, up: seat.nth * STACK };
+        const what = { id, name: this.name(id), colour: this.colour(id) };
+        tags.push({ ...what, x, y: y + seat.tall, z, note: null, ...by });
         continue;
       }
       const off = near ? Math.hypot(at.x - s.self.x, at.z - s.self.z) : 0;
@@ -554,7 +613,8 @@ export class Mates {
       });
     }
     this.blobs?.end();
-    if (s?.phase === 'on' && !s.indoors.busy && !this.held) this.room(s, dt);
+    this.along.frame(dt);
+    if (s?.phase === 'on' && !s.indoors.busy && !s.guest && !this.held) this.room(s, dt);
     if (near) this.above(others, tags, dt, still);
     else this.clearBalloons();
     this.play(s, now, dt);
@@ -661,11 +721,14 @@ export class Mates {
       this.down = false;
       return;
     }
+    // (In a friend's car it is said from the seat.)
+    if (this.along.say(s, now)) return;
     const others = line.others();
     const watching: Watcher[] = [];
     for (const p of others) {
       const f = this.friends.get(p.id);
-      if (f?.at) watching.push({ x: f.at.x, z: f.at.z, reach: 0 });
+      const at = f && (this.along.spot(f)?.at ?? f.at);
+      if (at) watching.push({ x: at.x, z: at.z, reach: 0 });
       else {
         const eye = line.eye(p.id);
         if (eye) watching.push({ x: eye.x, z: eye.z, reach: eye.far * 0.6 });
@@ -673,12 +736,16 @@ export class Mates {
         else if (line.kind !== 'room') watching.push({ x: s.self.x, z: s.self.z + 200, reach: 0 });
       }
     }
+    const more = this.along.more(now);
+    if (more.j && now - this.teller.at > 250) this.teller.nudge();
     const m = this.teller.next(s.self, this.worn(s), others.length ? watching : null, now);
-    if (m) this.tellAll(m as StreetPlace);
+    if (!m) return;
+    this.along.told(more, now);
+    this.tellAll({ ...(m as StreetPlace), ...more });
   }
 
   /** What they look like, as the others are told. */
-  private worn(s: Street | null): StreetLook {
+  worn(s: Street | null): StreetLook {
     const on = s ? s.self.look : myLook();
     const car = s?.self.car;
     return {
@@ -691,7 +758,7 @@ export class Mates {
   /** (A page that is out of sight says so once, and then nothing.) */
   private asleep = false;
 
-  private tellAll(m: StreetPlace): void {
+  tellAll(m: StreetPlace): void {
     if (this.asleep) return;
     this.down = true;
     this.line.send(this.calls ? { ...m, c: this.calls } : m);
@@ -736,6 +803,7 @@ export class Mates {
     this.teller.fresh();
     this.company?.teller.fresh();
     this.sits?.ride.fresh();
+    this.along.fresh();
   };
   private readonly unseen = () => {
     if (this.asleep) return;
@@ -773,21 +841,31 @@ export class Mates {
 
   // ------------------------------------------------------------------ getting about
 
-  /** The nearest friend on foot out in the street, and awake, no further than `reach` (m) from there; null: nobody. */
+  /**
+   * The nearest friend on foot out in the street, and awake, no further than `reach` (m) from there; null: nobody. (Not
+   * whoever is racing, who would have somebody in the way; nor whoever hides, who would be given away.)
+   */
   near(at: { x: number; z: number }, reach: number): number | null {
     let best: number | null = null;
     for (const [id, f] of this.friends) {
       const p = f.track.last;
       if (!p || f.car || f.inside || f.away || this.hides(id) || this.rideOf(id)) continue;
+      if (this.on && player(this.game, id)?.state === 'in') continue;
       const d = Math.hypot(p.x - at.x, p.z - at.z);
       if (d <= reach) [best, reach] = [id, d];
     }
     return best;
   }
 
+  /** Where a friend is by the last that was heard: in somebody's car, where that is. */
+  private placeOf(id: number): Pose | null {
+    const f = this.friends.get(id);
+    return (f && (this.along.spot(f)?.at ?? f.track.last)) || null;
+  }
+
   /** Down beside a friend, from above; or across town to them. */
   async goTo(id: number): Promise<void> {
-    const p = this.friends.get(id)?.track.last;
+    const p = this.placeOf(id);
     if (!p || this.hides(id)) return;
     this.open = false;
     if (this.called?.id === id) this.called = null;
@@ -801,7 +879,7 @@ export class Mates {
     if (g.screen === 'inside') await g.insideLeave?.();
     if (!g.street && !(await g.goDown({ x: p.x, z: p.z }))) return;
     const s = g.street as Street | null;
-    const now = this.friends.get(id)?.track.last ?? p;
+    const now = this.placeOf(id) ?? p;
     if (!s) return;
     // Behind a door: in after them, once the way down is over and the houses round it are there.
     const room = this.roomOf(id);
@@ -842,6 +920,7 @@ export class Mates {
     this.calls++;
     this.teller.nudge();
     this.company?.teller.nudge();
+    this.along.fresh();
     if (this.company) this.company.emotes.set('you', { what: 'Come here!', at: now });
     else s?.say('Come here!');
     this.open = false;
@@ -850,6 +929,7 @@ export class Mates {
 
   /** Set the player down there, on foot or in what they drive: on the highest floor under `up` (m). */
   put(s: Street, at: Facing, up: number): void {
+    s.alight();
     s.place.look(at.x, at.z);
     if (s.car) {
       s.car.body.put(s.place, at.x, at.z, up, at.heading);
@@ -872,13 +952,24 @@ export class Mates {
   }
 
   get me() {
-    return player(this.game, this.line.you);
+    return player(this.game, this.line.you || this.you);
+  }
+
+  /** Has the game begun, and is it not over yet? */
+  private get on(): boolean {
+    return this.game?.phase === 'ready' || this.game?.phase === 'go';
   }
 
   /** Are they in a round of hide and seek? (Nobody goes indoors then: they would never be found.) */
   get hiding(): boolean {
     const { game: g } = this;
     return g?.kind === 'hide' && g.phase !== 'over' && this.me?.state === 'in';
+  }
+
+  /** Are they in a game that has begun? */
+  get playing(): boolean {
+    const { game: g } = this;
+    return (g?.phase === 'ready' || g?.phase === 'go') && this.me?.state === 'in';
   }
 
   /** Ask the others for a game from here. Null, or why not. */
@@ -936,7 +1027,20 @@ export class Mates {
     this.say(s, performance.now());
   }
 
+  /** The line went in the middle of a game: until when the room waits for them (page clock). */
+  private alone: number | null = null;
+  /** Their number there, while the line is down too. */
+  private you = 0;
+  private over(): void {
+    this.alone = null;
+    this.game = null;
+    this.clock = new RoomClock();
+  }
+
   private told(said: StreetGame | null, room: number, at: number): void {
+    // (Home while the line was down: said again at once, while the room still takes their watch's word for it.)
+    if (this.alone !== null && this.asked.done) this.asked.done = -Infinity;
+    this.alone = null;
     this.clock.hear(room, at);
     this.become(said && begun(said, this.now()));
   }
@@ -949,7 +1053,12 @@ export class Mates {
     const me = this.me;
     if (g && me && s && s.phase !== 'up') {
       if (g.id !== was?.id || !player(was, me.id)) this.asked.done = 0;
-      if (was?.id !== g.id || was.phase !== g.phase) this.phase(s, g);
+      if (was?.id !== g.id || was.phase !== g.phase) {
+        // (The word that it begins may come after the off, on a poor line: to the grid first, all the same.)
+        const late = g.phase === 'go' && (was?.id !== g.id || was.phase === 'gather');
+        if (late && g.kind === 'race') this.phase(s, { ...g, phase: 'ready' });
+        this.phase(s, g);
+      }
       if (was && was.id === g.id)
         for (const p of g.players) {
           const before = player(was, p.id);
@@ -973,12 +1082,17 @@ export class Mates {
 
   /** The game goes from one thing to the next. */
   private phase(s: Street, g: StreetGame): void {
-    const you = this.line.you;
+    const you = this.me!.id;
     this.counted = -1;
-    // (It begins in the street, for whoever is still indoors too.)
-    if (g.phase === 'ready') s.indoors.drop();
+    // (It begins in the street, for whoever is still indoors or on a ride too.)
+    if (g.phase === 'ready') {
+      s.indoors.drop();
+      this.g.seat?.leave();
+    }
     // (Nor does anybody race by the arrows of the job they were on.)
     if (g.phase === 'ready') for (const p of s.parts) p.called?.();
+    // (And everybody plays for themselves: out of whoever's car they were in.)
+    if (g.phase === 'ready') s.alight();
     if (g.phase === 'ready' && g.kind === 'race') {
       // On the grid, at the wheel: whoever is on foot is given a car in their colour, so that nobody runs for it.
       const slot = grid(
@@ -1010,8 +1124,9 @@ export class Mates {
     if (s.car) return s.controls.press('act');
     if (!this.bring) return;
     this.bring = false;
-    const seeks = this.line.you === g.seeker;
-    const a = this.line.you * 2.4;
+    const you = this.me!.id;
+    const seeks = you === g.seeker;
+    const a = you * 2.4;
     const off = seeks ? 0 : 2.5;
     const at = { x: g.at[0] + Math.cos(a) * off, z: g.at[2] + Math.sin(a) * off, heading: g.at[3] };
     this.put(s, at, g.at[1] + 1.2);
@@ -1023,6 +1138,10 @@ export class Mates {
   /** This player's part in the game, and what it puts in the street. */
   private play(s: Street | null, now: number, dt: number): void {
     // (On a poor line the word that it is off may be seconds late: it is off for everybody at the same moment.)
+    if (this.alone !== null && now > this.alone) {
+      this.over();
+      this.g.notify();
+    }
     const due = this.game && begun(this.game, this.now());
     if (due !== this.game) this.become(due);
     const { game: g, asked } = this;
@@ -1168,7 +1287,8 @@ export class Mates {
     const g = this.game;
     return {
       ...{ kind: this.line.kind, you: this.line.you, open: this.open },
-      sent: this.teller.count + (this.company?.teller.count ?? 0),
+      sent: this.teller.count + (this.company?.teller.count ?? 0) + this.along.words,
+      along: this.along.report(),
       call: this.call,
       ...{ held: !!this.held, standing: this.standing, arrows: this.wayBy, tags: this.tags.shown() },
       others: this.people(),
@@ -1177,7 +1297,7 @@ export class Mates {
         floor: f.at && this.floorUnder(f.at),
         ...{ id, at: f.at && { ...f.at }, scale: f.scale, car: f.car?.model ?? null, heard: f.heard },
         look: listOf(f.look),
-        ...{ room: roomKey(f.said?.m.r), away: f.away },
+        ...{ room: roomKey(f.said?.m.r), away: f.away, rides: f.rides, seat: f.along?.[1] ?? null },
         last: f.track.last && { ...f.track.last },
       })),
       balloons: [...this.balloons.keys()],

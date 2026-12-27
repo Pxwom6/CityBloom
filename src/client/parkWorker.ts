@@ -15,7 +15,8 @@ const files = import.meta.glob<Recipe>('../models/recipes/park/*.ts', { eager: t
 const recipes = new Map(Object.values(files).map((r) => [r.id, r]));
 
 export type ParkJob = { key: string } & (
-  { kind: ParkKind | 'gate' } | { ring: Ring; look: CoasterLookId; w: number; d: number }
+  | { kind: ParkKind | 'gate' }
+  | { ring: Ring; look: CoasterLookId; w: number; d: number; off: readonly number[] }
 );
 export interface ParkMade {
   key: string;
@@ -28,10 +29,7 @@ const post = (m: ParkMade, transfer: Transferable[] = []) =>
 
 function make(job: ParkJob) {
   if ('ring' in job)
-    return coasterModel('coaster', readyRing(job.ring).track, COASTER_LOOKS[job.look]!, {
-      w: job.w,
-      d: job.d,
-    });
+    return coasterModel('coaster', readyRing(job.ring).track, COASTER_LOOKS[job.look]!, job, job.off);
   const { recipe } = readRecipe(JSON.parse(JSON.stringify(recipes.get(`park-${job.kind}`))));
   if (!recipe) throw new Error(`no recipe for ${job.kind}`);
   return makeDesign(recipe, { kind: 'civic', def: job.kind, design: 1 });

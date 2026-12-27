@@ -39,7 +39,7 @@ describe('a finger lost on the way', () => {
     const stick = { x: 0, y: 0, held: false };
     const looked: number[] = [];
     const controls = { stick, look: (x: number) => looked.push(x), release: () => {} };
-    new Hands(el, { controls, leftHanded: false } as unknown as RoomStage);
+    new Hands(el, { controls, leftHanded: false, aim: () => null } as unknown as RoomStage);
     send('pointerdown', 1, 150, 300);
     send('pointermove', 1, 150, 250);
     expect(stick).toMatchObject({ held: true, y: expect.closeTo(1, 1) as number });

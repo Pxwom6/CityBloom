@@ -10,22 +10,30 @@ import {
   type Object3D,
 } from 'three';
 import type { VehicleLights } from '../render/vehicleLights';
+import type { Look } from '../look/look';
 import type { Stranger } from '../render/roadFlow';
 import { ToyBoat } from './boat';
 import type { ToyCar } from './car';
 import { emptyGarage, isGarageKind, VEHICLES } from './garage';
 import { bodyFor, Fittings } from './garageRide';
+import type { Stance } from './limbs';
 import { mirrorsOf } from './mirrors';
 import type { Place } from './place';
 import { Figure } from './people';
+import { outOf, placesIn } from './seats';
 import { seeThrough } from './seeThrough';
-import { carParts, painted, type CarModel, type CarParts } from './toys';
+import { carParts, painted, type CarModel, type CarParts, type P3 } from './toys';
 
 /** The big ones of the everyday four are followed from further off: from behind a lorry's box there was only its box. */
 export const VIEWS: Partial<Record<CarModel, { back: number; up: number }>> = {
   van: { back: 7.8, up: 2.4 },
   truck: { back: 11, up: 3.4 },
 };
+
+/** How long they take to put their heads out, and in again (s). */
+const LEAN_S = 0.6;
+/** Sitting, how far forward one's legs go (radians). */
+const SITS = 1.5;
 
 const parts = new Map<CarModel, CarParts>();
 const partsOf = (m: CarModel): CarParts => {
@@ -37,16 +45,21 @@ const partsOf = (m: CarModel): CarParts => {
 /** The roof over whoever drives: from inside, and its top (m over their feet). None over an open one. */
 export type Roof = readonly [under: number, over: number];
 const OPEN: Roof = [Infinity, Infinity];
-const roofs = new Map<CarModel, Roof>();
-/** Measured on the shape itself, straight up from the driver's seat; under a bubble's glass there is only that. */
-export function roofOver(model: CarModel): Roof {
-  let r = roofs.get(model);
+const roofs = new Map<string, Roof>();
+/**
+ * Measured on the shape itself, straight up from the driver's seat, or from the `n`th of the others' (`OwnCar.places`);
+ * under a bubble's glass there is only that.
+ */
+export function roofOver(model: CarModel, n = -1): Roof {
+  const key = `${model}/${n}`;
+  let r = roofs.get(key);
   if (!r) {
-    const { body, glass, seat } = partsOf(model);
+    const { body, glass, seat: driver } = partsOf(model);
+    const seat = placesIn(model, driver)[n] ?? driver;
     const [first, ...more] = above(body, seat).length ? above(body, seat) : above(glass, seat);
     // (What stands on a roof, a ladder or a sign, is no part of it.)
     r = first === undefined ? OPEN : [first, more.filter((y) => y < first + 0.4).at(-1) ?? first];
-    roofs.set(model, r);
+    roofs.set(key, r);
   }
   return r;
 }
@@ -122,6 +135,14 @@ export class OwnCar {
   private who: Figure | null = null;
   /** How high over its seat's zero they, or their hat, reach (m). */
   private top = 0;
+  /** Whoever rides along, by their places. */
+  private readonly along: (Figure | null)[] = [];
+  /** What the one beside the driver had on as their mirror was made. */
+  private seen: Look | null = null;
+  /** How far out of it the two in front put their heads (0 to 1), where nobody would see them otherwise (`outOf`). */
+  private out = 0;
+  /** Seconds it has been driven about in. */
+  private time = 0;
   /** Where they can step ashore, looked for by `lands`. */
   private shore: { x: number; y: number; z: number } | null = null;
 
@@ -185,27 +206,39 @@ export class OwnCar {
     this.who = who;
     this.top = 0;
     if (!who) return;
-    const { seat, facing = 0, legs } = partsOf(this.model);
-    const [x, y, z] = seat;
     this.tilt.add(who.group);
     this.top = who.crown + sits(who.crown, roofOver(this.model));
-    who.set(x, y + this.top - who.crown, z, facing, {
-      gone: 0,
-      speed: 0,
-      sit: true,
-      legs,
-      wave: -1,
-      time: 0,
-    });
+    this.put(who, partsOf(this.model).seat, this.top, -1, 0);
     if (this.fit) this.fit.who = who;
     // (Whoever is followed from inside looks out through the open: lit up, the windows were a fog over it all.)
     this.panes.visible = !this.view || this.view.back > this.body.size.half;
-    const shape = mirrorsOf(this.model, who.face);
+    this.hang();
+  }
+
+  /** On a seat, their hat ending so high over its zero; or, as far as `out` says, half out of the window or the roof. */
+  private put(who: Figure, seat: P3, top: number, wave: number, time: number, out = this.out): void {
+    const { model } = this;
+    const { facing = 0, legs = SITS } = partsOf(model);
+    const [x, y, z] = [seat[0], seat[1] + top - who.crown, seat[2]];
+    const s: Stance = { gone: 0, speed: 0, sit: true, legs, wave, time };
+    const to = out > 0 ? outOf(model, seat) : null;
+    if (!to) return who.set(x, y, z, facing, s);
+    const k = out * out * (3 - 2 * out);
+    const mix = (a: number, b: number) => a + (b - a) * k;
+    if (to.aside) s.aside = to.aside * k;
+    else s.legs = mix(legs, 0.1);
+    who.set(mix(x, to.at[0]), mix(y, to.at[1]), mix(z, to.at[2]), facing, s);
+  }
+
+  /** Its mirrors, for whoever looks into them now. */
+  private hang(): void {
     this.unhang();
-    if (shape) {
-      this.glasses = new Mesh(painted(shape, new Color(this.colour)), this.plain);
-      this.tilt.add(this.glasses);
-    }
+    const [who, by] = [this.who, this.along[0]];
+    this.seen = by?.look ?? null;
+    const shape = who && mirrorsOf(this.model, who.face, by?.face);
+    if (!shape) return;
+    this.glasses = new Mesh(painted(shape, new Color(this.colour)), this.plain);
+    this.tilt.add(this.glasses);
   }
 
   /** Something on its roof, or somebody beside the driver: it leans as the car does. */
@@ -213,10 +246,52 @@ export class OwnCar {
     this.tilt.add(o);
   }
 
-  /** Where a passenger sits, beside the driver: their feet's zero. */
-  get passenger(): readonly [number, number, number] {
+  /** Where others may sit in it, the best first (`seats.ts`): their feet's zero. */
+  get places(): readonly P3[] {
+    return placesIn(this.model, partsOf(this.model).seat);
+  }
+
+  /**
+   * Where a job's own passenger sits: in the first place no friend has, or, where they have them all, squeezed in
+   * behind the driver.
+   */
+  get passenger(): P3 {
+    const { places } = this;
+    const free = places.find((_, n) => !this.along[n]);
     const [x, y, z] = partsOf(this.model).seat;
-    return [x, y, -z];
+    return free ?? (places.length ? [x - 0.75, y, 0] : [x, y, -z]);
+  }
+
+  /**
+   * Somebody in the `n`th place, for as long as they are held there: part of the car, which goes nowhere without them.
+   * `wave`: seconds into one, or less than nothing; `time`: seconds of the page's clock. False: it has no such place.
+   */
+  hold(n: number, who: Figure, wave = -1, time = 0): boolean {
+    const at = this.places[n];
+    if (!at) return false;
+    if (who.group.parent !== this.tilt) {
+      this.tilt.add(who.group);
+      who.group.visible = true;
+    }
+    this.along[n] = who;
+    if (n === 0 && this.who && this.seen !== who.look) this.hang();
+    // (Whoever sits between the two in front has their head out all the time.)
+    const top = who.crown + sits(who.crown, roofOver(this.model, n));
+    this.put(who, at, top, wave, time, n ? 1 : this.out);
+    return true;
+  }
+  /** They have got out of it, wherever they are put next. */
+  letGo(who: Figure): void {
+    const n = this.along.indexOf(who);
+    if (n < 0) return;
+    this.along[n] = null;
+    who.glow(0);
+    if (who.group.parent === this.tilt) who.group.removeFromParent();
+    if (n === 0 && this.who) this.hang();
+  }
+  /** Who sits in the `n`th place now. */
+  held(n: number): Figure | null {
+    return this.along[n] ?? null;
   }
 
   /** Off its springs again: what is drawn follows the sums. */
@@ -250,9 +325,22 @@ export class OwnCar {
       if (w.front) w.hub.rotation.y = -b.wheel * 0.5;
       w.tyre.rotation.z = -this.rolled / r;
     }
+    this.leans(dt, still);
     this.fit?.show(b, dt, still);
     b.blue = !!this.fit?.lit;
     Object.assign(this.stranger, { x: b.x, y: b.y, z: b.z, heading: b.heading, blue: b.blue });
+  }
+
+  /** Out with their heads while there are two in front, and in again. */
+  private leans(dt: number, still: boolean): void {
+    const { who, out } = this;
+    this.time += dt;
+    const { seat } = partsOf(this.model);
+    const to = who && this.along[0] && outOf(this.model, seat) ? 1 : 0;
+    if (!to && !out) return;
+    this.out = still ? to : to ? Math.min(1, out + dt / LEAN_S) : Math.max(0, out - dt / LEAN_S);
+    // (Whoever sits beside is put there anew each frame by whoever holds them, `hold`.)
+    if (who) this.put(who, seat, this.top, -1, still ? 0 : this.time);
   }
 
   /** Its lamps after dark, and what they light of the road in front. */
@@ -268,6 +356,7 @@ export class OwnCar {
     const night = Math.max(0, (lights.night - 0.25) / 0.75);
     this.beam.visible = night > 0;
     this.who?.glow(night);
+    for (const o of this.along) o?.glow(night);
     this.glass.opacity = 0.55 - 0.22 * night;
     (this.beam.material as ShaderMaterial).uniforms.uNight!.value = night;
   }
@@ -302,7 +391,13 @@ export class OwnCar {
   /** How high it is, or whoever sits on it (m). */
   get tall(): number {
     if (!this.shell.boundingBox) this.shell.computeBoundingBox();
-    return Math.max(this.shell.boundingBox!.max.y, partsOf(this.model).seat[1] + Math.max(1.95, this.top));
+    const { seat } = partsOf(this.model);
+    // (And whoever has their head out of the roof.)
+    const heads = this.along.map((o, n) => {
+      const out = o && (n || this.out) ? outOf(this.model, this.places[n]!) : null;
+      return out && !out.aside ? out.at[1] + o!.crown : 0;
+    });
+    return Math.max(this.shell.boundingBox!.max.y, seat[1] + Math.max(1.95, this.top), ...heads);
   }
 
   /** How far behind it the view stands, and how high; none: as behind any car. */
@@ -327,6 +422,7 @@ export class OwnCar {
   }
 
   dispose(): void {
+    this.who = null;
     this.group.removeFromParent();
     this.shell.dispose();
     this.unhang();

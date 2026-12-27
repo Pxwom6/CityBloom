@@ -257,7 +257,7 @@ The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the arm
 button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.
 
 The ship, against the same pit without her: one call and 440 to 3,540 triangles more from 90 m, by state, 3,130 all out (1,480 from 200 m); on foot
-two calls and 3,770. Her hall is 6,960 triangles near, 3,780 from further off and 820 on the skyline; her room 22,300.
+two calls and 3,770. Her hall is 6,997 triangles near (of 7,000), 3,780 from further off and 820 on the skyline; her room 22,300.
 
 The teapot, against the same pit without it: two calls and 5,900 triangles more from 60 and 90 m with all of it out (6,900 with the earth on), one call and
 3,000 from 200 m on; on foot two calls and 6,400. The twenty sights painted on it are no mesh of their own. Its hall is 6,300 triangles near; its room 24,200.
@@ -268,3 +268,39 @@ The teapot, against the same pit without it: two calls and 5,900 triangles more 
 2. The gnomes from end to end: flag, four states, brush, hall, room. **Then pictures, before anything else is made.**
 3. The paper, the notices, by phone both ways up and by mouse; two friends.
 4. The other four: the tram, the digger, the ship and the teapot. All five are made.
+
+## In a shared city
+
+`digOn` and `digBrush` are commands like any other (protocol 17). What somebody's hands do down there afterwards, a rib, a pull at the tram, goes
+in the street's word as `g`: how often in all, and which parts the last four times (`cleanHands` in `relay/street.ts`; 63 parts at most, whole
+numbers, and nothing at all from somebody behind a door, in a train or in a friend's car). *It has a letter of its own because the dodgems had `d`
+first*, and those come out one update earlier: a page that knows only them must not take a rib for a turn of the wheel.
+
+## What the browsers showed
+
+On the iMac, 27 December 2026 (evening), with all five finds, `next-update-3` (125bea22) and `burning-undo` (5664f6ca) in it:
+
+1. **The dig's four specs in Chromium and in WebKit**: 16 of 16 in each, twice. The teapot's put its thumb down in a way only Chromium knows; it goes by
+   `touches(page)` now, as the others do.
+2. **What both sides had changed**: `lost-tap`, `mates-toys`, `two-in-a-car`, `park-dodgems`, `street-mates` (8 of 8), `step-inside`, `mates-inside`,
+   `street-thumb` and `street-jobs` (10 of 10), in each of the two.
+3. **Two in a car by a dig**, day and night: nobody in it is offered anything of the dig's, and the pit's lamps leave it alone.
+4. **Pictures**: `the-tram.jpg` and `the-digger.jpg` made anew, and the ship's hall in `the-ship.jpg`. The lump of sugar still looks like the way out, but
+   a corner of it came out at the side of the cup: it is narrower down there.
+5. **Loudness**: bones −24.8, bell −24.9, ship's bang −25.3, teapot's toot −25.4, beside a bus's horn at −25.0.
+6. **The whole unit suite**, types, lint, `npm run xbrowser` (Chromium and WebKit; Firefox's engine is `xbrowser.yml`'s) and the relay's live tests: all green.
+
+**Each find by a finger, sideways, from the flag to the hall.** The ship and the teapot had never been played so, and that showed:
+
+- *Nobody could get to the ship's wheel*: the step to her poop was too high to walk up, and she leans. Two lower ones now, and the wheel is offered from
+  before it as well. A test walks her from the plank to the wheel and off again (`tests/digShip.test.ts`).
+- *An empty hole of the teapot's was a view of bare earth*, as its things go to their places while one looks: the view goes up over the edge and
+  has the lot of them in it (`ALL_OUT` in `teapotSteam.ts`; sideways and upright).
+- "Get up" went over two lines beside "Dig on" on a phone held upright.
+
+The full browser round (every spec, both engines) hasn't been run on this branch.
+
+*The digger's test that failed once* (and passed three times after it) had tapped a "Play" that was only left over from the hole before: `street.put` took the
+offer away and left its button on the page for a moment. It goes at once now (`src/street/testStreet.ts`), and the test waits for the new hole to be drawn. It
+had nothing to do with the crust outside the picture. No player could meet it; but whoever plays the ribs while a friend digs on played on ones that were
+gone, and gets up now (`Playing.frame`).

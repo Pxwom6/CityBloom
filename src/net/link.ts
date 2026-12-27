@@ -80,6 +80,21 @@ function watchQuiet(ws: WebSocket, dead: () => void): { heard: () => void; stop:
   };
 }
 
+/**
+ * Tells of a player who is back on the page, or on a network: whoever waits to try a lost line again does it now. (The tries of a
+ * page out of sight come ever further apart.) Returns what stops it.
+ */
+export function whenBack(tell: () => void): () => void {
+  const w = typeof window === 'undefined' ? null : window;
+  const back = () => void (w?.document?.hidden || tell());
+  w?.addEventListener?.('online', back);
+  w?.document?.addEventListener?.('visibilitychange', back);
+  return () => {
+    w?.removeEventListener?.('online', back);
+    w?.document?.removeEventListener?.('visibilitychange', back);
+  };
+}
+
 /** Open a WebSocket; resolves once it's open, rejects if it can't connect within `timeoutMs`. */
 export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
   return new Promise((resolve, reject) => {
@@ -200,9 +215,20 @@ export function loopbackPair(): [Link, Link] {
 export function dataChannelLink(dc: RTCDataChannel, pc: RTCPeerConnection): Link {
   let closedHere = false;
   const queue: string[] = [];
+  /**
+   * Safari throws where the other page has just gone and the channel doesn't know yet, and a host telling everybody
+   * something stopped there: the next friend never heard it. A message that is lost means the line is over, a moment later.
+   */
+  const put = (t: string) => {
+    try {
+      dc.send(t);
+    } catch {
+      queueMicrotask(ended);
+    }
+  };
   const link: Link = {
     send: (t) => {
-      if (dc.readyState === 'open') dc.send(t);
+      if (dc.readyState === 'open') put(t);
       else if (dc.readyState === 'connecting') queue.push(t);
     },
     close: () => {
@@ -213,7 +239,7 @@ export function dataChannelLink(dc: RTCDataChannel, pc: RTCPeerConnection): Link
     onclose: null,
   };
   dc.onopen = () => {
-    for (const t of queue.splice(0)) dc.send(t);
+    for (const t of queue.splice(0)) put(t);
   };
   dc.onmessage = (e) => link.onmessage?.(typeof e.data === 'string' ? e.data : '');
   const ended = () => {

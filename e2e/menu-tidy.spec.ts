@@ -18,6 +18,9 @@ import {
  * since the menu refresh, the loading screen, Continue's picture, and that nothing is cut off or covered.
  */
 
+// (In Safari's engine, what the page asks for by way of its service worker never comes to a test's stand-in.)
+test.use({ serviceWorkers: 'block' });
+
 async function booted(page: Page, mode: 'menu' | 'play') {
   await page.waitForFunction(
     (m) => window.__game?.ready === true && window.__game.getShell().mode === m,

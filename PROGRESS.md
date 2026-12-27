@@ -1,7 +1,7 @@
 # PROGRESS
 
 ## The mayor's house (branch `mayors-house`, 27 December 2026): the first slice stands, to be looked at before more is made
-On `the-dig` (8406fbaf, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
+On `the-dig` (4e40c0df, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
 - **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window
   ($8,000), a duck pond it ends in ($12,000), "have it put straight" ($500, then twice as much each time: it leans the other way), and
   thirty-three things from $100 to $8,000 to furnish it with by thumb. Rules in `src/sim/systems/home.ts` (`Civic.home`; commands `homeDo`,
@@ -25,10 +25,8 @@ On `the-dig` (8406fbaf, all five finds, on `next-update-3`), for the update afte
   held sideways in Chromium again (its new check measured from the wrong edge); `mayors-furnish.spec` with its new step ("Put it back");
   pictures of that button; and a trace of the tray's first opening, of which none has been taken yet. Since `the-dig` came in nothing has run in a
   browser here, so the room's specs of both (`inside`, `mates-inside`, `lost-tap`, `the-dig`) are to go again as well.
-- **Joined with `the-dig`** (8406fbaf; 27 December, without a browser): types, lint and the named unit files of the house, the dig, the street, the
-  rooms, the builder, the lockstep, the war and the old saves, green but for one of the dig's own: `tests/kit.test.ts`,
-  `digship_hull` (piece and test are to the letter what they are on `the-dig`; the posts under her rail are closed below, where they stand in the
-  deck, and open above, and a cap on top instead should do). Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
+- **Joined with `the-dig`** (8406fbaf, then 4e40c0df with her ship's hall mended; 27 December): types, lint and 173 named unit files of the house, the
+  dig, the street, the rooms, the builder, the lockstep, the war and the old saves, green. Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
 
 ## Something under the hill (branch `the-dig`, 27 December 2026): five finds stand, each from the flag to the room
@@ -63,6 +61,9 @@ On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
   try; the ship's and the teapot's never ran in WebKit.
 - **Checked on the joined branch, without a browser** (27 December, two workers): types, lint, and 100 named unit files of the dig, the street, the
   rooms, the park, matches, the builder and the lockstep, all green; the five halls, budgets, code list and fixtures made anew came out as they were (603 pieces, 24 at the end).
+- **The ship's hall was red in two files nobody had named** (`tests/kit.test.ts`, `tests/flicker.test.ts`; the mayor's house found the first): posts and a
+  door open at one end, two colours in one plane at her stern and on the waves, and a wheel that hung over the porch. Mended in the pieces and the recipe;
+  whoever adds a piece or a design runs `tests/kit*`, `tests/designs`, `tests/flicker`, `tests/builder` and `tests/inside` as well.
 - **Run whole on the iMac, 27 December, 14:28**: the unit suite, 14,010 of 14,022 (1 skipped, 11 failed). Nine of the eleven were real and are mended, each run
   again and green (stand-in games in tests that knew of no dig, Learn's towns at saves 35, what is for two must start by a step); `tests/park/haunted` and
   `tests/park/teacups` only ran out of time on a full machine and pass alone. The suite hasn't been run whole since. The cross-browser test is green in

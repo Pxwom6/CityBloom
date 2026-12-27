@@ -257,7 +257,7 @@ The whole picture is 730,000 to 870,000 triangles in 67 to 117 calls, so the arm
 button, the next six what a computer draws of the crowd, and the rest what the map has; on a phone the gnomes cast no shadows.
 
 The ship, against the same pit without her: one call and 440 to 3,540 triangles more from 90 m, by state, 3,130 all out (1,480 from 200 m); on foot
-two calls and 3,770. Her hall is 6,960 triangles near, 3,780 from further off and 820 on the skyline; her room 22,300.
+two calls and 3,770. Her hall is 6,997 triangles near (of 7,000), 3,780 from further off and 820 on the skyline; her room 22,300.
 
 The teapot, against the same pit without it: two calls and 5,900 triangles more from 60 and 90 m with all of it out (6,900 with the earth on), one call and
 3,000 from 200 m on; on foot two calls and 6,400. The twenty sights painted on it are no mesh of their own. Its hall is 6,300 triangles near; its room 24,200.
@@ -289,7 +289,8 @@ with all five finds and `next-update-3` in it, in this order:
    both sides changed (`src/inside/view.ts`: a tap goes by what the finger is on, and the ship's room leans meanwhile).
 3. **Two in a car by a dig**: no "Dig" for whoever sits in it, and the lamps of the pit leave whoever drives past alone.
 4. **Pictures**: the digger's pieces both ways up; the sheets `the-tram.jpg` (its shorter pit) and `the-digger.jpg` (the ribs from the side) made anew;
-   the lump of sugar in the big cup by the teapot, a hand lower than on its sheet: does it still look like the way out?
+   the ship's hall, whose wheel is on her rail now and not in the air over the porch (`the-ship.jpg` has it as it was); the lump of sugar in the
+   big cup by the teapot, a hand lower than on its sheet: does it still look like the way out?
 5. **Loudness**: the bell and the bones are about 3 dB quieter than when they were measured (−24.9 and −22.1 then, a bus's horn −25).
 6. **The whole unit suite**, and `npm run xbrowser`.
 

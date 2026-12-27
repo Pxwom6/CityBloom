@@ -28,6 +28,16 @@ function leaning(degrees: number, up: number): (p: V3) => V3 {
   };
 }
 
+/** An outline that runs clockwise, made bigger all round by so much: what lies on something of its own shape. */
+const around = (line: readonly P2[], by: number): P2[] =>
+  line.map(([x, y], i) => {
+    const [a, b] = [line[(i + line.length - 1) % line.length]!, line[(i + 1) % line.length]!];
+    const [p, q] = [hypot(x - a[0], y - a[1]), hypot(b[0] - x, b[1] - y)];
+    const [dx, dy] = [(x - a[0]) / p + (b[0] - x) / q, (y - a[1]) / p + (b[1] - y) / q];
+    const l = hypot(dx, dy) || 1;
+    return [x - (dy / l) * by, y + (dx / l) * by];
+  });
+
 /** A ring across a ship: what it has on its left (+z) and the same on its right, its corners going up. */
 const across = (x: (y: number) => number, side: readonly P2[], to: (p: V3) => V3): V3[] => [
   ...side.map(([z, y]) => to([x(y), y, -z])),
@@ -94,9 +104,20 @@ export const digshipHull = piece({
     // (Her stem rakes: her foot is a good deal shorter than her deck.)
     const x = (u: number) => (y: number) =>
       u * o.l - Math.max(0, u) * 2 * 0.09 * o.l * Math.max(0, 1 - y / o.h) + Math.max(0, y - o.h) * 0.1 * u;
-    /** From one place along her to another, `side` being half of her across there: [out, up]. */
-    const along = (t: Tris, us: readonly number[], side: (u: number, b: number) => readonly P2[]): void => {
-      const rings = us.map((u) => across(x(u), side(u, beam(u) * half), to));
+    /**
+     * From one place along her to another, `side` being half of her across there: [out, up]. `past`: so much longer at
+     * either end than her planks, or shorter: two colours in one plane would flicker.
+     */
+    const along = (
+      t: Tris,
+      us: readonly number[],
+      side: (u: number, b: number) => readonly P2[],
+      past = 0,
+    ): void => {
+      const rings = us.map((u, i) => {
+        const more = i ? (i === us.length - 1 ? past : 0) : -past;
+        return across((y) => x(u)(y) + more, side(u, beam(u) * half), to);
+      });
       loft(t, rings);
       cap(t, rings[0]!, [-1, 0, 0]);
       cap(t, rings[rings.length - 1]!, [1, 0, 0]);
@@ -125,10 +146,15 @@ export const digshipHull = piece({
     near(m, () => {
       hull(MANY);
       m.part('ship_stripe', o.band, (t) =>
-        along(t, MANY, (_, b) => [
-          [b + 0.2 * k, o.h * 0.6],
-          [b + 0.24 * k, o.h * 0.71],
-        ]),
+        along(
+          t,
+          MANY,
+          (_, b) => [
+            [b + 0.2 * k, o.h * 0.6],
+            [b + 0.24 * k, o.h * 0.71],
+          ],
+          0.04,
+        ),
       );
       // Her decks, in a paler wood.
       m.part('ship_deck', o.deck, (t) => {
@@ -139,6 +165,7 @@ export const digshipHull = piece({
             const y = o.h + climbs(u) * 1.6 * k;
             return [[Math.max(0.01, b - 0.12 * k), y - 0.05], [Math.max(0.01, b - 0.12 * k), y + 0.05]]; // prettier-ignore
           },
+          -0.04,
         );
         along(
           t,
@@ -147,6 +174,7 @@ export const digshipHull = piece({
             const y = o.h + poop + (POOP - u) * 3 * k;
             return [[b * 0.95, y - 0.05], [b * 0.95, y + 0.05]]; // prettier-ignore
           },
+          -0.04,
         );
       });
       // Her rail; and that of her high stern.
@@ -184,7 +212,9 @@ export const digshipHull = piece({
             ([[-q, -q], [-q, q], [q, q], [q, -q]] as const).map(([a, c]) => to([x(u)(h) + a, h, s * b + c])), // prettier-ignore
           ) as [V3[], V3[]];
           loft(t, [lo, hi]);
+          // (Both ends: on a short, wide ship they stand a little out from under the rail.)
           cap(t, lo, [0, -1, 0]);
+          cap(t, hi, [0, 1, 0]);
         }
     });
     /** A round window in her side, or in her stern. */
@@ -225,6 +255,7 @@ export const digshipHull = piece({
         const at = POOP * o.l;
         const rings = [at - 0.1, at + 0.14].map((d) => across(() => d, [[0.8 * k, o.h], [0.8 * k, o.h + 2.1 * k]], to)); // prettier-ignore
         loft(t, rings);
+        cap(t, rings[0]!, [-1, 0, 0]);
         cap(t, rings[1]!, [1, 0, 0]);
       });
       nearer(m, 'ship_lamp', 'sign', (t) => {
@@ -416,7 +447,7 @@ export const digshipWaves = piece({
             for (let k = 0; k < waves; k++) {
               const at = (p: P2): P2 => [from + (k + p[0]) * long, p[1] * o.h];
               const lip = [[0.42, 0.74], [0.6, 0.97], [0.76, 1], [0.86, 0.9], [0.86, 0.78], [0.76, 0.82], [0.66, 0.82], [0.52, 0.68]] as const; // prettier-ignore
-              prismZ(t, lip.map((p) => at([...p])), z - 0.16, z + 0.16); // prettier-ignore
+              prismZ(t, around(lip.map((p) => at([...p])), 0.03), z - 0.16, z + 0.16); // prettier-ignore
             }
           });
       };

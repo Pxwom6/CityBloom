@@ -33,7 +33,6 @@ import {
   disc,
   laidOut,
   ring,
-  cloth,
   lamp,
   curled,
   mouse,
@@ -44,7 +43,7 @@ import {
 } from './_terraces';
 
 const BLUE = 'blue';
-/** The inside of the cup: a line, a line, a flower, a bird who is coming the other way, and how deep the tea was. */
+/** The inside of a blue cup: a gold line, a flower, a bird who is coming the other way, and how deep the tea was. */
 export const china = piece({
   id: 'in_r112_2_china',
   name: 'China wall',
@@ -59,10 +58,9 @@ export const china = piece({
   build(o, m) {
     const w = o.w / 2 + 0.012;
     m.part(
-      BLUE,
+      'snow',
       (t) => {
         for (const [y0, y1] of [
-          [o.h - 0.42, o.h - 0.32],
           [o.h - 0.26, o.h - 0.22],
           [0.86, 0.9],
         ] as const)
@@ -74,7 +72,7 @@ export const china = piece({
       flat,
     );
     m.part(
-      'snow',
+      BLUE,
       (t) => {
         const n = Math.max(1, Math.round(o.w / 0.42));
         for (let i = 0; i < n; i++)
@@ -82,27 +80,16 @@ export const china = piece({
       },
       flat,
     );
-    // The tide mark.
-    m.part(
-      'biscuit',
-      (t) => {
-        const n = 10;
-        for (let i = 0; i < n; i++) {
-          const [a, b] = [-w + (i * 2 * w) / n, -w + ((i + 1) * 2 * w) / n];
-          const y = (x: number) => 0.55 + 0.022 * sin(x * 5 + o.of);
-          board(t, [p(a, 0.12), p(b, 0.12), p(b, y(b)), p(a, y(a))], -0.007, 0.006);
-        }
-      },
-      flat,
-    );
+    // The gold line, and the tide mark: it was fuller.
+    m.part('gold', (t) => box(t, -w, w, o.h - 0.42, o.h - 0.35, -0.012, 0, ['z+']), shiny);
     m.part(
       'amber',
       (t) => {
-        const n = 10;
+        const n = 8;
+        const y = (x: number) => 0.3 + 0.022 * sin(x * 5 + o.of);
         for (let i = 0; i < n; i++) {
           const [a, b] = [-w + (i * 2 * w) / n, -w + ((i + 1) * 2 * w) / n];
-          const y = (x: number) => 0.55 + 0.022 * sin(x * 5 + o.of);
-          board(t, [p(a, y(a) - 0.035), p(b, y(b) - 0.035), p(b, y(b)), p(a, y(a))], -0.011, 0.005);
+          board(t, [p(a, 0), p(b, 0), p(b, y(b)), p(a, y(a))], -0.007, 0.006);
         }
       },
       flat,
@@ -112,7 +99,7 @@ export const china = piece({
     m.at({ at: [0, at, 0] }, () => {
       if (o.of % 2 === 0) {
         m.part(
-          BLUE,
+          'snow',
           (t) => {
             board(t, flower(8, 0.3, 0, 0.12), -0.01, 0.01);
             pipe(t, [v(0, -0.12, -0.008), v(-0.05, -0.4, -0.008), v(0.02, -0.62, -0.008)], 0.016, 4);
@@ -139,7 +126,7 @@ export const china = piece({
         );
         m.part('periwinkle', (t) => board(t, flower(8, 0.18, 0, 0.12), -0.014, 0.004), flat);
         m.part(
-          'snow',
+          BLUE,
           (t) => {
             board(t, round(10, 0.075, 0, 0.12), -0.017, 0.003);
             for (const s of [-1, 1])
@@ -149,7 +136,7 @@ export const china = piece({
         );
       } else {
         m.part(
-          BLUE,
+          'snow',
           (t) => {
             // A bird, and a little boat under it.
             board(
@@ -171,95 +158,110 @@ export const china = piece({
           },
           flat,
         );
-        m.part('snow', (t) => board(t, round(6, 0.018, -0.2, 0.225), -0.013, 0.004), flat);
+        m.part(BLUE, (t) => board(t, round(6, 0.018, -0.2, 0.225), -0.013, 0.004), flat);
       }
     });
   },
 });
 
-/** Two pictures the leaves know, as [x, z] of each leaf, and which way it lies in each. */
-const LEAVES: readonly (readonly [P2, P2, number])[] = (() => {
+/** A cat's face in tea leaves, as [x, z]: round, two ears, two eyes, a nose and whiskers. */
+const CAT: readonly P2[] = (() => {
   const line = (a: P2, b: P2, n: number): P2[] =>
     Array.from({ length: n }, (_, i) =>
       p(a[0] + ((b[0] - a[0]) * i) / Math.max(1, n - 1), a[1] + ((b[1] - a[1]) * i) / Math.max(1, n - 1)),
     );
-  // A cat's face: round, two ears, two eyes, a nose and whiskers.
-  const cat: P2[] = [
-    ...Array.from({ length: 20 }, (_, i) => {
-      const a = (i / 20) * TAU;
-      return p(cos(a) * 0.66, sin(a) * 0.56 - 0.12);
+  const half = [
+    ...Array.from({ length: 11 }, (_, i) => {
+      const a = ((i + 0.5) / 11 - 0.5) * (TAU / 2);
+      return p(cos(a) * 0.72, sin(a) * 0.6 - 0.12);
     }),
-    ...[-1, 1].flatMap((s) => [
-      ...line(p(s * 0.6, 0.32), p(s * 0.52, 0.8), 4),
-      ...line(p(s * 0.4, 0.66), p(s * 0.22, 0.48), 2),
-      p(s * 0.25, 0.02),
-      p(s * 0.29, 0.02),
-      ...line(p(s * 0.42, -0.24), p(s * 0.94, -0.16), 3),
-    ]),
-    p(-0.03, -0.2),
-    p(0.03, -0.2),
-    p(-0.1, -0.36),
+    ...line(p(0.66, 0.3), p(0.58, 0.84), 4),
+    ...line(p(0.44, 0.7), p(0.24, 0.5), 2),
+    p(0.27, 0.04),
+    p(0.31, 0.04),
+    ...line(p(0.44, -0.24), p(1, -0.16), 3),
+    p(0.035, -0.2),
     p(0.1, -0.36),
   ];
-  // A ship: a hull, a mast, two sails and the sea.
-  const ship: P2[] = [
-    ...line(p(-0.74, -0.2), p(0.74, -0.2), 9),
-    ...line(p(-0.5, -0.48), p(0.5, -0.48), 6),
-    ...line(p(-0.65, -0.34), p(-0.65, -0.34), 1),
-    ...line(p(0.65, -0.34), p(0.65, -0.34), 1),
-    ...line(p(0, -0.08), p(0, 0.82), 7),
-    ...line(p(0.1, 0.74), p(0.56, 0.04), 6),
-    ...line(p(0.44, -0.02), p(0.12, -0.02), 3),
-    ...line(p(-0.1, 0.6), p(-0.44, 0.04), 5),
-    ...line(p(-0.32, -0.02), p(-0.12, -0.02), 2),
-    ...line(p(-0.9, -0.68), p(0.9, -0.68), 6),
-  ];
-  return cat.map((q, i) => [q, ship[i]!, (i * 53) % 60] as const);
+  return [-1, 1].flatMap((s) => half.map(([x, z]) => p(x * s, z)));
 })();
-/** What's left in the bottom, for reading. It has never once been wrong about cats. */
+/**
+ * What's left in the bottom, for reading, and a saucer either side to stir it with. Whoever stands on one gets half a
+ * cat. Two people, one each, get the cat.
+ */
 export const leaves = piece({
   id: 'in_r112_2_leaves',
-  name: 'Tea leaves that make a picture',
+  name: 'Tea leaves, and two saucers to stir them',
   shelf: 'show',
   zero: 'middle',
   solid: 'none',
   params: { r: size('How big', 1.25, 0.6, 2.5, 0.05) },
   build(o, m) {
     const k = o.r;
-    m.part(BLUE, (t) => ring(t, 0, 0.007, 0, k * 1.2, k * 1.26, 36), flat);
-    m.part('amber', (t) => disc(t, 0, 0.01, 0, k * 1.17, 32), { ...flat, gloss: 1 });
-    m.part('honey', (t) => disc(t, 0, 0.0125, 0, k * 1.08, 32), { ...flat, gloss: 1 });
-    m.toy(
-      {
-        name: 'tea leaves',
-        sound: 'swish',
-        says: [
-          'A ship! You’re going on a journey. Or it’s a hat.',
-          'A cat. You’re going to meet a cat. You’ve got a cat.',
-          'They’ve never been wrong. They’ve been vague.',
-        ],
-      },
-      () => {
-        LEAVES.forEach(([a, b, deg], i) =>
-          m.move(
-            {
-              k: 'open',
-              way: [(b[0] - a[0]) * k * 0.95, 0, (b[1] - a[1]) * k * 0.95],
-              time: 0.5 + (i % 5) * 0.12,
+    for (const [r, e] of [
+      [1.14, 0.035],
+      [1.24, 0.02],
+      [0.5, 0.014],
+    ] as const)
+      m.part('crema', (t) => ring(t, 0, 0.006, 0, k * r, k * r + e, 36), flat);
+    const saucers = m.toys.length;
+    for (const s of [1, -1])
+      m.toy(
+        {
+          name: s > 0 ? 'one saucer' : 'the other saucer',
+          kind: 'once',
+          secs: 7,
+          sound: 'swish',
+          tread: true,
+          then: [['meow', 0.9, s > 0 ? 0 : 4]],
+          says: [
+            'That’s half a cat. The other half’s over there.',
+            'A saucer each, and you’ll get the whole cat.',
+            'You’re going to meet a cat. You’ve got a cat.',
+            'They’ve never been wrong. They’ve been vague.',
+          ],
+        },
+        () => {
+          const x = s * (k * 1.24 + 0.46);
+          m.part(
+            'snow',
+            (t) => lathe(t, [p(0, 0.012), p(0.26, 0.012), p(0.4, 0.05), p(0.41, 0.035), p(0.3, 0)], 22, x),
+            { ...shiny, pad: true },
+          );
+          m.part('snow', (t) => disc(t, x, 0.014, 0, 0.29, 20), shiny);
+          m.part(BLUE, (t) => ring(t, x, 0.034, 0, 0.3, 0.345, 20), flat);
+          m.part(
+            'coral',
+            (t) => {
+              disc(t, x, 0.0165, -0.045, 0.075, 12);
+              for (const [a, b] of [
+                [-0.1, 0.03],
+                [-0.035, 0.085],
+                [0.035, 0.085],
+                [0.1, 0.03],
+              ] as const)
+                disc(t, x + a, 0.0165, b, 0.031, 8);
             },
-            () =>
-              m.at({ at: [a[0] * k * 0.95, 0.016, a[1] * k * 0.95], deg }, () =>
+            flat,
+          );
+          CAT.forEach(([cx, cz], i) => {
+            if (cx * s < 0) return;
+            // (Until somebody stirs, they lie about anywhere.)
+            const [far, a] = [Math.sqrt((i + 0.5) / CAT.length) * 0.98, i * 2.4 + 0.7];
+            const [ax, az] = [cos(a) * far, sin(a) * far];
+            m.move({ k: 'open', way: [(cx - ax) * k, 0, (cz - az) * k], time: 0.5 + (i % 5) * 0.12 }, () =>
+              m.at({ at: [ax * k, 0.011, az * k], deg: (i * 53) % 60 }, () =>
                 m.part(
-                  i % 3 ? 'bark' : 'umber',
+                  i % 3 ? 'choc' : 'bark',
                   (t) => {
-                    const s = 0.092 * k;
+                    const e = 0.112 * k;
                     facing(
                       t,
                       [
-                        v(-s, 0, 0),
-                        v(-s * 0.2, 0.004, s * 0.55),
-                        v(s, 0, s * 0.1),
-                        v(s * 0.1, 0.004, -s * 0.5),
+                        v(-e, 0, 0),
+                        v(-e * 0.2, 0.004, e * 0.55),
+                        v(e, 0, e * 0.1),
+                        v(e * 0.1, 0.004, -e * 0.5),
                       ],
                       [0, 1, 0],
                     );
@@ -267,10 +269,21 @@ export const leaves = piece({
                   flat,
                 ),
               ),
-          ),
-        );
-      },
-    );
+            );
+          });
+        },
+      );
+    m.pair(saucers, saucers + 1, {
+      then: [
+        ['meow', 1.2, 7],
+        ['cheer', 1.5],
+      ],
+      says: [
+        'That’s a WHOLE cat! It takes two.',
+        'The leaves have spoken. They said meow.',
+        'You’re going to meet a cat. Oh. There it is.',
+      ],
+    });
   },
 });
 
@@ -405,155 +418,236 @@ export const sofa = piece({
   },
 });
 
-/** A nap, brewing. */
+/** A nap, brewing. It floats. */
 export const teabag = piece({
   id: 'in_r112_2_teabag',
-  name: 'Teabag hammock',
+  name: 'Teabag to sleep on',
   shelf: 'beds',
   zero: 'middle',
   solid: 'own',
   params: { skin: skin('ivory') },
   build(o, m) {
-    m.solid(-0.62, 0.62, -0.4, 0.4, 0.8);
-    m.part(
-      'oak',
-      (t) => {
-        for (const s of [-1, 1]) {
-          rod(t, v(s * 0.95, 0, -0.32), v(s * 0.86, 1.25, 0), 0.032, 6);
-          rod(t, v(s * 0.95, 0, 0.32), v(s * 0.86, 1.25, 0), 0.032, 6);
-        }
-        rod(t, v(-0.9, 1.24, 0), v(0.9, 1.24, 0), 0.03, 6);
-      },
-      satin,
-    );
+    m.solid(-0.5, 0.5, -0.42, 0.42, 0.4);
+    m.part('crema', (t) => ring(t, 0, 0.008, 0, 0.7, 0.735, 24), flat);
     m.toy(
       {
-        name: 'teabag hammock',
+        name: 'cat on a teabag',
         kind: 'once',
         secs: 3,
-        sound: 'creak',
+        sound: 'snore',
         says: [
           'Shh. He’s brewing.',
           'Four minutes, or he gets bitter.',
-          'Jasmine. No, that’s the mouse’s name.',
+          'He floats. He says it’s all in the whiskers.',
         ],
       },
-      () =>
-        m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 1.24, 0], by: 0.22, every: 1.5 }, () => {
-          const at = (i: number, j: number): V3 => {
-            const [a, b] = [i / 6 - 0.5, j / 4 - 0.5];
-            return v(a * 1.3, 0.62 + a * a * 1.5 + b * b * 0.9, b * 0.72);
-          };
-          m.part(
-            o.skin,
-            (t) =>
-              cloth(
-                t,
-                Array.from({ length: 7 }, (_, i) => Array.from({ length: 5 }, (_u, j) => at(i, j))),
-              ),
-            { crease: 60, gloss: 0.1 },
-          );
-          m.part(
-            'umber',
-            (t) => {
-              for (let i = 0; i < 16; i++) {
-                const [x, z] = [((i * 0.37) % 0.8) - 0.4, ((i * 0.23) % 0.34) - 0.17];
-                disc(t, x, 0.632 + x * x * 0.9 + z * z * 1.7, z, 0.03, 5);
-              }
-            },
-            flat,
-          );
-          rope(m, [v(-0.65, 1.0, 0), v(-0.86, 1.24, 0)], 'snow', 0.012);
-          rope(m, [v(0.65, 1.0, 0), v(0.86, 1.24, 0)], 'snow', 0.012);
-          rope(m, [v(0.6, 1.0, -0.3), v(0.68, 0.7, -0.42), v(0.66, 0.42, -0.44)], 'snow', 0.009);
-          m.at({ at: [0.66, 0.42, -0.45], tip: 6 }, () => {
-            m.part('tomato', (t) => soft(t, -0.11, 0.11, -0.24, 0, -0.012, 0.012, 0.006), matt);
-            m.part('snow', (t) => board(t, flower(5, 0.06, 0, -0.12), -0.018, 0.006), flat);
-          });
-          m.at({ at: [0.05, 0.7, 0.02], deg: 80 }, () => curled(m, 'tabby', 0.9));
-        }),
+      () => {
+        m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0, 0], by: 0.13, every: 1.3 }, () =>
+          m.move({ k: 'bob', way: [0, 0.05, 0], every: 2.4 }, () => {
+            m.part(o.skin, (t) => soft(t, -0.56, 0.56, 0.02, 0.2, -0.46, 0.46, 0.09), matt);
+            m.part(
+              'umber',
+              (t) => {
+                for (let i = 0; i < 18; i++)
+                  disc(t, ((i * 0.37) % 0.86) - 0.43, 0.203, ((i * 0.23) % 0.68) - 0.34, 0.026, 5);
+              },
+              flat,
+            );
+            m.at({ at: [0.03, 0.2, 0.02], deg: 0 }, () => curled(m, 'tabby', 1.35));
+          }),
+        );
+      },
     );
+    rope(m, [v(-0.5, 0.16, -0.4), v(-0.72, 0.02, -0.62), v(-0.5, 0.012, -0.86)], 'snow', 0.012);
+    m.at({ at: [-0.42, 0.012, -0.9], deg: 24, lean: 90 }, () => {
+      m.part('coral', (t) => soft(t, -0.13, 0.13, -0.16, 0.13, -0.012, 0.012, 0.006), matt);
+      m.part('snow', (t) => board(t, flower(5, 0.07, 0, -0.02), -0.018, 0.018), flat);
+    });
   },
 });
 
-/** The pot, which is a lamp in the evenings. The steam is real; it just isn't very warm. */
+/** The pot. Somebody has done it up: a front door, two windows, and the lid for a hat. The steam is real. */
 export const teapot = piece({
   id: 'in_r112_2_teapot',
-  name: 'Teapot lamp',
-  shelf: 'lights',
+  name: 'Teapot somebody lives in',
+  shelf: 'show',
   zero: 'middle',
   solid: 'own',
-  params: { s: size('How big', 1, 0.5, 2, 0.05), skin: skin('snow') },
+  params: { s: size('How big', 2, 0.5, 2.6, 0.05), skin: skin('snow') },
   build(o, m) {
-    m.solidRound(0, 0, 0.42 * o.s, 0.9);
+    m.solidRound(0, 0, 0.44 * o.s, 0.9 * o.s);
     m.at({ scale: o.s }, () => {
-      lamp(
-        m,
-        {
-          name: 'teapot lamp',
-          at: [0, 0.75, -0.6],
-          c: 'flame',
-          power: 1.5,
-          reach: 5,
-          says: ['Pour. It’s light. Two sugars.', 'It’s been keeping warm since Grandma.'],
-        },
-        () => {
-          m.part(
-            o.skin,
-            (t) => {
-              lathe(
-                t,
-                [
-                  p(0, 0.05),
-                  p(0.22, 0.05),
-                  p(0.36, 0.2),
-                  p(0.42, 0.4),
-                  p(0.36, 0.6),
-                  p(0.22, 0.72),
-                  p(0, 0.72),
-                ],
-                20,
-              );
-            },
-            { glow: 0.42, gloss: 1, casts: true },
-          );
-          m.part(
-            'flame',
-            (t) => {
-              ball(t, -0.72, 0.72, 0, 0.055, 1, 8, 5);
-            },
-            lit,
-          );
-        },
-      );
       m.part(
         o.skin,
         (t) => {
+          lathe(
+            t,
+            [
+              p(0, 0.02),
+              p(0.24, 0.02),
+              p(0.37, 0.16),
+              p(0.43, 0.38),
+              p(0.38, 0.58),
+              p(0.24, 0.71),
+              p(0.22, 0.66),
+              p(0, 0.6),
+            ],
+            26,
+          );
           pipe(
             t,
-            [v(-0.36, 0.34, 0), v(-0.52, 0.4, 0), v(-0.6, 0.58, 0), v(-0.72, 0.7, 0)],
-            [0.11, 0.08, 0.055, 0.05],
-            9,
+            [v(-0.36, 0.3, 0), v(-0.53, 0.37, 0), v(-0.6, 0.57, 0), v(-0.72, 0.7, 0)],
+            [0.12, 0.085, 0.055, 0.05],
+            10,
           );
-          pipe(t, bend([0.38, 0.54, 0], [0.82, 0.5, 0], [0.38, 0.2, 0], 8), 0.042, 7);
-          lathe(t, [p(0.24, 0.71), p(0.2, 0.78), p(0.07, 0.83), p(0, 0.84)], 16);
+          pipe(t, bend([0.39, 0.54, 0], [0.82, 0.52, 0], [0.4, 0.2, 0], 9), 0.042, 8);
         },
         shiny,
       );
       m.part(
         BLUE,
         (t) => {
-          ball(t, 0, 0.88, 0, 0.055, 1, 8, 5);
-          lathe(t, [p(0.424, 0.37), p(0.43, 0.4), p(0.424, 0.43)], 20);
-          lathe(t, [p(0.23, 0.045), p(0.24, 0.07), p(0.22, 0.07)], 16);
-          board(t, flower(7, 0.14, 0, 0.4), -0.45, 0.05);
+          lathe(t, [p(0.24, 0.012), p(0.262, 0.03), p(0.255, 0.05)], 20);
+          lathe(t, [p(0.262, 0.695), p(0.256, 0.722), p(0.235, 0.715)], 20);
+          for (const a of [82, -62, 118]) {
+            const [x, z] = [sin((a * TAU) / 360) * 0.43, -cos((a * TAU) / 360) * 0.43];
+            for (let i = 0; i < 5; i++) {
+              const q = (i * TAU) / 5;
+              ball(
+                t,
+                x + cos(q) * 0.055 * (z / 0.43),
+                0.4 + sin(q) * 0.055,
+                z - (cos(q) * 0.055 * x) / 0.43,
+                0.034,
+                1,
+                6,
+                3,
+              );
+            }
+          }
         },
         satin,
       );
+      m.part(
+        'gold',
+        (t) => {
+          for (const a of [82, -62, 118])
+            ball(t, sin((a * TAU) / 360) * 0.45, 0.4, -cos((a * TAU) / 360) * 0.45, 0.024, 1, 6, 4);
+          ball(t, 0.045, 0.27, -0.452, 0.013, 1, 6, 4);
+        },
+        shiny,
+      );
+      // Number one, Teapot Row.
+      m.part(
+        'coral',
+        (t) => {
+          board(
+            t,
+            [
+              p(-0.1, 0.1),
+              p(0.1, 0.1),
+              p(0.1, 0.33),
+              p(0.06, 0.4),
+              p(0, 0.425),
+              p(-0.06, 0.4),
+              p(-0.1, 0.33),
+            ],
+            -0.44,
+            0.14,
+          );
+          soft(t, -0.15, 0.15, 0, 0.06, -0.56, -0.2, 0.015);
+        },
+        satin,
+      );
+      m.part('snow', (t) => laidStep(t), satin);
+      const pane = (deg: number, make: () => void) => m.at({ at: [0, 0.42, 0], deg }, make);
+      for (const deg of [33, -33])
+        pane(deg, () =>
+          m.part(
+            'gold',
+            (t) => {
+              const n = 14;
+              pipe(
+                t,
+                Array.from({ length: n + 1 }, (_, i) =>
+                  v(cos((i * TAU) / n) * 0.088, sin((i * TAU) / n) * 0.088, -0.422),
+                ),
+                0.014,
+                5,
+              );
+              box(t, -0.008, 0.008, -0.085, 0.085, -0.434, -0.424);
+              box(t, -0.085, 0.085, -0.008, 0.008, -0.434, -0.424);
+            },
+            shiny,
+          ),
+        );
+      for (const deg of [33, -33])
+        pane(deg, () => m.part('navy', (t) => board(t, round(12, 0.085, 0, 0), -0.424, 0.02), shiny));
+      lamp(
+        m,
+        {
+          name: 'teapot windows',
+          at: [0, 0.5, -0.95],
+          c: 'flame',
+          power: 1.5,
+          reach: 5,
+          says: ['Somebody’s in.', 'She’s having people round. For tea.'],
+        },
+        () => {
+          for (const deg of [33, -33])
+            pane(deg, () => m.part('bulb', (t) => board(t, round(12, 0.083, 0, 0), -0.428, 0.004), lit));
+        },
+      );
+      m.toy(
+        {
+          name: 'teapot',
+          kind: 'once',
+          secs: 3.4,
+          sound: 'pop',
+          then: [
+            ['squeak', 0.4],
+            ['steam', 0.9],
+          ],
+          says: [
+            '“Morning! You live in a CUP?”',
+            '“Two bedrooms and a spout.”',
+            '“I’d ask you in, but it’s wet.”',
+            '“Knock next time. I was in the bath.”',
+          ],
+        },
+        () => {
+          m.move({ k: 'open', way: [0, 0.46, -0.06], time: 0.25 }, () =>
+            m.move({ k: 'swing', axis: [0, 1, 0], at: [0, 0, 0], by: 0.5, every: 1.1 }, () =>
+              m.at({ at: [0, 0.3, 0] }, () => mouse(m, 'mist', 'coral', 1.75)),
+            ),
+          );
+          // (The lid is on a hinge. It was a pull, but that let the cat in.)
+          m.move({ k: 'open', axis: [1, 0, 0], at: [0, 0.71, 0.24], by: 1.75, time: 0.22 }, () => {
+            m.part(
+              o.skin,
+              (t) =>
+                lathe(
+                  t,
+                  [p(0, 0.7), p(0.235, 0.7), p(0.24, 0.725), p(0.2, 0.79), p(0.08, 0.84), p(0, 0.845)],
+                  20,
+                ),
+              shiny,
+            );
+            m.part(
+              'coral',
+              (t) => {
+                ball(t, 0, 0.885, 0, 0.06, 1, 10, 6);
+                lathe(t, [p(0.21, 0.778), p(0.175, 0.808), p(0.16, 0.8)], 20);
+              },
+              satin,
+            );
+          });
+        },
+      );
       for (let i = 0; i < 4; i++)
-        m.move({ k: 'ride', way: [i % 2 ? 0.1 : -0.1, 0.7, 0], every: 3, phase: i / 4 }, () =>
-          m.move({ k: 'flicker', at: [-0.72, 0.8, 0], by: 0.3, rate: 0.33, rise: 0.001 }, () =>
-            m.part('cloud', (t) => ball(t, -0.72, 0.8, 0, 0.075, 1, 7, 5), {
+        m.move({ k: 'ride', way: [i % 2 ? 0.1 : -0.1, 0.5, 0], every: 3, phase: i / 4 }, () =>
+          m.move({ k: 'flicker', at: [-0.72, 0.78, 0], by: 0.3, rate: 0.33, rise: 0.001 }, () =>
+            m.part('cloud', (t) => ball(t, -0.74, 0.78, 0, 0.07, 1, 7, 5), {
               clear: true,
               casts: false,
               gloss: 0,
@@ -563,6 +657,11 @@ export const teapot = piece({
     });
   },
 });
+/** A letterbox and a doormat's worth of white. */
+function laidStep(t: Tris): void {
+  box(t, -0.045, 0.045, 0.2, 0.222, -0.446, -0.43);
+  box(t, -0.09, 0.09, 0.06, 0.064, -0.54, -0.45);
+}
 
 /** A biscuit, for a table. Somebody couldn't wait. */
 export const biscuit = piece({
@@ -661,9 +760,25 @@ const room: RoomRecipe = {
   d: D,
   h: 3.3,
   shape: 'round',
-  floor: 'stone',
-  dim: 0.42,
-  paint: { floor: 'snow', floor2: 'ivory', wood: 'larch', trim: BLUE, wall: 'snow' },
+  floor: 'carpet',
+  paper: 'plain',
+  dim: 0.25,
+  paint: {
+    floor: 'amber',
+    floor2: 'honey',
+    wood: 'larch',
+    trim: 'snow',
+    wall: BLUE,
+    one: 'coral',
+    two: BLUE,
+    three: 'snow',
+  },
+  says: [
+    'Somebody upstairs is having sugar.',
+    'It’s all right till the handle turns.',
+    'The mouse has more rooms than we do.',
+    'Mind the biscuit. It’s load-bearing.',
+  ],
   openings: [
     { kind: 'door', wall: 0, along: 0, w: 1.4, h: 2.3, top: 'arch', c: 'coral' },
     { kind: 'window', wall: 7, along: 0, w: 1.2, h: 1.3, up: 1.1, top: 'round', bars: 'cross' },
@@ -675,20 +790,19 @@ const room: RoomRecipe = {
       wall: [i, 0, 0] as [number, number, number],
       o: { w: Math.round(l * 100) / 100, h: 3.3, of: i % 4, hole: WINDOWS.includes(i) },
     })),
-    { p: 'in_r112_2_leaves', at: [-0.05, 0, -0.35], o: { r: 1.15 } },
-    { p: 'in_r112_2_spoon', at: [-0.3, 0, 2.4], deg: -2 },
-    { p: 'in_r112_2_sofa', at: [1.95, 0, 1.75], deg: 32 },
-    { p: 'in_r112_2_biscuit', at: [1.3, 0, 0.85], deg: 20, o: { r: 0.42 } },
-    { p: 'in_r112_2_teapot', at: [3.35, 0, 1.0], deg: -30 },
-    { p: 'in_r112_2_teabag', at: [-3.1, 0, 1.6], deg: -48 },
-    { p: 'in_pendant', at: [-1.95, 0, 0.1], o: { drop: 0.55, kind: 'teacup', skin: 'coral' } },
+    { p: 'in_r112_2_leaves', at: [-0.1, 0, 0.05], o: { r: 1.2 } },
+    { p: 'in_r112_2_spoon', at: [-0.6, 0, 2.55], deg: -2 },
+    { p: 'in_r112_2_teapot', at: [1.2, 0, 2.15], deg: -8, o: { s: 2 } },
+    { p: 'in_r112_2_sofa', at: [3.15, 0, 1.05], deg: 66, o: { n: 2, skin: 'coral' } },
+    { p: 'in_r112_2_teabag', at: [-1.2, 0, -2.15], deg: 24 },
+    { p: 'in_pendant', at: [-1.95, 0, 0.6], o: { drop: 0.45, kind: 'teacup', skin: 'coral' } },
     { p: 'in_counter', wall: [11, 0.1], o: { w: 1.7, skin: 'coral', has: 'both' } },
-    { nook: 'pet', at: [-0.95, 0, -1.75], deg: 20 },
-    { nook: 'table', at: [2.2, 0, -1.35], deg: 20 },
+    { nook: 'pet', at: [-3.2, 0, 1.5], deg: -50 },
+    { nook: 'table', at: [2.2, 0, -1.6], deg: 20 },
     {
       p: 'in_bed',
-      wall: [4, 0.35],
-      o: { w: 1.5, l: 1.85, quilt: 'sunflower', pattern: 'dots', head: 'round', skin: 'coral' },
+      wall: [4, 0.25],
+      o: { w: 1.5, l: 1.85, quilt: 'coral', pattern: 'dots', head: 'round', skin: 'snow' },
     },
     { nook: 'bed', wall: [2, 0.25] },
     { p: 'in_doormat', at: [0, 0, -3.05], o: { skin: 'coral' } },

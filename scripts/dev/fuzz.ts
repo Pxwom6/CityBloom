@@ -908,6 +908,7 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
         at: somewhere(r, sim),
       };
     case 'setDisasters':
+    case 'setWalk':
     case 'lightsOut':
       return { type, on: bool() };
     case 'layBread':

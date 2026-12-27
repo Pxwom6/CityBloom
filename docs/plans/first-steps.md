@@ -26,9 +26,11 @@ Step Inside lets a player go down into their own city. This is what makes sure t
 - One round yellow button, Walk, in the corner of a phone's map, both ways up. It goes straight down where the player is
   looking (or to the nearest front door), because a second tap on the map was the step people missed. *One button is found
   sooner than a card, and it stays.*
-- It shows only when the map is all there is to see: no tool, sheet, panel or data map, and never before anybody lives
-  there, in a match, on a visit, or under attack (a raid, a battle and a bomb have cards that need the corner). *A corner
-  that is sometimes in the way is worse than one more tap.*
+- It shows whenever nothing is in hand: no tool, sheet, panel or data map, and never before anybody lives there, in a
+  match, on a visit, or under attack (a raid, a battle and a bomb have cards that need the corner). A row of choices left
+  open is no tool in hand: the button stands above it. *By touch the row stays open after every road and building, so
+  while a town was being built the button was never there, and the card "Tap Walk" pointed at nothing
+  (`first-hour-2.md`).*
 - A computer has its toolbar's Walk in the same yellow instead. *Notices have that corner there.*
 - Yellow is walking and driving, blue is doors, on the map's cards as in the street. *One colour to learn for each.*
 - A saved city opens standing still. It wakes for whoever goes down, and stands still again when they are back; one the

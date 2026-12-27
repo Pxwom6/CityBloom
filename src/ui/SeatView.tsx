@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import { typingIn } from '../client/keys';
 import { SAYS, type ParkSeat } from '../seat/seat';
 import { useGameUpdates } from './hooks';
+import { loneFinger } from './touch';
 
 /** Radians the head turns for each px a thumb or a mouse goes. */
 const NECK = { touch: 0.0062, mouse: 0.0042 };
@@ -31,6 +32,45 @@ const IconHands = ({ up }: { up: boolean }) => (
     <path d="M7 21.4h10" />
   </svg>
 );
+/** A carrot. */
+const IconCarrot = () => (
+  <svg {...line}>
+    <path d="M15.2 8.8c2.3 2.3.7 5-1.6 6.6L4 20.6l5-9.8c1.5-2.5 4-4.1 6.2-2Z" />
+    <path d="M15.6 8.4 15 3.8M16.2 7.8l3.6-3.4M15.9 8.600l4.500.6M10.2 11.6l2 1.8M7.6 15.6l1.5 1.3" />
+  </svg>
+);
+/** A wheel, and which way to turn it. */
+const IconWheel = () => (
+  <svg {...line}>
+    <circle cx="12" cy="13" r="5.2" />
+    <circle cx="12" cy="13" r="1.2" />
+    <path d="M12 7.800v4M7.500 15.600l3.400-2M16.500 15.600l-3.400-2M3.200 11.500A9 9 0 0 1 17.600 5.800M18.400 2.200l-.6 3.900-3.900-.5" />
+  </svg>
+);
+/** A ghost that says so. */
+const IconGhost = () => (
+  <svg {...line}>
+    <path d="M5 20.500V11a7 7 0 0 1 14 0v9.500l-2.400-1.900-2.300 1.900-2.300-1.900-2.300 1.900-2.300-1.900Z" />
+    <path d="M9.500 9.800v.9M14.500 9.800v.9" />
+    <circle cx="12" cy="14.200" r="1.4" />
+  </svg>
+);
+/** A mat with its front rolled up, and which way it goes. */
+const IconMat = () => (
+  <svg {...line}>
+    <path d="M3 18.500h13.500a3.200 3.200 0 1 0-3.200-3.200" />
+    <path d="M4.500 11.500 8 14.800M4.500 11.500l.3 4M4.500 11.500l4-.300" transform="rotate(180 7 12)" />
+    <path d="M6 4.500c4.500-.8 8.500.800 10.500 4.200" />
+  </svg>
+);
+const ICONS = { carrot: IconCarrot, wheel: IconWheel, ghost: IconGhost, mat: IconMat };
+/** An eye with a horizon that stays level. */
+const IconSteady = () => (
+  <svg {...line}>
+    <path d="M2.500 12S6 5.800 12 5.800 21.500 12 21.500 12 18 18.200 12 18.200 2.500 12 2.500 12Z" />
+    <circle cx="12" cy="12" r="2.8" />
+  </svg>
+);
 const IconOut = () => (
   <svg {...line}>
     <path d="M10 4H5v16h5M9.5 12H20M16 7.5l4.5 4.5L16 16.5" />
@@ -44,6 +84,8 @@ export function SeatView() {
   const [touch, setTouch] = useState(coarse);
   if (!s) return null;
   const { phase } = s;
+  // (One thing said at a time: a friend who comes has the say before a hint.)
+  const hints = phase === 'on' && s.rounds < 2 && !says(s);
   return (
     <div
       class="seat-view"
@@ -69,16 +111,41 @@ export function SeatView() {
       <Waits seat={s} />
       <Said seat={s} />
       {s.riding && <HandsUp seat={s} touch={touch} />}
+      {s.riding && s.on.steady !== undefined && <Steady seat={s} />}
       {s.riding && s.rounds < 2 && s.t < 6 && !s.mates.length && (
         <p class="seat-hint">{touch ? 'Slide a finger to look round' : 'Drag to look round'}</p>
       )}
-      {s.on.hint && phase === 'on' && s.rounds < 2 && s.t >= 6 && s.t < s.on.hint.till && (
+      {s.on.hint && hints && s.t >= 6 && s.t < s.on.hint.till && (
         <p class="seat-hint" data-testid="seat-hint">
           {s.on.hint.text}
         </p>
       )}
       {phase === 'home' && <Home seat={s} touch={touch} />}
     </div>
+  );
+}
+
+/** On a ride that spins: whoever has had enough of it sits still, on this ride and all to come. (Or their system says so.) */
+function Steady({ seat: s }: { seat: ParkSeat }) {
+  const { game } = s;
+  const { steadySeat: on } = game.settings;
+  s.on.steady = on || s.calm;
+  if (s.calm) return null;
+  return (
+    <button
+      type="button"
+      class="seat-btn seat-steady"
+      data-testid="seat-steady"
+      aria-label="Steady view"
+      aria-pressed={on}
+      onClick={() => {
+        game.updateSettings({ steadySeat: !on });
+        game.drawNow();
+      }}
+    >
+      <IconSteady />
+      <span>{on ? 'Steady' : 'Dizzy?'}</span>
+    </button>
   );
 }
 
@@ -113,9 +180,12 @@ function Waits({ seat: s }: { seat: ParkSeat }) {
   );
 }
 
+const says = ({ said }: ParkSeat) => !!said && performance.now() - said.at <= SAYS;
+
 /** A friend hopped in, or got off. */
-function Said({ seat: { said, phase } }: { seat: ParkSeat }) {
-  if (!said || phase === 'home' || performance.now() - said.at > SAYS) return null;
+function Said({ seat }: { seat: ParkSeat }) {
+  const { said, phase } = seat;
+  if (!said || phase === 'home' || !says(seat)) return null;
   return (
     <p class="seat-said" key={said.at} data-testid="seat-said" role="status">
       {said.text}
@@ -149,7 +219,7 @@ function Neck({ seat: s, touched }: { seat: ParkSeat; touched: (t: boolean) => v
     let on: { id: number; x: number; y: number } | null = null;
     const down = (e: PointerEvent) => {
       touched(e.pointerType !== 'mouse');
-      if (on) return;
+      if (on && !loneFinger(e)) return;
       on = { id: e.pointerId, x: e.clientX, y: e.clientY };
       hold(el, e.pointerId);
       s.holdLook(true);
@@ -217,6 +287,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
     const id = setInterval(() => ref.current?.toggleAttribute('data-now', s.phase === 'on' && s.on.now!(s)), 50); // prettier-ignore
     return () => clearInterval(id);
   }, [s]);
+  const Icon = s.on.icon ? ICONS[s.on.icon] : null;
   return (
     <button
       type="button"
@@ -238,7 +309,7 @@ function HandsUp({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
       // (Enter on it, or a reader's own press: no finger went down first.)
       onClick={() => performance.now() - last.current > 900 && s.setHands(!s.handsUp)}
     >
-      <IconHands up={s.handsUp} />
+      {Icon ? <Icon /> : <IconHands up={s.handsUp} />}
       <span>{s.on.does[s.handsUp ? 1 : 0]}</span>
       {!touch && <kbd>Space</kbd>}
     </button>
@@ -318,7 +389,7 @@ function Home({ seat: s, touch }: { seat: ParkSeat; touch: boolean }) {
           src={photo.url}
           width={photo.w}
           height={photo.h}
-          alt="You, on the way down"
+          alt={`You: ${photo.line}`}
           data-testid="seat-photo"
         />
       )}

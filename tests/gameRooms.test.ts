@@ -174,6 +174,38 @@ describe('sharing a city', () => {
   });
 });
 
+describe('the card on how rooms work', () => {
+  it('is for a player joining a friend’s city, not for whoever opened the room', async () => {
+    const { Multiplayer } = await import('../src/net/multiplayer');
+    // (The room hasn't answered yet when the page takes it on: the session doesn't know its host.)
+    const session = { isHost: false, players: [], start: () => Promise.resolve() };
+    const mp = { session, code: '7ROOMS', invite: '7ROOMS' };
+    vi.spyOn(Multiplayer, 'host').mockResolvedValue(mp as never);
+    vi.stubGlobal('window', { addEventListener: () => undefined });
+    const here = () => {
+      const { g, toasts } = game();
+      Object.assign(g, {
+        settings: { roomIntro: false, tips: true },
+        roomIntro: false,
+        roomModels: { attach: () => undefined },
+        life: { paper: {} },
+        here: {},
+      });
+      return { g, toasts };
+    };
+    const host = here();
+    expect(await host.g.hostRoom('online'), host.toasts.join()).toBe(true);
+    expect(host.g.roomIntro).toBe(false);
+    const friend = here();
+    friend.g.attachNet(mp as never);
+    expect(friend.g.roomIntro).toBe(true);
+    // The host again, back after a reload (which joins, as anybody does).
+    const back = here();
+    back.g.attachNet({ ...mp, session: { ...session, isHost: true } } as never);
+    expect(back.g.roomIntro).toBe(false);
+  });
+});
+
 describe('what was open for a friend or a room', () => {
   /** A game in a room with one friend, whose page draws frames without a picture. */
   function inRoom() {

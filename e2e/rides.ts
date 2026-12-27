@@ -12,7 +12,7 @@ export const phase = async (page: Page) => (await seat(page))?.phase ?? null;
 /** A small park by the avenue with this ride in it; the ride's number. `also`: more of the address it is founded by. */
 export async function rideIn(
   page: Page,
-  kind: 'wheel' | 'tower',
+  kind: 'wheel' | 'tower' | 'ship' | 'carousel' | 'teacups' | 'haunted' | 'slide',
   touch: boolean,
   also = '',
 ): Promise<number> {
@@ -44,8 +44,11 @@ export async function rideIn(
   await expect.poll(async () => (await more.isVisible()) || !!(await park(page)).tool?.said?.ok).toBe(true);
   if (await more.isVisible()) await press('tool-question-yes');
   await expect.poll(async () => (await park(page)).tool?.said?.ok).toBe(true);
-  await press('park-build');
-  await expect.poll(async () => (await park(page)).things.length).toBe(2);
+  // (Straight after the answer, on the same spot, the game takes it for the second half of a double tap: then again.)
+  await expect(async () => {
+    await press('park-build');
+    await expect.poll(async () => (await park(page)).things.length, { timeout: 2000 }).toBe(2);
+  }).toPass();
   await expect.poll(async () => (await park(page)).drawn.waiting).toBe(false);
   await press('tool-select');
   return (await park(page)).things.find((t) => t.kind === kind)!.id;

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { buildTownViaApi, openGame } from './helpers';
+import { buildTownViaApi, openGame, watchErrors } from './helpers';
 
 /**
  * When something goes wrong underneath (December 2026): the player hears of it, and has a way back. A city whose
@@ -131,6 +131,80 @@ test('the picture comes back with the graphics, and a page that isn’t given th
   await page.getByTestId('stopped-reopen').click();
   await again;
   expect(await tick(page)).toBeGreaterThanOrEqual(3000);
+});
+
+/**
+ * A phone short of memory takes the graphics away as the city opens, while the first picture's shaders are asked for all
+ * together: the game threw in Safari, and in the worst moment the city never opened. (Seen in WebKit on a busy machine.)
+ */
+test('a city whose graphics are taken away as it opens has its picture when they come back', async ({
+  page,
+}) => {
+  const errs = watchErrors(page);
+  await page.addInitScript(() => {
+    const { linkProgram } = WebGL2RenderingContext.prototype;
+    const w = window as unknown as { taken?: number };
+    let made = 0;
+    WebGL2RenderingContext.prototype.linkProgram = function (program) {
+      linkProgram.call(this, program);
+      if (!(this.canvas as HTMLCanvasElement).isConnected || ++made !== 4) return;
+      const back = this.getExtension('WEBGL_lose_context')!;
+      back.loseContext();
+      w.taken = made;
+      setTimeout(() => back.restoreContext(), 1500);
+    };
+  });
+  await openGame(page, '&seed=stops');
+  await page.evaluate(() => window.__game!.waitFrames(3));
+  expect(await page.evaluate(() => (window as unknown as { taken?: number }).taken)).toBe(4);
+  await expect
+    .poll(async () => page.evaluate(async () => (await window.__game!.getState()).renderStats.calls), {
+      timeout: 60_000,
+    })
+    .toBeGreaterThan(10);
+  await expect.poll(() => page.evaluate(() => window.__game!.frameStats().lum)).toBeGreaterThan(0.1);
+  await expect(card(page)).toHaveCount(0);
+  // (Browsers say so themselves, and three.js says what it found.)
+  expect(errs.errors.filter((e) => !/context (was )?lost|CONTEXT_LOST/i.test(e))).toEqual([]);
+});
+
+/**
+ * Or sooner: while three.js still asks the chip what it can do. It is answered with nothing and throws, and all there was
+ * of the city was "Something went wrong".
+ */
+test('a city whose graphics are taken away before it has asked for anything opens all the same', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const P = WebGL2RenderingContext.prototype;
+    const w = window as unknown as { taken: string[] };
+    w.taken = [];
+    // Twice, at two of its questions.
+    for (const [ask, after] of [
+      ['getShaderPrecisionFormat', 0],
+      ['getContextAttributes', 1],
+    ] as const) {
+      const was = P[ask] as (...a: unknown[]) => unknown;
+      (P as unknown as Record<string, unknown>)[ask] = function (
+        this: WebGL2RenderingContext,
+        ...a: unknown[]
+      ) {
+        if ((this.canvas as HTMLCanvasElement).id === 'scene' && w.taken.length === after) {
+          w.taken.push(ask);
+          this.getExtension('WEBGL_lose_context')!.loseContext();
+        }
+        return was.apply(this, a);
+      };
+    }
+  });
+  await openGame(page, '&seed=stops');
+  expect(await page.evaluate(() => (window as unknown as { taken: string[] }).taken)).toEqual([
+    'getShaderPrecisionFormat',
+    'getContextAttributes',
+  ]);
+  await expect.poll(() => page.evaluate(() => window.__game!.frameStats().lum)).toBeGreaterThan(0.1);
+  await expect(card(page)).toHaveCount(0);
+  await expect(page.locator('canvas#scene')).toHaveCount(1);
 });
 
 test('a frame that can’t be drawn isn’t the last, and a picture that has stopped says so', async ({

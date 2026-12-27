@@ -160,6 +160,8 @@ export class Person {
   readonly crown: number;
   readonly triangles: number;
   readonly mesh: Jointed;
+  /** From the joint of their neck to the top of their hat (m). */
+  private readonly over: number;
   private readonly bones: Record<Joint, Object3D>;
   private readonly root = new Object3D();
   private readonly wears: Pick<Dressed, 'wings' | 'tail' | 'spins'>;
@@ -176,6 +178,7 @@ export class Person {
     const d = dressed(look, STREET_BODY, mine, only);
     this.top = d.top;
     this.crown = d.crown;
+    this.over = d.crown - d.pivots.head[1];
     this.wears = d;
     const shape = shapeOf(d);
     this.triangles = shape.attributes.position!.count / 3;
@@ -264,6 +267,11 @@ export class Person {
     const { colour, lit } = materials();
     this.mesh.material = k > 0 ? lit : colour;
     if (k > 0) dash.value = k;
+  }
+
+  /** The top of their hat as they hold their head since the last `moved`, in their own metres. */
+  onTop(out: Matrix4): Matrix4 {
+    return out.makeTranslation(0, this.over, 0).premultiply(this.bones.head.matrixWorld);
   }
 
   /** Lean the whole of them but their legs forward. */

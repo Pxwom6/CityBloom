@@ -22,18 +22,34 @@ export function mayWalk(g: Game): boolean {
   );
 }
 
+/**
+ * May "Step inside" be switched for the open city, and whose is it? A room's host chooses for everybody in it. Null
+ * where there is nothing to switch: somebody else's city on a visit, a map, a match, a challenge while it is played.
+ */
+export function walkSwitch(g: Game): 'mine' | 'hosts' | null {
+  const { options, stats } = g.world;
+  if (g.mode !== 'play' || g.readOnly || g.viewing || options.editor) return null;
+  if (g.match.active && !g.match.kept) return null;
+  if (g.challengeDef && stats.scenario?.status === 'playing') return null;
+  return g.net && !g.net.session.isHost ? 'hosts' : 'mine';
+}
+
 /** Under attack, or about to be: the map's corners belong to that. */
 export function underFire(g: Game): boolean {
   const war = g.world.stats.war;
   return !!war && (!!war.incoming || !!war.battle || !!war.atom?.inbound);
 }
 
-/** Nothing in hand, open or asked: the map is all that is on show, so its corner is free for the button. */
+/**
+ * Nothing in hand, open or asked: a finger moves the map, so its corner is free for the button. A row of choices left
+ * open is no tool in hand: by touch each thing built is put down and its row stays, so for as long as somebody built
+ * there was no such button, and the card that says "Tap Walk" came just then.
+ */
 export function walkButton(g: Game): boolean {
   return (
     mayWalk(g) &&
     g.canGoDown &&
-    g.tools.row === 'select' &&
+    g.tools.activeId === 'select' &&
     !g.panel &&
     !g.selected &&
     !g.popup &&
@@ -43,11 +59,12 @@ export function walkButton(g: Game): boolean {
   );
 }
 
+/** The phone's layout is on (`isPhone` in game.ts, for what is read without the game). */
+export const onPhone = (): boolean =>
+  typeof document !== 'undefined' && document.getElementById('ui')?.dataset.phone !== undefined;
+
 /** What to press to go down: a phone has a button of its own on the map, any other screen the toolbar's. */
-export const walkTarget = (): string =>
-  typeof document !== 'undefined' && document.getElementById('ui')?.dataset.phone !== undefined
-    ? 'walk-down'
-    : 'tool-walk';
+export const walkTarget = (): string => (onPhone() ? 'walk-down' : 'tool-walk');
 
 /** With houses this near the middle of the view, the middle it is (m). */
 const NEAR = 70;

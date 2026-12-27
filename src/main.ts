@@ -68,6 +68,7 @@ import { fetchCitySave } from './net/regionLink';
 import { codeKind, formatInvite, inviteProblem, parseInvite, type Invite } from '../relay/protocol';
 import { WAR_SCALES, foundingRules, type WarScale } from './data/war';
 import { fetchWhole } from './client/fetchWhole';
+import { takeChip } from './render/chip';
 import { pageReporter } from './client/reportHost';
 import { relayHttpBase, reportProblem, workerError, REPORTS_NOTICE } from './client/reports';
 import { ChallengeClient, markChecked, takeChallenge, wasChecked, type FetchedRun } from './client/challenge';
@@ -476,7 +477,8 @@ async function boot(): Promise<void> {
             (await client.init(menu || joinError ? BACKDROP : optionsFrom(params), IS_TEST_BUILD, cityMap));
   bootStatus('Building the scene…');
   bootStep(3);
-  const world = new ClientWorld(snap);
+  const world = new ClientWorld(snap, client.beyond);
+  client.beyond = null;
   await models;
   // Every building's look is chosen now, and what it wears is here before any of it is on show.
   const looks = new Looks(world);
@@ -503,7 +505,7 @@ async function boot(): Promise<void> {
   bootStep(4);
   await bootDrawn();
   const canvas = document.getElementById('scene') as HTMLCanvasElement;
-  const renderer = new GameRenderer(canvas, world, looks);
+  const renderer = new GameRenderer(await takeChip(canvas), world, looks);
   // (The workers made what the city wears while the page was at its land and its roads.)
   const free = performance.now();
   await wearing;
@@ -519,6 +521,7 @@ async function boot(): Promise<void> {
   if (town) game.bringTown(town);
   else wearKeptLooks();
   game.warPicture();
+  renderer.askForShaders();
   reports.attach(game);
   game.reporter = reports.reporter;
   game.audio = new AudioEngine(game.settings);

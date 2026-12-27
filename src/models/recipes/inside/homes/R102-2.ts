@@ -16,7 +16,8 @@ import {
   v,
   type V3,
 } from '../../../../inside/shapes';
-import { shiny, satin, matt, flat, rod, around, disc, lamp, bird, animal } from './_terraces';
+import { good } from '../../../kit/shelves/insideGoods';
+import { shiny, satin, matt, flat, rod, ring, around, disc, eyes, lamp, bird, animal } from './_terraces';
 
 /** A number from a number, the same everywhere: which way a twig sticks out. */
 const odd = (i: number, k = 1): number => {
@@ -31,7 +32,10 @@ export const nest = piece({
   shelf: 'beds',
   zero: 'middle',
   solid: 'own',
-  params: { r: size('How big', 1.15, 0.8, 1.8, 0.05) },
+  params: {
+    r: size('How big', 1.15, 0.8, 1.8, 0.05),
+    apart: size('How far apart they sleep', 0.36, 0.3, 0.9, 0.02),
+  },
   build(o, m) {
     const R = o.r;
     m.solidRound(0, 0, R + 0.1, 0.7);
@@ -103,23 +107,23 @@ export const nest = piece({
     m.part(
       'ivory',
       (t) => {
-        ball(t, -0.38, 0.38, 0.46, 0.25, 0.85, 12, 7);
-        ball(t, 0.34, 0.38, 0.5, 0.25, 0.85, 12, 7);
+        ball(t, -o.apart, 0.38, 0.46, 0.25, 0.85, 12, 7);
+        ball(t, o.apart, 0.38, 0.5, 0.25, 0.85, 12, 7);
       },
       { gloss: 0.5 },
     );
     m.part(
       'oat-',
       (t) => {
-        for (const [x, z] of [
-          [-0.44, 0.32],
-          [-0.3, 0.38],
-          [-0.4, 0.5],
-          [0.26, 0.36],
-          [0.42, 0.4],
-          [0.34, 0.52],
+        for (const [q, x, z] of [
+          [-1, -0.06, 0.32],
+          [-1, 0.08, 0.38],
+          [-1, -0.02, 0.5],
+          [1, -0.08, 0.36],
+          [1, 0.08, 0.4],
+          [1, 0, 0.52],
         ] as const)
-          disc(t, x, 0.585 - Math.abs(z - 0.45) * 0.25, z, 0.03, 7);
+          disc(t, q * o.apart + x, 0.585 - Math.abs(z - 0.45) * 0.25, z, 0.03, 7);
       },
       flat,
     );
@@ -157,7 +161,7 @@ export const nest = piece({
         ),
       matt,
     );
-    for (const s of [-1, 1]) m.place([s * 0.36, 0.36, -0.1], 'sleep', 'lie');
+    for (const s of [-1, 1]) m.place([s * o.apart, 0.36, -0.1], 'sleep', 'lie');
   },
 });
 
@@ -527,72 +531,398 @@ export const eggLamp = piece({
   },
 });
 
-/** Where one washes: a splash, a shake, and out. */
-export const birdBath = piece({
-  id: 'in_r102_2_bath',
-  name: 'Bird bath',
-  shelf: 'show',
+/**
+ * Their eldest. He was one of three eggs, he is as tall as the door, and he is always hungry. Tapped, he opens up and
+ * everybody runs: a worm, a fish, and then the teapot by mistake. Whose egg he was, nobody likes to ask.
+ */
+export const kevin = piece({
+  id: 'in_r102_2_kevin',
+  name: 'Enormous chick',
+  shelf: 'pets',
   zero: 'middle',
-  solid: 'own',
-  params: {},
-  build(_o, m) {
-    m.solidRound(0, 0, 0.5, 0.9);
-    m.part(
-      'stone',
-      (t) =>
-        lathe(
-          t,
-          [
-            p(0, 0),
-            p(0.3, 0),
-            p(0.3, 0.08),
-            p(0.13, 0.16),
-            p(0.11, 0.5),
-            p(0.2, 0.58),
-            p(0.58, 0.68),
-            p(0.64, 0.8),
-            p(0.58, 0.82),
-            p(0.5, 0.74),
-            p(0, 0.72),
+  solid: 'none',
+  params: { s: size('How big', 1, 0.5, 1.6, 0.05), skin: skin('periwinkle', 'Fluff') },
+  build(o, m) {
+    m.at({ scale: o.s }, () =>
+      m.toy(
+        {
+          name: 'Kevin',
+          kind: 'once',
+          secs: 8,
+          sound: 'tweet',
+          then: [
+            ['pop', 1.5],
+            ['pop', 2.7],
+            ['clunk', 4.1],
+            ['parp', 5.6],
+            ['cuckoo', 6.6],
           ],
-          18,
-        ),
-      { gloss: 0.2 },
+          says: [
+            '“MORE.” He’s big for his age. He’s two weeks.',
+            'He says “cuckoo”. We don’t know where he gets it.',
+            'He has his mother’s eyes. Nobody has his feet.',
+            'That was the good teapot, Kevin.',
+          ],
+        },
+        () => {
+          const tuft = (t: number[], x: number, y: number, z: number, r: number) =>
+            ball(t, x, y, z, r, 0.96, 14, 9);
+          m.move({ k: 'bob', way: [0, 0.1, 0], every: 0.8 }, () => {
+            m.part(o.skin, (t) => tuft(t, 0, 0.56, 0.06, 0.56), matt);
+            // (Fluff that hasn't made up its mind.)
+            m.part(
+              `${o.skin}+`,
+              (t) => {
+                for (let i = 0; i < 16; i++) {
+                  const [q, y] = [i * 2.4, 0.3 + odd(i) * 0.6];
+                  const r = 0.56 * Math.sqrt(Math.max(0.05, 1 - ((y - 0.56) * (y - 0.56)) / 0.34));
+                  const [c, n] = [cos(q), sin(q)];
+                  if (n < -0.55) continue;
+                  pipe(
+                    t,
+                    [
+                      v(c * r * 0.96, y, 0.06 + n * r * 0.96),
+                      v(c * (r + 0.13), y + 0.09, 0.06 + n * (r + 0.13)),
+                    ],
+                    [0.06, 0.008],
+                    4,
+                  );
+                }
+              },
+              matt,
+            );
+            m.part('cream2', (t) => ball(t, 0, 0.5, -0.12, 0.45, 1.05, 12, 7), matt);
+            for (const q of [-1, 1])
+              m.move({ k: 'swing', axis: [0, 0, 1], at: [q * 0.46, 0.8, 0], by: q * 0.9, every: 0.3 }, () =>
+                m.part(
+                  `${o.skin}-`,
+                  (t) =>
+                    pipe(
+                      t,
+                      [v(q * 0.44, 0.82, 0), v(q * 0.66, 0.62, -0.04), v(q * 0.66, 0.4, -0.06)],
+                      [0.09, 0.13, 0.03],
+                      7,
+                    ),
+                  matt,
+                ),
+              );
+            // A bib, with what he had yesterday on it.
+            m.part(
+              'snow',
+              (t) =>
+                board(
+                  t,
+                  [p(-0.24, 0.92), p(0.24, 0.92), p(0.27, 0.66), p(0.14, 0.5), p(-0.14, 0.5), p(-0.27, 0.66)],
+                  -0.595,
+                  0.03,
+                ),
+              matt,
+            );
+            m.part(
+              'salmon',
+              (t) =>
+                pipe(
+                  t,
+                  Array.from({ length: 9 }, (_, i) =>
+                    v(-0.13 + i * 0.033, 0.71 + sin(i * 1.6) * 0.045, -0.6),
+                  ),
+                  0.02,
+                  5,
+                ),
+              satin,
+            );
+            // His head: it goes back, and his beak is most of it.
+            m.move({ k: 'open', axis: [1, 0, 0], at: [0, 1.0, 0.05], by: 0.36, time: 0.25 }, () => {
+              m.part(o.skin, (t) => tuft(t, 0, 1.24, 0.02, 0.37), matt);
+              m.part(
+                `${o.skin}+`,
+                (t) => {
+                  for (const [x, z, l] of [
+                    [-0.2, 0.16, 0.24],
+                    [0.22, 0.12, 0.2],
+                  ] as const)
+                    pipe(t, [v(x, 1.42, z), v(x * 1.7, 1.46 + l * 0.6, z + 0.12)], [0.06, 0.01], 5);
+                },
+                matt,
+              );
+              eyes(m, 0, 1.33, -0.29, 0.19, 0.085);
+              const half = (up: 1 | -1) =>
+                m.move({ k: 'open', axis: [1, 0, 0], at: [0, 1.17, -0.2], by: up * 0.62, time: 0.25 }, () => {
+                  m.part(
+                    up > 0 ? 'marigold' : 'marigold-',
+                    (t) =>
+                      pipe(
+                        t,
+                        [v(0, 1.17 + up * 0.035, -0.26), v(0, 1.17 + up * 0.03, -0.42), v(0, 1.165, -0.66)],
+                        [0.17, 0.14, 0.02],
+                        9,
+                      ),
+                    satin,
+                  );
+                });
+              half(1);
+              half(-1);
+              m.part('tomato2', (t) => ball(t, 0, 1.17, -0.27, 0.15, 1, 10, 6), { gloss: 0.6 });
+              // Granny knitted the hat for a robin.
+              m.at({ at: [0.05, 1.55, 0.02], tip: -10 }, () => {
+                m.part(
+                  'tomato',
+                  (t) => lathe(t, [p(0.2, 0), p(0.2, 0.05), p(0.17, 0.14), p(0.07, 0.21), p(0, 0.22)], 12),
+                  matt,
+                );
+                m.part(
+                  'snow',
+                  (t) => {
+                    drum(t, 0, 0, -0.02, 0.05, 0.215, 12, 0.02);
+                    ball(t, 0, 0.26, 0, 0.075, 1, 8, 5);
+                  },
+                  matt,
+                );
+              });
+            });
+          });
+          // Dinner. (Each comes over the edge of the nest, and is not seen again.)
+          m.far(() => {
+            const from: V3 = [-1.7, 0.75, -1.3];
+            const into: V3 = [1.7, 0.55, 0.95];
+            m.passes(
+              into,
+              () =>
+                m.part(
+                  'salmon',
+                  (t) =>
+                    pipe(
+                      t,
+                      Array.from({ length: 8 }, (_, i) =>
+                        v(from[0] - 0.2 + i * 0.06, from[1] + sin(i * 1.4) * 0.07, from[2]),
+                      ),
+                      0.05,
+                      6,
+                    ),
+                  satin,
+                ),
+              { after: 0.7, lasts: 0.8, up: 0.7 },
+            );
+            m.passes(into, () => m.at({ at: from, deg: 90, scale: 2.4 }, () => good(m, 'fish', 1)), {
+              after: 1.9,
+              lasts: 0.8,
+              up: 0.7,
+            });
+            m.passes(into, () => m.at({ at: from, scale: 2.2 }, () => good(m, 'teapots', 1)), {
+              after: 3.2,
+              lasts: 0.9,
+              up: 0.8,
+            });
+          });
+        },
+      ),
     );
+    m.place([-0.3, 0, -2.05], 'play', 'stand', 180);
+  },
+});
+
+/** Mum and Dad. Together they come up to his knee. */
+export const parent = piece({
+  id: 'in_r102_2_parent',
+  name: 'Proud robin',
+  shelf: 'pets',
+  zero: 'middle',
+  solid: 'none',
+  params: { s: size('How big', 1, 0.5, 2, 0.1), of: skin('tomato', 'Apron') },
+  build(o, m) {
     m.toy(
       {
-        name: 'bird bath',
+        name: 'proud robin',
         kind: 'once',
-        secs: 2.6,
-        sound: 'splash',
-        says: ['One at a time, please.', 'In, flap, out. That’s a bath.', 'No diving.'],
+        secs: 2,
+        sound: 'tweet',
+        note: 5,
+        says: ['He’s eaten the curtains. Bless him.', 'He was such a big egg.', 'He gets it from your side.'],
       },
-      () => {
-        m.part('pool', (t) => disc(t, 0, 0.775, 0, 0.54, 18), { gloss: 1, crease: 0 });
-        m.move({ k: 'bob', way: [0, 0.07, 0], every: 0.5 }, () =>
-          m.at({ at: [0.1, 0.72, 0.05], deg: 30, scale: 0.95 }, () =>
-            bird(m, 'periwinkle', { belly: 'apricot', wing: 'blue', beak: 'coal' }),
-          ),
-        );
-        for (let i = 0; i < 3; i++)
-          m.move({ k: 'flicker', at: [0, 0.78, 0], by: 0, rate: 1.1 + i * 0.2, rise: 0.4 }, () =>
+      () =>
+        m.at({ scale: o.s }, () => {
+          bird(m, 'umber', { belly: 'tomato2', wing: 'bark', beak: 'coal' });
+          m.part('snow', (t) => soft(t, -0.07, 0.07, 0.06, 0.17, -0.128, -0.1, 0.02), matt);
+          m.move({ k: 'swing', axis: [1, 0, 0], at: [0, 0.32, -0.15], by: 0.7, every: 0.4 }, () =>
             m.part(
-              'ice',
+              'salmon',
               (t) =>
-                around(
-                  6,
-                  (_, c, s) => ball(t, c * (0.24 + i * 0.09), 0.8, s * (0.24 + i * 0.09), 0.026, 1.3, 5, 4),
-                  i,
+                pipe(
+                  t,
+                  [v(-0.11, 0.27, -0.2), v(-0.03, 0.33, -0.2), v(0.04, 0.29, -0.2), v(0.12, 0.33, -0.2)],
+                  0.02,
+                  5,
                 ),
-              { gloss: 1, casts: false },
+              satin,
             ),
           );
+        }),
+    );
+  },
+});
+
+/** The family, framed. It took two frames in the end. */
+export const portrait = piece({
+  id: 'in_r102_2_portrait',
+  name: 'Family portrait',
+  shelf: 'walls',
+  zero: 'wall',
+  params: {},
+  build(_o, m) {
+    const frame = (x0: number, x1: number, y0: number, y1: number, c: string) => {
+      m.part(
+        c,
+        (t) => {
+          for (const [a, b, d, e] of [
+            [x0 - 0.07, x0, y0 - 0.07, y1 + 0.07],
+            [x1, x1 + 0.07, y0 - 0.07, y1 + 0.07],
+            [x0, x1, y0 - 0.07, y0],
+            [x0, x1, y1, y1 + 0.07],
+          ] as const)
+            soft(t, a, b, d, e, -0.07, 0, 0.02);
+        },
+        shiny,
+      );
+      m.part('butter', (t) => soft(t, x0, x1, y0, y1, -0.02, 0, 0.002), flat);
+    };
+    m.toy(
+      {
+        name: 'family portrait',
+        kind: 'once',
+        secs: 2.4,
+        sound: 'giggle',
+        says: ['“Budge up,” said the painter.', 'Mum, Dad, and most of Kevin.', 'His head came out lovely.'],
+      },
+      () => {
+        frame(-0.62, 0.62, -0.42, 0.34, 'gold');
+        const [body, head] = [round(16, 0.4, 0, 0), round(16, 0.25, 0, 0.68)];
+        m.part(
+          'periwinkle',
+          (t) =>
+            board(
+              t,
+              [p(-0.4, -0.42), p(0.4, -0.42), p(0.42, 0), p(0.3, 0.34), p(-0.3, 0.34), p(-0.42, 0)],
+              -0.03,
+              0.012,
+            ),
+          flat,
+        );
+        m.part(
+          'cream2',
+          (t) =>
+            board(
+              t,
+              body.map(([x, y]) => p(x * 0.7, y * 0.7 - 0.12)),
+              -0.038,
+              0.01,
+            ),
+          flat,
+        );
+        // (Nailed on above, afterwards.)
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 1.0, 0], by: 0.12, every: 0.7 }, () => {
+          frame(-0.34, 0.34, 0.45, 0.95, 'walnut');
+          m.part('periwinkle', (t) => board(t, head, -0.03, 0.012), flat);
+          m.part('marigold', (t) => board(t, [p(-0.1, 0.68), p(0.1, 0.68), p(0, 0.54)], -0.045, 0.012), flat);
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of [-1, 1]) board(t, round(8, 0.03, s * 0.11, 0.75), -0.045, 0.01);
+            },
+            flat,
+          );
+        });
+        for (const s of [-1, 1]) {
+          m.part('umber', (t) => board(t, round(9, 0.075, s * 0.5, -0.31), -0.045, 0.012), flat);
+          m.part('tomato2', (t) => board(t, round(8, 0.05, s * 0.5, -0.325), -0.055, 0.01), flat);
+          m.part('umber', (t) => board(t, round(8, 0.05, s * 0.5, -0.21), -0.045, 0.012), flat);
+          m.part(
+            'ink',
+            (t) => {
+              for (const k of [-1, 1]) board(t, round(5, 0.009, s * 0.5 + k * 0.02, -0.2), -0.055, 0.01);
+            },
+            flat,
+          );
+        }
       },
     );
   },
 });
 
-/** The bird-box flats: one hole, one nest, and nobody has mentioned the neighbour's whiskers. */
+/**
+ * The dawn chorus: five birds on the perch, and a seed on the floor before each. Step on one and its bird sings its one
+ * note. With one pair of feet it is a tune; with two it is a choir.
+ */
+export const choir = piece({
+  id: 'in_r102_2_choir',
+  name: 'Dawn chorus',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: {},
+  build(_o, m) {
+    const L = 1.42;
+    m.solid(-L - 0.1, L + 0.1, -0.12, 0.12, 1.3);
+    m.part(
+      'walnut',
+      (t) => {
+        rod(t, v(-L - 0.12, 0.86, 0), v(L + 0.12, 0.86, 0), 0.045, 8);
+        for (const s of [-1, 1]) {
+          rod(t, v(s * L, 0.04, 0), v(s * L, 0.86, 0), 0.05, 7);
+          soft(t, s * L - 0.2, s * L + 0.2, 0, 0.07, -0.2, 0.2, 0.03);
+        }
+      },
+      satin,
+    );
+    const birds = [
+      ['tomato', 'snow'],
+      ['sunflower', 'cream2'],
+      ['lettuce', 'butter'],
+      ['blue', 'ice'],
+      ['plum', 'icing'],
+    ] as const;
+    birds.forEach(([c, belly], i) => {
+      const x = L - 0.26 - i * ((L - 0.26) / 2);
+      m.toy(
+        {
+          name: 'singer',
+          kind: 'once',
+          secs: 0.9,
+          sound: 'tweet',
+          note: [0, 2, 4, 7, 9][i]!,
+          tread: true,
+          says: ['La.', 'One note each. It’s fairer.', 'Feet are the best conductors.'],
+        },
+        () => {
+          m.part(c, (t) => disc(t, x, 0.022, -0.95, 0.24, 14), { glow: 0.85, gloss: 0.6, casts: false });
+          m.move({ k: 'bob', way: [0, 0.2, 0], every: 0.9 }, () =>
+            m.at({ at: [x, 0.9, 0], scale: 1.12 }, () => {
+              bird(m, c, { belly });
+              m.appear(
+                [0, 0.33, -0.16],
+                () => {
+                  m.part(
+                    'ink',
+                    (t) => {
+                      ball(t, 0.02, 0.6, -0.1, 0.07, 0.8, 7, 4);
+                      rod(t, v(0.08, 0.6, -0.1), v(0.08, 0.86, -0.1), 0.016, 4);
+                      rod(t, v(0.08, 0.85, -0.1), v(0.2, 0.76, -0.1), 0.022, 4);
+                    },
+                    shiny,
+                  );
+                },
+                { lasts: 0.85 },
+              );
+            }),
+          );
+        },
+      );
+      m.part('ink', (t) => ring(t, x, 0.012, -0.95, 0.24, 0.29, 16), flat);
+    });
+    for (const s of [-1, 1]) m.place([s * 0.6, 0, -0.95], 'play', 'stand', 180);
+  },
+});
+
+/** The bird-box flats: one hole, one nest, five singers, and Kevin. */
 const room: RoomRecipe = {
   v: 1,
   id: 'R102-2',
@@ -603,17 +933,24 @@ const room: RoomRecipe = {
   yaw: -0.22,
   floor: 'boards',
   paper: 'planks',
-  dim: 0.4,
-  paint: { floor: 'birch', floor2: 'larch', wood: 'larch', trim: 'cream2', wall: 'honey' },
+  dim: 0.3,
+  paint: {
+    floor: 'walnut',
+    floor2: 'umber',
+    wood: 'larch',
+    trim: 'butter',
+    wall: 'verdigris',
+    wall2: 'teal',
+  },
   openings: [
     { kind: 'door', wall: 'front', along: 0, w: 1.6, h: 2.4, top: 'arch', c: 'teal' },
     {
       kind: 'window',
       wall: 'back',
-      along: 0.35,
-      w: 2.1,
-      h: 2.1,
-      up: 1.15,
+      along: 0.85,
+      w: 2.5,
+      h: 2.5,
+      up: 0.95,
       top: 'round',
       bars: 'none',
       c: 'walnut',
@@ -631,29 +968,24 @@ const room: RoomRecipe = {
     },
   ],
   pieces: [
-    { p: 'in_r102_2_nest', at: [2.65, 0, 1.65], deg: 0, o: { r: 1.15 } },
-    { p: 'in_r102_2_neighbour', at: [-0.35, 0, 2.3], deg: 4 },
-    { p: 'in_r102_2_seeds', at: [-3.45, 0, 2.4], deg: -20 },
-    { p: 'in_r102_2_bath', at: [-1.75, 0, 1.45] },
-    { p: 'in_r102_2_egg', at: [0.85, 0, 2.35], o: { s: 1, cup: 'lagoon' } },
-    { p: 'in_r102_2_egg', at: [3.75, 0, 0.1], o: { s: 0.8, cup: 'tomato' } },
-    { p: 'in_r102_2_picture', wall: ['back', -2.3, 2.1], o: { w: 1.3, h: 0.95 } },
-    { p: 'in_r102_2_picture', wall: ['back', 2.6, 2.4], o: { w: 0.95, h: 0.7, sky: 'shell', land: 'sand' } },
+    { p: 'in_r102_2_nest', at: [2.4, 0, 1.4], deg: 0, o: { r: 1.5, apart: 0.84 } },
+    { p: 'in_r102_2_kevin', at: [2.4, 0.18, 1.86], deg: 8, o: { s: 1.12 } },
+    { p: 'in_r102_2_parent', at: [3.05, 0.5, 0.12], deg: 150 },
+    { p: 'in_r102_2_choir', at: [-0.85, 0, 2.62] },
+    { p: 'in_r102_2_neighbour', at: [-2.75, 0, 2.5], deg: 4 },
+    { p: 'in_r102_2_seeds', at: [-3.62, 0, 2.0], deg: -30 },
+    { p: 'in_r102_2_egg', at: [3.75, 0, -0.45], o: { s: 0.8, cup: 'tomato' } },
+    { p: 'in_r102_2_portrait', wall: ['back', 0.85, 2.35] },
     {
       p: 'in_r102_2_picture',
       wall: ['right', -1.2, 1.95],
       o: { w: 1.1, h: 0.8, sky: 'powder', land: 'frost' },
     },
-    { p: 'in_counter', wall: ['right', 0.45], o: { w: 1.9, skin: 'teal', has: 'both' } },
-    { p: 'in_pendant', at: [-2.1, 0, 0.35], o: { kind: 'ball', skin: 'butter', drop: 0.8 } },
-    { nook: 'table', at: [-2.2, 0, -1.25] },
-    { nook: 'bed', wall: ['left', -1.6] },
-    { nook: 'fond', at: [1.4, 0, -1.45] },
-    {
-      p: 'in_rug',
-      at: [-0.05, 0, 0.35],
-      o: { w: 2.2, d: 1.5, round: true, kind: 'rings', a: 'lagoon', b: 'cream2' },
-    },
+    { p: 'in_counter', wall: ['right', 0.75], o: { w: 1.9, skin: 'marigold', has: 'both' } },
+    { p: 'in_pendant', at: [-2.75, 0, -1.3], o: { kind: 'ball', skin: 'butter', drop: 0.7, power: 1.4 } },
+    { nook: 'table', at: [-2.0, 0, -1.35] },
+    { nook: 'bed', wall: ['left', -1.75] },
+    { nook: 'fond', at: [1.35, 0, -1.6] },
     { p: 'in_doormat', at: [0, 0, -2.7], o: { skin: 'moss' } },
   ],
 };

@@ -1,7 +1,7 @@
 import { FURNITURE } from '../../src/inside/pieces';
 import { isHue, isPot } from '../../src/inside/colours';
 import { wayTo } from '../../src/inside/crowd';
-import { blocked, floorUnder, reach, type RoomGround } from '../../src/inside/ground';
+import { blocked, floorUnder, heightOn, reach, type RoomGround, type Spots } from '../../src/inside/ground';
 import { PLACE_FOR, type Motion, type Solid } from '../../src/inside/maker';
 import { pretend } from '../../src/inside/pretend';
 import { readRoom, ROOM_LIMITS } from '../../src/inside/recipe';
@@ -9,7 +9,8 @@ import { dress } from '../../src/inside/dress';
 import { openSite } from '../../src/inside/site';
 import { ROOM_SOUNDS } from '../../src/inside/sounds';
 import { onWall, wallAt } from '../../src/inside/plan';
-import { change, insideOut } from './roomLooks';
+import { neverInHand } from './onFoot';
+import { change, hiddenMats, insideOut } from './roomLooks';
 
 /**
  * Is a room fit to be opened? What a test asks of every one of them, and `roomcheck.ts` tells whoever is making one:
@@ -39,6 +40,25 @@ function freeAhead(g: RoomGround, side: number): number {
   return gone;
 }
 
+/** Whether a floor (or the upper end of a flight) can be walked to from the door, if there is room on it to stand. */
+function gotUpTo(g: RoomGround, s: RoomGround['steps'][number], spots: Spots): boolean {
+  const top = Math.max(s.y, s.to ?? s.y);
+  if (top < 0.35) return true;
+  const on = (x: number, z: number) => {
+    const h = heightOn(s, x, z);
+    return h !== null && h > top - (s.to === undefined ? 0.01 : 0.45) ? h : null;
+  };
+  if (spots.some(([x, z, y]) => on(x, z) !== null && Math.abs(y - top) < 0.46)) return true;
+  // (A bed as big as the floor it stands on leaves nowhere to stand.)
+  const far = (s.w + s.d) / 2;
+  for (let x = s.x - far; x < s.x + far; x += 0.12)
+    for (let z = s.z - far; z < s.z + far; z += 0.12) {
+      const h = on(x, z);
+      if (h !== null && floorUnder(g, x, z, h) < h + 0.01 && !blocked(g, x, z, h)) return false;
+    }
+  return true;
+}
+
 /** The numbers each movement can't do without. */
 const NEEDS: Partial<Record<Motion['k'], string[]>> = {
   spin: ['axis', 'at', 'rate'],
@@ -58,7 +78,13 @@ export function checkRoom(id: string, own: unknown): RoomReport {
   for (const n of readRoom(own ?? dress(id, id, 3)).notes) problems.add(n);
   for (const seed of /^R/.test(id) ? SEEDS : own ? [1] : [1, 2, 3]) {
     const s = openSite(
-      pretend({ design: id, when: { hour: 18, season: 'winter', weather: 'clear' }, seed }),
+      // (Each household in the next house: all that there is for two has been in every home that has a place for it.)
+      pretend({
+        design: id,
+        when: { hour: 18, season: 'winter', weather: 'clear' },
+        seed,
+        along: seed - 1,
+      }),
       own,
     );
     const { built: b, ground: g } = s;
@@ -74,6 +100,9 @@ export function checkRoom(id: string, own: unknown): RoomReport {
     for (const t of b.toys)
       if (!(ROOM_SOUNDS as readonly string[]).includes(t.sound))
         say(`${t.name} makes no known sound: ${t.sound}`);
+    for (const { name: n, pair } of b.toys)
+      for (const [sound] of pair?.then ?? [])
+        if (!(ROOM_SOUNDS as readonly string[]).includes(sound)) say(`${n} makes no known sound: ${sound}`);
     for (const t of b.toys)
       for (const [sound, after] of t.then ?? [])
         if (!(ROOM_SOUNDS as readonly string[]).includes(sound) || (t.kind === 'once' && after >= t.secs))
@@ -104,6 +133,10 @@ export function checkRoom(id: string, own: unknown): RoomReport {
         if (Math.hypot(c.at[0] - g.start.x, c.at[2] - g.start.z) < 0.55)
           say(`somebody ${c.pose === 'stand' ? 'stands' : 'is'} in the way of the door`);
     }
+
+    // Two can only have a go at what they can both see. (What a household is fond of may be a cupboard of a thing.)
+    for (const { toy, hidden, by } of hiddenMats(b))
+      if (hidden > 0.5) say(`the mat of ${b.toys[toy]!.name} is behind ${name(by)}`);
 
     // Through a wall, or the floor. (What hangs in a window may lie a little in it.)
     const out = new Set<number>();
@@ -165,7 +198,14 @@ export function checkRoom(id: string, own: unknown): RoomReport {
     const floor = area(g.walls.map((w) => w.a));
     const open = (spots.filter(([, , y]) => y < 0.4).length * 0.12 * 0.12) / floor;
     if (open < 0.16) say(`only ${Math.round(open * 100)} % of the floor can be walked on`);
+    for (const q of g.steps)
+      if (!gotUpTo(g, q, spots))
+        say(
+          `nobody can get up the ${q.to === undefined ? 'floor' : 'flight'} at x ${q.x.toFixed(1)}, z ${q.z.toFixed(1)}`,
+        );
     for (const t of g.toys) if (!t.from) say(`${b.toys[t.i]!.name} can't be walked to`);
+    for (const name of neverInHand(b, g))
+      say(`${name} is never in hand for somebody on foot: too far off, or something else is always nearer`);
     for (const p of b.places)
       if (
         p.pose !== 'lie' &&

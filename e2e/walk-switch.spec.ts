@@ -2,14 +2,34 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { decodeSave, encodeSave } from '../src/client/saves';
 import { Sim } from '../src/sim/sim';
-import { clickMain, watchErrors } from './helpers';
+import {
+  buildTownViaApi,
+  clickMain,
+  closeContextsAfterEach,
+  newContext,
+  openGame,
+  watchErrors,
+} from './helpers';
 import { insets, ownersPhone, phoneProblems, phoneShot } from './phone';
-import { frames, settings } from './ui';
+import { phase as riding, rideIn, seat, skip } from './rides';
+import { frames, pauseMenu, settings } from './ui';
+
+closeContextsAfterEach();
 
 /**
  * "Step inside", the new-city switch: with it off nobody goes down into that city as a person, so nothing on the page
- * offers to, on a phone or a laptop. It is on unless it is switched off, and it stays with the city.
+ * offers to, on a phone or a laptop. It is on unless it is switched off, it stays with the city, and the city’s own
+ * Settings have it too.
  */
+
+/** Out of Settings and the menu under it, back to the city. */
+async function toCity(page: Page): Promise<void> {
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-screen')).toHaveCount(0);
+  await page.getByTestId('pause-resume').click();
+  await expect(page.getByTestId('pause-menu')).toHaveCount(0);
+}
+
 /** Two houses' street in Ashton, well inside the town. */
 const STREET = { x: 257, z: 1401 };
 const towns = { on: Buffer.alloc(0), off: Buffer.alloc(0) };
@@ -144,4 +164,164 @@ test('on a laptop: no button, no key and no word about it where it is off', asyn
   await pick(page, 'street', false);
   await expect(page.getByTestId('walk-here')).toHaveCount(0);
   errs.check();
+});
+
+test.describe('switched in a running city', () => {
+  test.use({ ...ownersPhone('landscape').use, serviceWorkers: 'block' });
+
+  test('in its own Settings: every way down goes, and comes back', async ({ page }) => {
+    test.setTimeout(300_000);
+    const errs = watchErrors(page);
+    await settings(page, { streetCard: true });
+    await insets(page, { left: 47, right: 47, bottom: 21 });
+    await open(page, towns.on, true);
+    await expect(page.getByTestId('toast')).toHaveCount(0, { timeout: 30_000 });
+    const down = page.getByTestId('walk-down');
+    await expect(down).toBeVisible({ timeout: 30_000 });
+    const flip = async () => {
+      await pauseMenu(page);
+      await page.getByTestId('pause-settings').tap();
+      await page.getByTestId('settings-tab-game').tap();
+      const it = page.getByTestId('set-walk');
+      await it.scrollIntoViewIfNeeded();
+      const was = await it.isChecked();
+      await it.tap();
+      await expect(it).toBeChecked({ checked: !was });
+      expect(await phoneProblems(page, '[data-testid="settings-screen"]')).toEqual([]);
+      await phoneShot(page, `walk-switch-settings-${was ? 'off' : 'on'}`);
+      await toCity(page);
+    };
+    await flip();
+    await expect(down).toHaveCount(0);
+    await page.evaluate(() => window.__game!.street.goDown({ x: 257, z: 1401 }));
+    await frames(page, 4);
+    expect(await page.evaluate(() => window.__game!.street.now())).toBeNull();
+    await flip();
+    await expect(down).toBeVisible();
+    errs.check();
+  });
+});
+
+test('switched off under somebody in the haunted house: out of it, off the ride, and the city is there again', async ({
+  page,
+}) => {
+  test.setTimeout(300_000);
+  const errs = watchErrors(page);
+  const id = await rideIn(page, 'haunted', false);
+  await page.evaluate((id) => window.__game!.pickPark(id), id);
+  await page.getByTestId('park-ride').click();
+  await expect.poll(() => riding(page)).toBe('on');
+  await skip(page, 25);
+  // (In there the house is drawn in place of the city.)
+  await expect.poll(async () => (await seat(page))!.inside).toBe(true);
+  await page.evaluate(() => window.__game!.dispatch({ type: 'setWalk', on: false }));
+  await expect(
+    page.getByTestId('toast').filter({ hasText: '“Step inside” is off for this city' }),
+  ).toBeVisible({ timeout: 30_000 });
+  await expect.poll(() => riding(page), { timeout: 30_000 }).toBeNull();
+  await expect(page.getByTestId('tool-select')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.__game!.drawnPixels('terrain'))).toBeGreaterThan(1000);
+  // Its card is there as before, and offers no seat in it now.
+  await page.evaluate((id) => window.__game!.pickPark(id), id);
+  await expect(page.getByTestId('park-queue')).toBeVisible();
+  await expect(page.getByTestId('park-ride')).toHaveCount(0);
+  errs.check();
+});
+
+test('in a shared city the host’s alone: whoever is down there comes up, out of a room too, and is told', async ({
+  browser,
+}) => {
+  test.setTimeout(900_000);
+  const player = async (name: string, color: number) => {
+    const ctx = await newContext(browser, { viewport: { width: 1000, height: 640 } });
+    await ctx.addInitScript(
+      ([n, c]) => {
+        localStorage.setItem('citybloom.player', JSON.stringify({ name: n, color: c }));
+        const mine = {
+          tips: false,
+          graphicsChecked: true,
+          quality: 'low',
+          shadows: false,
+          reportsNotice: true,
+        };
+        const more = { roomIntro: true, streetCard: true, drawDistance: 'near' };
+        localStorage.setItem('citybloom.settings', JSON.stringify({ ...mine, ...more }));
+      },
+      [name, color] as const,
+    );
+    const page = await ctx.newPage();
+    return { page, ...watchErrors(page) };
+  };
+  const inRoom = (page: Page) =>
+    expect
+      .poll(() => page.evaluate(() => window.__game?.getNet?.()?.state ?? '').catch(() => ''), {
+        timeout: 120_000,
+      })
+      .toBe('playing');
+  const phase = (page: Page) => page.evaluate(() => window.__game!.street.now()?.phase ?? null);
+
+  const a = await player('Ada', 0);
+  const ada = a.page;
+  await openGame(ada, '&seed=port&preset=river&name=Matesbury');
+  await buildTownViaApi(ada);
+  await ada.evaluate(() => window.__game!.advance(1440));
+  await ada.keyboard.press('Escape');
+  await ada.getByTestId('pause-invite').click();
+  await inRoom(ada);
+  const { invite } = (await ada.evaluate(() => window.__game!.getNet()))!;
+  const b = await player('Sam', 3);
+  const sam = b.page;
+  await sam.goto(`./?join=${invite}`);
+  await inRoom(sam);
+
+  /** The switch, as the player finds it in Settings. */
+  const settingsOf = async (page: Page) => {
+    await pauseMenu(page);
+    await page.getByTestId('pause-settings').click();
+    await page.getByTestId('settings-tab-game').click();
+    return page.getByTestId('set-walk');
+  };
+  const samsSwitch = await settingsOf(sam);
+  await expect(samsSwitch).toBeDisabled();
+  await expect(sam.locator('.mtoggle', { has: samsSwitch })).toContainText('The host chooses');
+  await toCity(sam);
+  // (A guest's room panel has no box for it.)
+  await sam.getByTestId('room-chip').click();
+  await expect(sam.getByTestId('room-leave')).toBeVisible();
+  await expect(sam.getByTestId('room-walk-toggle')).toHaveCount(0);
+  await sam.keyboard.press('Escape');
+
+  // Sam is indoors, off the street he walked down.
+  const hz = (await ada.evaluate(() => window.__game!.getState())).highwayZ as number;
+  await sam.evaluate((z) => window.__game!.street.goDown({ x: 200, z: z + 9 }), hz);
+  await expect.poll(() => phase(sam), { timeout: 240_000 }).toBe('on');
+  const home = await sam.evaluate(
+    () => window.__game!.getBuildings().find((x) => x.def.startsWith('R') && x.state === 1)!.id,
+  );
+  await sam.evaluate((id) => window.__game!.goInside({ building: id }), home);
+  await expect
+    .poll(() => sam.evaluate(() => window.__game!.getInside()?.phase ?? null), { timeout: 120_000 })
+    .toBe('open');
+
+  const adas = await settingsOf(ada);
+  await adas.click();
+  await expect(adas).not.toBeChecked();
+  await expect(sam.getByTestId('toast').filter({ hasText: 'Ada switched “Step inside” off' })).toBeVisible({
+    timeout: 60_000,
+  });
+  await expect.poll(() => sam.evaluate(() => window.__game!.getInside())).toBeNull();
+  await expect.poll(() => phase(sam), { timeout: 60_000 }).toBeNull();
+  await expect(sam.getByTestId('tool-walk')).toHaveCount(0);
+  // And on again, for both of them: from the room's own settings, where a host would look for it too.
+  await toCity(ada);
+  await ada.getByTestId('room-chip').click();
+  await expect(ada.getByTestId('room-walk-toggle')).not.toBeChecked();
+  await ada.getByTestId('room-walk-toggle').click();
+  await expect(ada.getByTestId('room-walk-toggle')).toBeChecked();
+  await expect(sam.getByTestId('tool-walk')).toBeVisible({ timeout: 60_000 });
+  const hashes = () => Promise.all([ada, sam].map((p) => p.evaluate(() => window.__game!.hash())));
+  await ada.getByTestId('speed-0').click();
+  await expect.poll(async () => new Set(await hashes()).size, { timeout: 60_000 }).toBe(1);
+  a.check();
+  b.check();
 });

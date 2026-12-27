@@ -37,9 +37,14 @@ Everything else that is said in a room goes only to whoever is in it.
   press at once have pressed once. (A referee would cost a journey there and back before one's own tap did anything.)
 - **A toy's number is made of its name and its place**, not of its place in a list: a room furnished a little otherwise on
   another page still agrees on all that both have.
-- **What plays once isn't played for a latecomer**, what is on is on for them. (A room that rings all its bells as you come in
+- **What has played once and is over isn't played for a latecomer**, what is on is on for them. (A room that rings all its bells as you come in
   is a fright.)
-- **Keys in the floor play for whoever is seen to step on them**, on each page by itself: the steps are heard of anyway.
+- **What goes by foot is told of as a tap is** (it used to go on each page for whoever was *seen* to step on it: a corner cut, a
+  word lost or a late start made two pages see two different things, which a barbell for two shows at once). Keys that a friend
+  runs over come several to a word: they are heard 50 ms apart, so a tune stays a tune.
+- **Whoever comes in on the middle of something sees the rest of it**: a word also says, for what plays once, how long it has been
+  going, as one more triple under a number no thing in the room has. An older page passes it over; no change of protocol.
+- **Of two presses at almost the same moment, the first began it**, on every page.
 - **They come in by the door and walk out by it**, at a run and in 1.7 s at the most: somebody who vanishes looks like a fault.
   A phone put away, or a dropped line, fades in dots instead: nobody went anywhere.
 - **A phone that is away for a moment keeps its place** (faint, "away for a moment" in the list); whoever leaves the city is gone.

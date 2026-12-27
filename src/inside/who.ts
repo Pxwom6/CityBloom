@@ -78,7 +78,8 @@ export function placeAll(g: RoomGround, guests: readonly Guest[], hour: number, 
       return;
     }
     const s = spare.next(out);
-    if (s) out.push({ key, build, guest, at: s.at, face: s.face, pose: 'stand' });
+    // (Nowhere to nod off but the floor: down they sit, for just the one minute.)
+    if (s) out.push({ key, build, guest, at: s.at, face: s.face, pose: guest.asleep ? 'doze' : 'stand' });
   });
   return out;
 }

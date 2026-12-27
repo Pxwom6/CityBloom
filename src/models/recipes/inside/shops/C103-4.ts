@@ -1,6 +1,8 @@
 import { good, GOODS_NAMES } from '../../../kit/shelves/insideGoods';
 import { pick, piece, size, skin } from '../../../../inside/furniture';
+import type { RoomMaker } from '../../../../inside/maker';
 import type { RoomRecipe } from '../../../../inside/recipe';
+import type { RoomSound } from '../../../../inside/sounds';
 import {
   ball,
   board,
@@ -23,6 +25,27 @@ import { awningOn, flat, shiny, squiggle, TAU } from './_highstreet';
 
 /** The round market hall: no corners, so nobody can be told to stand in one. Stalls in a ring, cheese in the middle. */
 
+/** What each of them shouts when it's asked for, and with what noise. */
+const SHOUTS: Record<string, readonly string[]> = {
+  apples: ['pop', 'Two for one! Or one for one, if you’re not greedy.'],
+  fish: ['splash', 'Fresh! So fresh he’s still cross about it.', 'He was THIS big. That’s him, up there.'],
+  melons: [
+    'drum',
+    'Knock on it. If it says “come in”, it’s ripe.',
+    'You carry that one. I’ll hold the door.',
+  ],
+  bread: [
+    'squeak',
+    'Baked this morning! Which morning? THIS one.',
+    'It’s not a loaf, it’s a boat. Eat it by Sunday.',
+  ],
+  plants: [
+    'swish',
+    'Water it, talk to it, and don’t mention the last one.',
+    'It bites a bit. No, it doesn’t. Yes, it does.',
+  ],
+};
+
 /** A stall under its own striped roof: three steps of whatever it sells, and somebody behind who grew it. */
 export const stall = piece({
   id: 'in_c103_4_stall',
@@ -37,6 +60,7 @@ export const stall = piece({
     skin: skin('pine'),
     a: skin('red', 'Awning'),
     b: skin('snow', 'And'),
+    sign: size('The one on the roof', 4.4, 2, 7, 0.2),
   },
   build(o, m) {
     const x = o.w / 2;
@@ -70,10 +94,18 @@ export const stall = piece({
     );
     // (Over whoever sells, not over what's sold: that is to be looked at.)
     m.at({ at: [0, 2.5, 1.42] }, () => awningOn(m, o.w + 0.24, 0.95, o.a, o.b, 7, 0.36));
-    // A name nobody can read, on a board, as if it had been chalked in the dark.
-    m.part('ink', (t) => soft(t, -0.42, 0.42, 0.12, 0.42, -d * 1.5 - 0.04, -d * 1.5, 0.015), { gloss: 0.1 });
-    m.part('snow', (t) => squiggle(t, -0.3, 0.3, 0.27, -d * 1.5 - 0.05, 0.035, 3), flat);
-    const n = Math.max(2, Math.floor(o.w / 0.44));
+    // Out on its roof, the best one, as large as whoever grew it says it was.
+    const [sound, ...says] = SHOUTS[o.of] ?? SHOUTS.apples!;
+    m.toy({ name: `${o.of} stall`, kind: 'once', secs: 2.4, sound: sound as RoomSound, says }, () => {
+      m.move({ k: 'bob', way: [0, 0.4, 0], every: 0.6 }, () =>
+        m.at({ at: [0, 2.42, 0.98], scale: o.sign, deg: 14 }, () => good(m, o.of, 1)),
+      );
+      m.part('ink', (t) => soft(t, -0.42, 0.42, 0.12, 0.42, -d * 1.5 - 0.04, -d * 1.5, 0.015), {
+        gloss: 0.1,
+      });
+      m.part('snow', (t) => squiggle(t, -0.3, 0.3, 0.27, -d * 1.5 - 0.05, 0.035, 3), flat);
+    });
+    const n = Math.max(2, Math.floor(o.w / 0.5));
     for (let i = 0; i < 3; i++)
       for (let k = 0; k < n; k++) {
         const what = o.and !== 'none' && (i === 1 || k >= n - 1) ? o.and : o.of;
@@ -247,48 +279,273 @@ function face(t: number[], q: [number, number, number][], a: number, b: number, 
   facing(t, q, [cos((a + b) / 2), up, sin((a + b) / 2)]);
 }
 
-/** A ring of light as wide as the street's roundabout, hung on three wires. */
-export const ring = piece({
-  id: 'in_c103_4_ring',
-  name: 'Ring of light',
+/** Strings of bulbs, from the top of the carousel to every arch: the hall is a big top after dark. */
+export const strings = piece({
+  id: 'in_c103_4_strings',
+  name: 'Strings of bulbs',
   shelf: 'lights',
-  zero: 'ceiling',
-  params: { r: size('How big', 2.6, 1, 5, 0.1), drop: size('How far down', 0.35, 0.1, 2, 0.05) },
+  zero: 'middle',
+  solid: 'none',
+  params: { r: size('How far', 4, 2, 6, 0.1), h: size('How high', 3.1, 2, 4, 0.1) },
   build(o, m) {
-    const y = -o.drop;
+    const ways = [-112, -80, -48, -16, 16, 48, 80, 112].map((deg) => {
+      const [x, z] = [sin((deg / 360) * TAU) * o.r, cos((deg / 360) * TAU) * o.r * 0.9];
+      return Array.from({ length: 9 }, (_, k) => {
+        const q = k / 8;
+        return v(x * q, o.h + 0.12 - sin(q * 3.14159) * 0.42 + q * 0.12, z * q);
+      });
+    });
+    m.part('ink', (t) => ways.forEach((w) => pipe(t, w, 0.012, 3)), { casts: false });
     m.toy(
       {
-        name: 'ring of light',
-        on: true,
+        name: 'strings of bulbs',
         dusk: true,
         sound: 'click',
-        says: ['As the outside, so the inside: a ring, lit.'],
+        says: ['If one goes out, they all go out. Then we have cake by candle.', 'Ooh. Everybody says ooh.'],
       },
       () => {
-        m.part('bulb', (t) => hoop(t, 0, y - 0.05, 0, o.r, 0.05, 40, 5), { glow: 1.1, casts: false });
-        for (let i = 0; i < 4; i++)
-          m.lamp([cos(i * 1.57 + 0.78) * o.r, y - 0.3, sin(i * 1.57 + 0.78) * o.r], 'bulb', 0.9, 5.5);
+        ['bulb', 'neonpink', 'neonyellow', 'neonblue'].forEach((c, n) =>
+          m.part(
+            c,
+            (t) =>
+              ways.forEach((w, i) => {
+                for (let k = 1; k < 9; k++) {
+                  const [x, y, z] = w[k]!;
+                  if ((i + k) % 4 === n) ball(t, x, y - 0.07, z, 0.078, 1.2, 5, 3);
+                }
+              }),
+            { glow: 1.1, casts: false },
+          ),
+        );
+        for (const [x, z] of [
+          [2.6, 1.7],
+          [-2.6, 1.7],
+          [0, 2.6],
+          [0.4, -2.4],
+        ] as const)
+          m.lamp([x, o.h - 0.5, z], 'bulb', 1, 5);
       },
-    );
-    m.part(
-      'gold',
-      (t) => {
-        hoop(t, 0, y + 0.03, 0, o.r + 0.02, 0.05, 40, 4);
-        for (let i = 0; i < 3; i++)
-          pipe(
-            t,
-            [
-              v(cos(i * 2.09 + 0.5) * o.r, y, sin(i * 2.09 + 0.5) * o.r),
-              v(cos(i * 2.09 + 0.5) * o.r * 0.9, 0.3, sin(i * 2.09 + 0.5) * o.r * 0.9),
-            ],
-            0.01,
-            3,
-          );
-      },
-      { gloss: 0.8, casts: false },
     );
   },
 });
+
+/** A mouse out shopping: seen from as far as a phone is, so not a whisker too many. */
+function shopper(m: RoomMaker, c: string): void {
+  m.part(
+    c,
+    (t) => {
+      lathe(t, [p(0, 0), p(0.085, 0.01), p(0.08, 0.1), p(0.03, 0.17), p(0, 0.17)], 7);
+      ball(t, 0, 0.2, -0.03, 0.068, 0.95, 7, 4);
+      for (const k of [-1, 1]) ball(t, k * 0.06, 0.262, -0.015, 0.045, 1, 6, 3);
+    },
+    { gloss: 0.15 },
+  );
+  m.part('icing', (t) => pipe(t, [v(0, 0.02, 0.08), v(0.14, 0.02, 0.16), v(0.2, 0.12, 0.1)], 0.011, 3));
+  m.part(
+    'ink',
+    (t) => {
+      for (const k of [-1, 1]) ball(t, k * 0.028, 0.215, -0.09, 0.012, 1.1, 4, 3);
+      ball(t, 0, 0.19, -0.1, 0.014, 1, 4, 3);
+    },
+    shiny,
+  );
+}
+
+/** The other market, on its barrel: the same hall for mice, with one crumb going round. Same prices. */
+export const little = piece({
+  id: 'in_c103_4_little',
+  name: 'The mice’s market',
+  shelf: 'show',
+  zero: 'middle',
+  solid: 'own',
+  params: { r: size('How big', 0.78, 0.5, 1.4, 0.02) },
+  build(o, m) {
+    const r = o.r;
+    m.solidRound(0, 0, r, 0.9);
+    m.part(
+      'crust',
+      (t) => lathe(t, [p(0, 0), p(r * 0.72, 0), p(r * 0.86, 0.26), p(r * 0.72, 0.52), p(0, 0.52)], 18),
+      { gloss: 0.3 },
+    );
+    m.part('iron', (t) => {
+      for (const y of [0.1, 0.42]) hoop(t, 0, y, 0, r * (y < 0.2 ? 0.785 : 0.79), 0.022, 18, 4);
+    });
+    m.part('oat', (t) => drum(t, 0, 0, 0.52, 0.58, r, 24, 0.02), { gloss: 0.4 });
+    const Y = 0.58;
+    m.toy(
+      {
+        name: 'mice’s market',
+        kind: 'once',
+        secs: 6,
+        sound: 'squeak',
+        then: [
+          ['musicbox', 0.4],
+          ['giggle', 4],
+        ],
+        says: [
+          'Same prices. Smaller change.',
+          '“One crumb, please.” “Large or small?” “Large.” “That is the large.”',
+          'They have a carousel as well. It’s got a crumb on.',
+          'Half of what they sell fell off ours.',
+        ],
+      },
+      () => {
+        [
+          ['tomato', 'cheese', -62],
+          ['pool', 'salmon', 0],
+          ['leaf', 'lettuce', 62],
+        ].forEach(([c, sells, deg]) =>
+          m.at({ at: [0, Y, 0], deg: deg as number }, () => {
+            const z = r * 0.62;
+            m.part('pine', (t) => soft(t, -0.17, 0.17, 0, 0.13, z - 0.06, z + 0.08, 0.01));
+            m.at({ at: [0, 0.4, z + 0.18] }, () => awningOn(m, 0.44, 0.26, c as string, 'snow', 5, 0.09));
+            m.part(
+              sells as string,
+              (t) => {
+                for (let i = 0; i < 5; i++)
+                  ball(t, -0.13 + i * 0.065, 0.15, z + (i % 2) * 0.04 - 0.01, 0.03, 0.9, 6, 4);
+              },
+              { gloss: 0.6 },
+            );
+            m.move({ k: 'bob', way: [0, 0.07, 0], every: 0.5, phase: deg ? 0.3 : 0 }, () =>
+              m.at({ at: [0, 0.02, z + 0.12], scale: 0.86 }, () => shopper(m, 'mist')),
+            );
+          }),
+        );
+        // Their carousel.
+        m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, 0], rate: 0.4 }, () => {
+          m.part(
+            'gold',
+            (t) => {
+              drum(t, 0, 0, Y, Y + 0.05, 0.15, 14, 0.01);
+              pipe(t, [v(0, Y, 0), v(0, Y + 0.3, 0)], 0.014, 5);
+            },
+            shiny,
+          );
+          m.part('cheese', (t) => soft(t, -0.12, -0.03, Y + 0.05, Y + 0.13, -0.05, 0.05, 0.015), {
+            gloss: 0.5,
+          });
+          m.part('red', (t) => lathe(t, [p(0.17, Y + 0.26), p(0.0, Y + 0.38)], 10), { gloss: 0.4 });
+        });
+        // Three shoppers, and the one who always stands on somebody's tail.
+        for (const [x, z, deg, c] of [
+          [-0.38, -0.3, 200, 'steel'],
+          [0.3, -0.38, 160, 'crust'],
+          [0.02, -0.52, 185, 'snow'],
+        ] as const)
+          m.move({ k: 'bob', way: [0, 0.12, 0], every: 0.45, phase: x > 0 ? 0.5 : 0 }, () =>
+            m.at({ at: [x * (r / 0.78), Y, z * (r / 0.78)], deg, scale: 0.86 }, () => {
+              shopper(m, c);
+              m.part('waffle', (t) => lathe(t, [p(0, 0.03), p(0.035, 0.03), p(0.05, 0.09)], 7, 0.12, -0.02));
+            }),
+          );
+      },
+    );
+    m.place([0, 0, -r - 0.45], 'shop', 'stand', 180);
+  },
+});
+
+/**
+ * Fish catch, as they play it on every market: two spots, one fish. Step on one and it flies to the other. Alone you
+ * have to run; with a mate you can keep it up all afternoon.
+ */
+export const fishCatch = piece({
+  id: 'in_c103_4_catch',
+  name: 'Fish catch',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'none',
+  params: { w: size('How far apart', 5.2, 2, 8, 0.1), a: skin('sunflower'), b: skin('pool', 'And') },
+  build(o, m) {
+    const hands = m.toys.length;
+    for (const s of [1, -1] as const) {
+      const c = s > 0 ? o.a : o.b;
+      const x = (s * o.w) / 2;
+      m.part('snow', (t) => drum(t, x, 0, 0.002, 0.012, 0.52, 24, 0.002), flat);
+      m.toy(
+        {
+          name: 'fish catch',
+          kind: 'once',
+          secs: 2.2,
+          sound: 'whee',
+          tread: true,
+          then: [['splash', 1.25]],
+          says: ['Catch!', 'Two hands! He’s slippery.', 'He loves it. Look at his face.', 'Again! Again!'],
+        },
+        () => {
+          m.part(c, (t) => drum(t, x, 0, 0.012, 0.022, 0.44, 24, 0.003), {
+            ...flat,
+            glow: 0.7,
+          });
+          m.part(
+            'snow',
+            (t) => {
+              const q = Array.from({ length: 14 }, (_, i) => {
+                const k = (i / 14) * TAU;
+                return p(cos(k) * 0.2 - s * 0.04, sin(k) * 0.11);
+              });
+              for (const line of [q, [p(s * 0.1, 0), p(s * 0.28, 0.13), p(s * 0.28, -0.13)]])
+                facing(
+                  t,
+                  line.map(([u, w]) => v(x + u, 0.026, w)),
+                  [0, 1, 0],
+                );
+            },
+            flat,
+          );
+          m.far(() =>
+            m.passes(
+              [-s * o.w, 0, 0],
+              () =>
+                m.move({ k: 'spin', axis: [0, 0, 1], at: [x, 0.9, 0], rate: s * 1.6 }, () =>
+                  m.at({ at: [x, 0.9, 0], deg: s * 8 }, () => trout(m)),
+                ),
+              { after: 0.05, lasts: 1.2, up: 1.5 },
+            ),
+          );
+        },
+      );
+      m.place([x, 0, 0], 'play', 'stand', s * 90);
+    }
+    m.pair(hands, hands + 1, {
+      then: [['splash', 1.5, 4]],
+      says: [
+        'Two fish! They said good morning on the way past.',
+        'Both at once! That’s how the market does it.',
+        'Yours is mine, and mine’s yours. Swap!',
+      ],
+    });
+  },
+});
+/** The one they throw. He is a little smaller than whoever catches him. */
+function trout(m: RoomMaker): void {
+  m.part(
+    'salmon',
+    (t) => {
+      ball(t, 0, 0, 0, 0.2, 0.8, 12, 7);
+      ball(t, 0.2, 0, 0, 0.15, 0.8, 10, 6);
+      ball(t, -0.18, 0, 0, 0.14, 0.75, 10, 6);
+      board(t, [p(-0.26, 0), p(-0.5, 0.2), p(-0.44, 0), p(-0.5, -0.2)], -0.03, 0.06, 0.01);
+      board(t, [p(-0.08, 0.12), p(0.14, 0.13), p(-0.06, 0.28)], -0.02, 0.04, 0.01);
+    },
+    { gloss: 0.8 },
+  );
+  m.part(
+    'snow',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, 0.24, 0.05, s * 0.1, 0.05, 1, 8, 5);
+    },
+    shiny,
+  );
+  m.part(
+    'ink',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, 0.26, 0.05, s * 0.135, 0.024, 1, 6, 4);
+      pipe(t, [v(0.33, -0.05, -0.05), v(0.35, -0.03, 0), v(0.33, -0.05, 0.05)], 0.012, 4);
+    },
+    shiny,
+  );
+}
 
 /** A pigeon who does his own shopping. */
 export const pigeon = piece({
@@ -384,84 +641,6 @@ export const pigeon = piece({
   },
 });
 
-/** Scales as tall as a person, with the arrow that has never once agreed with the lady. */
-export const scales = piece({
-  id: 'in_c103_4_scales',
-  name: 'Big scales',
-  shelf: 'show',
-  zero: 'middle',
-  solid: 'round',
-  params: { h: size('Height', 2.1, 1.4, 3, 0.1), skin: skin('red') },
-  build(o, m) {
-    const y = o.h - 0.4;
-    m.part(
-      o.skin,
-      (t) => {
-        drum(t, 0, 0, 0, 0.1, 0.34, 18, 0.03);
-        pipe(t, [v(0, 0.08, 0), v(0, y, 0)], [0.13, 0.08], 10);
-      },
-      shiny,
-    );
-    m.part(o.skin, (t) => board(t, round(24, 0.4, 0, y), -0.1, 0.2, 0.03), shiny);
-    m.part('snow', (t) => board(t, round(24, 0.33, 0, y), -0.112, 0.015), { gloss: 0.6 });
-    m.part(
-      'ink',
-      (t) => {
-        for (let i = 0; i < 12; i++) {
-          const [c, s] = [cos((i / 12) * TAU), sin((i / 12) * TAU)];
-          pipe(t, [v(c * 0.27, y + s * 0.27, -0.115), v(c * 0.31, y + s * 0.31, -0.115)], 0.009, 3);
-        }
-      },
-      flat,
-    );
-    m.toy(
-      {
-        name: 'scales',
-        kind: 'once',
-        secs: 2.6,
-        sound: 'boing',
-        says: [
-          'Just over. Shall I leave it? I’ll leave it.',
-          'That’s one kilo of thumb.',
-          'It says “nearly”. It always says nearly.',
-        ],
-      },
-      () => {
-        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, y, 0], by: 1.5, every: 0.9 }, () => {
-          m.part(
-            'tomato',
-            (t) => board(t, [p(-0.025, y - 0.06), p(0.025, y - 0.06), p(0, y + 0.26)], -0.13, 0.012),
-            flat,
-          );
-        });
-        m.move({ k: 'bob', way: [0, -0.1, 0], every: 0.45 }, () => {
-          m.part(
-            'chrome',
-            (t) => {
-              for (const s of [-1, 1]) pipe(t, [v(s * 0.24, y - 0.98, 0), v(s * 0.06, y - 0.4, 0)], 0.012, 4);
-              for (const s of [-1, 1]) pipe(t, [v(0, y - 0.98, s * 0.24), v(0, y - 0.4, s * 0.06)], 0.012, 4);
-              lathe(
-                t,
-                [
-                  p(0, y - 1.06),
-                  p(0.18, y - 1.05),
-                  p(0.31, y - 0.96),
-                  p(0.29, y - 0.96),
-                  p(0.17, y - 1.03),
-                  p(0, y - 1.04),
-                ],
-                16,
-              );
-            },
-            shiny,
-          );
-          m.at({ at: [0, y - 1.03, -0.02], scale: 1.8 }, () => good(m, 'melons', 1));
-        });
-      },
-    );
-  },
-});
-
 /** The arch behind each stall, with its keystone. A whole wall of them is what holds the ring up. */
 export const arch = piece({
   id: 'in_c103_4_arch',
@@ -500,20 +679,22 @@ const at = (deg: number, r: number): [number, number, number] => [
   Math.round(cos((deg / 360) * TAU) * r * 100) / 100,
 ];
 
+/** The round market hall: a night market all day long, with a smaller one on a barrel by the door. */
 const room: RoomRecipe = {
   v: 1,
   id: 'C103-4',
   name: 'Round market hall',
-  w: 11,
-  d: 10,
-  h: 3.9,
+  w: 10.4,
+  d: 9,
+  h: 3.5,
   shape: 'round',
   floor: 'stone',
   paper: 'plain',
+  dim: 0.35,
   paint: {
-    floor: 'oat',
-    floor2: 'peach',
-    wall: 'honey',
+    floor: 'terracotta',
+    floor2: 'brickred',
+    wall: 'navy',
     trim: 'cream',
     wood: 'pine',
     one: 'red',
@@ -525,50 +706,49 @@ const room: RoomRecipe = {
     'Go round once to look and once to buy. Then once for the walk.',
     'I’d give you a corner table, but.',
     'Sniff it. Go on. No, that’s my hand.',
-    'Two for one! Or one for one, if you’re not greedy.',
+    'Mind out! Fish coming over!',
     'If you get lost, stand still. You’ll come round again.',
   ],
   openings: [{ kind: 'door', wall: 'front', along: 0, w: 1.9, h: 2.6, top: 'arch', glass: true, c: 'pine' }],
   pieces: [
-    { p: 'in_c103_4_carousel', at: [0, 0, -0.35], o: { r: 1.4, h: 2.9 } },
-    { p: 'in_c103_4_ring', at: [0, 0, 0.1], o: { r: 2.7, drop: 0.25 } },
-    { p: 'in_c103_4_arch', at: at(0, 4.72), deg: 0, o: { w: 2.5, back: 'terracotta' } },
-    { p: 'in_c103_4_arch', at: at(45, 4.85), deg: 45, o: { w: 2.5, back: 'terracotta' } },
-    { p: 'in_c103_4_arch', at: at(90, 5.2), deg: 90, o: { w: 2.5, back: 'terracotta' } },
-    { p: 'in_c103_4_arch', at: at(-45, 4.85), deg: -45, o: { w: 2.5, back: 'terracotta' } },
+    { p: 'in_c103_4_carousel', at: [0, 0, -0.2], o: { r: 1.45, h: 3 } },
+    { p: 'in_c103_4_strings', at: [0, 0, -0.2], o: { r: 4.4, h: 3 } },
+    { p: 'in_c103_4_arch', at: at(0, 4.2), deg: 0, o: { w: 2.4, h: 2.8, back: 'wine' } },
+    { p: 'in_c103_4_arch', at: at(45, 4.42), deg: 45, o: { w: 2.4, h: 2.8, back: 'wine' } },
+    { p: 'in_c103_4_arch', at: at(90, 4.9), deg: 90, o: { w: 2.4, h: 2.8, back: 'wine' } },
+    { p: 'in_c103_4_arch', at: at(-45, 4.42), deg: -45, o: { w: 2.4, h: 2.8, back: 'wine' } },
     {
       p: 'in_c103_4_stall',
-      at: at(0, 3.2),
+      at: at(0, 2.85),
       deg: 0,
-      o: { of: 'fish', and: 'milk', a: 'pool', b: 'snow', big: 1.9 },
+      o: { of: 'fish', a: 'pool', b: 'snow', big: 1.9 },
     },
     {
       p: 'in_c103_4_stall',
-      at: at(48, 3.45),
+      at: at(48, 3.1),
       deg: 48,
       o: { of: 'melons', and: 'carrots', a: 'leaf', b: 'snow', big: 1.9 },
     },
     {
       p: 'in_c103_4_stall',
-      at: at(94, 3.75),
+      at: at(94, 3.45),
       deg: 94,
       o: { of: 'bread', and: 'honey', a: 'sunflower', b: 'snow', big: 1.9 },
     },
     {
       p: 'in_c103_4_stall',
-      at: at(-48, 3.45),
+      at: at(-48, 3.1),
       deg: -48,
-      o: { of: 'plants', and: 'flowers', a: 'flamingo', b: 'snow', big: 1.5, w: 1.9 },
+      o: { of: 'plants', and: 'apples', a: 'flamingo', b: 'snow', big: 1.5, w: 1.9, sign: 3.4 },
     },
-    { p: 'in_c103_4_scales', at: [2.35, 0, -2.5], deg: 20 },
-    { p: 'in_c103_4_pigeon', at: [-1.9, 0, -2.2], deg: 35 },
+    { p: 'in_c103_4_catch', at: [0, 0, -2.75], o: { w: 4.6 } },
+    { p: 'in_c103_4_little', at: [-3.75, 0, -0.55], deg: 28 },
+    { p: 'in_c103_4_pigeon', at: [-1.35, 0, -2.0], deg: 35 },
     {
-      p: 'in_table',
-      at: [-3.55, 0, -0.75],
-      o: { w: 1.1, d: 1.1, round: true, laid: 'cake', places: 2, cloth: true, skin: 'tomato' },
+      p: 'in_doormat',
+      at: [0, 0, -4.05],
+      o: { skin: 'marigold', w: 1.5 },
     },
-    { p: 'in_stool', at: [-3.1, 0, -1.65], o: { h: 0.45, kind: 'wood' } },
-    { p: 'in_stool', at: [-4.2, 0, 0.1], o: { h: 0.45, kind: 'wood' } },
   ],
 };
 export default room;

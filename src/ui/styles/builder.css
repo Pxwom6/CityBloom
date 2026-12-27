@@ -940,7 +940,8 @@
 }
 .bld .bld-card {
   display: grid;
-  grid-template-rows: 1fr auto;
+  /* (The card's own width and no more: turned upright and back, Safari kept the pictures as wide as they had been.) */
+  grid-template: 1fr auto / minmax(0, 1fr);
   border-radius: 18px;
   background: var(--bld-paper);
   box-shadow: var(--shadow-md);

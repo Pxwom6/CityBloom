@@ -19,6 +19,7 @@ import {
   v,
   type P2,
 } from '../../../../inside/shapes';
+import { cord, knob } from '../../../kit/shelves/insidePull';
 import {
   around,
   bx,
@@ -69,6 +70,7 @@ export const rim = piece({
       { gloss: 0.2, casts: false },
     );
     if (!o.clasp) return;
+    cord(m, 0.04, -0.62, 0.1, -1.95);
     m.toy(
       {
         name: 'clasp',
@@ -78,6 +80,7 @@ export const rim = piece({
         says: ['Click. Now it’s dark. Click. Now it isn’t.', 'Don’t do that while somebody’s carrying us.'],
       },
       () => {
+        knob(m, 0.04, -0.62, -1.95);
         for (const s of [-1, 1])
           m.move({ k: 'open', axis: [0, 0, 1], at: [s * 0.32, 0, -0.1], by: s * 0.7, time: 0.3 }, () => {
             m.part(

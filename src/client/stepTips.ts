@@ -1,6 +1,6 @@
 import type { Game } from '../game';
 import type { Tip } from './tutorial';
-import { mayWalk, walkDown, walkTarget } from './wayDown';
+import { mayWalk, walkButton, walkDown, walkTarget } from './wayDown';
 import { noEntry } from './entry';
 import { openCityPart } from './cityPart';
 
@@ -20,7 +20,7 @@ const aDoor = (g: Game): boolean => {
 };
 
 /** A friend plays in this city with us now. */
-const mateHere = (g: Game): boolean =>
+export const mateHere = (g: Game): boolean =>
   !!g.net?.session.players.some((p) => p.id !== g.net!.session.you && p.online && !p.joining);
 
 export const STEP_TIPS: Tip[] = [
@@ -47,9 +47,8 @@ export const STEP_TIPS: Tip[] = [
     target: walkTarget,
     when: (g) =>
       g.settings?.streetCard === false &&
-      mayWalk(g) &&
-      g.canGoDown &&
-      !g.overlay.active &&
+      // (Its button there to be tapped: laying out a park brings the view down low too.)
+      walkButton(g) &&
       g.renderer.controller.goal.distance < LOW,
     done: (g) => g.settings.streetCard,
     go: { label: 'Go down', run: (g) => void walkDown(g) },

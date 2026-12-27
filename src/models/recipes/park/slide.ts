@@ -11,7 +11,7 @@ const recipe: Recipe = {
   paint: FAIR,
   pieces: [
     { p: 'ground', at: [0, 0, 0], o: { w: 12, d: 12, of: 'paving' } },
-    { p: 'park_slide', at: [0, 0.05, 0], o: { h: 9.5 } },
+    { p: 'park_slide', at: [0, 0, 0], o: { h: 9.5 } },
   ],
 };
 export default recipe;

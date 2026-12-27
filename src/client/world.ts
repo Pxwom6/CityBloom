@@ -35,6 +35,7 @@ import type { GameOptions } from '../sim/state';
 import type { BattleFrame } from '../sim/battle/types';
 import { GRID_CELL, GRID_RES, HEIGHT_RES, HEIGHT_STEP, MAP_SIZE, SHORE_HEIGHT } from '../data/world';
 import { DrawnGround, FINE_SHORE } from './drawnGround';
+import { LandBeyond } from './landBeyond';
 import { drawnFoot, drawnSeat } from './lotGround';
 
 type Listener = () => void;
@@ -148,14 +149,21 @@ export class ClientWorld {
     return this.gen.params.land?.kind;
   }
 
-  constructor(snap: Snapshot) {
+  /** The country round the map, which the page may have begun on before the city was here. */
+  readonly beyond: LandBeyond;
+
+  constructor(snap: Snapshot, begun?: LandBeyond | null) {
     this.options = snap.options;
-    this.gen = new TerrainGen(snap.terrainParams);
+    this.beyond = begun?.isOf(snap.terrainParams)
+      ? begun.want()
+      : new LandBeyond(new TerrainGen(snap.terrainParams));
+    // (The one generator for both: the browser is twice as slow at two that hold their numbers differently.)
+    this.gen = this.beyond.gen;
     this.heights = snap.heights;
     const land = this.gen.params.land?.kind;
     this.ground = new DrawnGround(
       this.heights,
-      (x, z) => this.heightAt(x, z),
+      (x, z, k) => this.heightAt(x, z, k),
       land ? FINE_SHORE.reach[land] : 0,
     );
     this.terrainDelta = snap.terrainDelta ?? new Float32Array(snap.heights.length);
@@ -651,10 +659,10 @@ export class ClientWorld {
     this.emit('net');
   }
 
-  /** Terrain height anywhere: the sim grid inside the map, the generator outside. */
-  heightAt(x: number, z: number): number {
+  /** Terrain height anywhere: the sim grid inside the map, the generator outside (`k`: a point of the scenery's grid). */
+  heightAt(x: number, z: number, k?: number): number {
     if (x >= 0 && z >= 0 && x <= MAP_SIZE && z <= MAP_SIZE) return sampleHeights(this.heights, x, z);
-    const g = this.gen.height(x, z);
+    const g = k === undefined ? this.gen.height(x, z) : this.beyond.height(k);
     const { custom, land } = this.gen.params;
     if (!custom && land?.kind !== 'islands') return g;
     // A custom map (M24): what the player changed at its edge carries on outward, less and less, over the

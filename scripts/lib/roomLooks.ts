@@ -1,4 +1,5 @@
 import type { Part } from '../../src/inside/maker';
+import { soles } from '../../src/inside/hand';
 import { Goings, moves, type Mat } from '../../src/inside/motion';
 import type { Built } from '../../src/inside/recipe';
 
@@ -148,4 +149,69 @@ export function change(b: Built, toy: number): { moved: number; lit: number } {
     });
   }
   return { moved, lit };
+}
+
+/** How the game looks into a room when it is opened, however it is turned: down so steeply (radians), from so far (m). */
+const LOOK = { tilt: 0.62, far: 17, y: 0.7 };
+
+/**
+ * The mats of what takes two that can't be seen from where the room is looked at when it opens, for something stands
+ * before them: each toy's number, how much of its mat is hidden (0 to 1), and the piece that hides most of it.
+ */
+export function hiddenMats(b: Built): { toy: number; hidden: number; by: number }[] {
+  const mats = b.toys.flatMap((t, i) => (t.pair && t.tread ? [i] : []));
+  if (!mats.length) return [];
+  // (What isn't there until it is wanted hides nothing, and nor do the mats and what they work.)
+  const comes = (i: number): boolean => {
+    for (let k = i; k >= 0; k = b.movers[k]!.on) {
+      const { m } = b.movers[k]!;
+      if (m.k === 'show' || (m.k === 'flicker' && m.by === 0)) return true;
+    }
+    return false;
+  };
+  const parts = b.parts.filter((p) => p.of >= 0 && !p.clear && !mats.includes(p.toy) && !comes(p.mover));
+  const flat = Math.cos(LOOK.tilt) * LOOK.far;
+  const eye = [-Math.sin(b.yaw) * flat, LOOK.y + Math.sin(LOOK.tilt) * LOOK.far, -Math.cos(b.yaw) * flat];
+  /** The piece between a spot and the eye, or none. */
+  const before = (q: readonly number[]): number | null => {
+    const [dx, dy, dz] = [eye[0]! - q[0]!, eye[1]! - q[1]!, eye[2]! - q[2]!];
+    for (const { t, of } of parts)
+      for (let j = 0; j < t.length; j += 9) {
+        const [ax, ay, az] = [t[j]!, t[j + 1]!, t[j + 2]!];
+        const [ux, uy, uz] = [t[j + 3]! - ax, t[j + 4]! - ay, t[j + 5]! - az];
+        const [wx, wy, wz] = [t[j + 6]! - ax, t[j + 7]! - ay, t[j + 8]! - az];
+        const [px, py, pz] = [dy * wz - dz * wy, dz * wx - dx * wz, dx * wy - dy * wx];
+        const det = ux * px + uy * py + uz * pz;
+        if (Math.abs(det) < 1e-12) continue;
+        const [sx, sy, sz] = [q[0]! - ax, q[1]! - ay, q[2]! - az];
+        const k = (sx * px + sy * py + sz * pz) / det;
+        if (k < 0 || k > 1) continue;
+        const [rx, ry, rz] = [sy * uz - sz * uy, sz * ux - sx * uz, sx * uy - sy * ux];
+        const l = (dx * rx + dy * ry + dz * rz) / det;
+        if (l < 0 || k + l > 1) continue;
+        const far = (wx * rx + wy * ry + wz * rz) / det;
+        if (far > 0.0005 && far < 1) return of;
+      }
+    return null;
+  };
+  return mats.map((toy) => {
+    const { min, max } = soles(b.toys[toy]!)[0]!;
+    const [x, y, z, r] = [
+      (min[0] + max[0]) / 2,
+      max[1] + 0.02,
+      (min[2] + max[2]) / 2,
+      (max[0] - min[0]) * 0.35,
+    ];
+    // Its middle, and eight spots round it.
+    const by = new Map<number, number>();
+    let hidden = 0;
+    for (let i = -1; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      const of = before(i < 0 ? [x, y, z] : [x + Math.cos(a) * r, y, z + Math.sin(a) * r]);
+      if (of === null) continue;
+      hidden += 1 / 9;
+      by.set(of, (by.get(of) ?? 0) + 1);
+    }
+    return { toy, hidden, by: [...by].sort((p, q) => q[1] - p[1])[0]?.[0] ?? -1 };
+  });
 }

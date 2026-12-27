@@ -808,8 +808,9 @@ const room: RoomRecipe = {
       o: { w: 1.5, l: 1.9, quilt: 'tomato', pattern: 'patch', head: 'bars', skin: 'gunmetal' },
     },
     { nook: 'bed', wall: ['right', 1.1] },
-    { nook: 'fond', at: [0.1, 0, -1.75], deg: -30 },
+    { nook: 'fond', at: [-2.95, 0, -2.4], deg: -70 },
     { p: 'in_doormat', at: [-1.6, 0, -2.6], o: { skin: 'pine' } },
+    { nook: 'two', at: [0.1, 0, -1.35] },
   ],
 };
 export default room;

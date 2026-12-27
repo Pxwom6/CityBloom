@@ -259,6 +259,7 @@ const CHECKS: Record<CommandType, Check> = {
       : BAD;
   },
   setDisasters: (c) => (isBool(c.on) ? { type: 'setDisasters', on: c.on } : BAD),
+  setWalk: (c) => (isBool(c.on) ? { type: 'setWalk', on: c.on } : BAD),
   layBread: (c) => {
     const at = vec(c.at);
     return at ? { type: 'layBread', at } : BAD;

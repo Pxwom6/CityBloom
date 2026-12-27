@@ -282,7 +282,7 @@ function Place({ to, wide }: { to: MenuSub; wide?: boolean }) {
       </span>
       <span class="mm-place-text">
         <strong>{p.title}</strong>
-        <small>{wide ? 'Build a town of your own' : p.note}</small>
+        <small>{wide ? 'Build a town, then walk its streets' : p.note}</small>
       </span>
     </button>
   );
@@ -511,7 +511,7 @@ export function MainMenu() {
       <ReportsNotice then={fresh && !sub && game.install.apart ? <ApartNotice /> : null} />
       {!sub && <ChallengeMenuCard />}
       <footer class="mm-foot" data-testid="shell-foot">
-        <InstallSteps open={installing} />
+        <InstallSteps open={installing} close={() => setInstalling(false)} />
         <div class="mm-dock">
           <div>
             <button data-testid="main-settings" onClick={() => game.openScreen('settings')}>
@@ -584,7 +584,8 @@ function ApartNotice() {
 /** Safari's steps to install, which it can't offer from a page. */
 const INSTALL_STEPS = {
   'mac-safari': 'In Safari’s menu bar, choose File → Add to Dock.',
-  ios: 'Tap Share, then Add to Home Screen.',
+  // (Safari's own bar has had Share behind its three dots since iOS 26, unless its owner chose another bar.)
+  ios: 'Tap Share (it may be behind •••), then Add to Home Screen.',
 } as const;
 
 /**
@@ -609,9 +610,21 @@ function InstallButton(p: { open: boolean; setOpen: (v: boolean) => void }) {
   );
 }
 
-/** Safari's steps, over the bar while its Install button is pressed. */
-function InstallSteps(p: { open: boolean }) {
+/**
+ * Safari's steps, over the bar while its Install button is pressed. The next press anywhere puts them away: they stood
+ * over the notice under them, and its OK was pressed in vain.
+ */
+function InstallSteps(p: { open: boolean; close: () => void }) {
   const way = useGame().install.way;
+  const close = useRef(p.close);
+  close.current = p.close;
+  useEffect(() => {
+    if (!p.open) return;
+    const away = (e: PointerEvent) =>
+      (e.target as Element | null)?.closest?.('[data-testid="main-install"]') || close.current();
+    window.addEventListener('pointerdown', away, true);
+    return () => window.removeEventListener('pointerdown', away, true);
+  }, [p.open]);
   if (!way || way === 'prompt' || !p.open) return null;
   return (
     <p class="mm-install-note" data-testid="install-note" role="status">

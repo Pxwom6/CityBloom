@@ -146,7 +146,8 @@ export const PARK_THING: ReadonlyMap<string, ParkInfo> = new Map(PARK_INFO.map((
 export const PARK_GATE = { w: 16, d: 4, top: 12 } as const;
 
 export const PARK = {
-  unlockPopulation: 5_000,
+  /** The tutorial’s last step: whoever gets that far has a treat to build. */
+  unlockPopulation: 1_000,
   /** The gate, its first field and the path in; and what they cost a month. */
   cost: 12_000,
   upkeep: 90,

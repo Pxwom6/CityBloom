@@ -45,8 +45,11 @@ export interface Party {
 }
 
 export interface CompanyEar {
-  /** Somebody else has set this going, or off. */
-  toy(i: number, on: boolean): void;
+  /**
+   * Somebody else has set this going, or off, `ago` seconds since. `nth`: so many others before it, all told of in one word
+   * (whoever runs over the keys of a piano is quicker than words are).
+   */
+  toy(i: number, on: boolean, ago: number, nth: number): void;
   /** Somebody came in by the door, went out by it, waved. */
   heard(what: 'in' | 'out' | 'wave', id: number): void;
 }
@@ -79,8 +82,6 @@ export class Friend {
   private known: Look | null = null;
   /** Where they are now. */
   at: Pose = { x: 0, y: 0, z: 0, heading: 0, speed: 0, doing: 'stand' };
-  /** Things in the floor they stand on. */
-  readonly on = new Set<number>();
 
   constructor(
     readonly of: FriendHere,
@@ -234,7 +235,7 @@ export class Company {
       if (m.r![8] !== AWAY) this.ear.heard('in', f.id);
     }
     if (one.hear(m as StreetPlace & { r: RoomSpot }, at)) this.ear.heard('wave', f.id);
-    if (m.y) for (const { i, on } of this.box.hear(m.y, at)) this.ear.toy(i, on);
+    if (m.y) this.box.hear(m.y, at).forEach(({ i, on, ago }, nth) => this.ear.toy(i, on, ago, nth));
   }
 
   /** Back up in the city, or gone from it. */

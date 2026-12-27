@@ -917,6 +917,9 @@ export const SPECIALISATION = {
   techLandValue: 0.3,
 };
 
+/** A town this big wants its services: smaller, a missing one is only mentioned. */
+export const SERVICES_WANTED = 150;
+
 /** Incident and service tuning (in ticks; see DESIGN §3.7 on vehicle time). */
 export const SERVICES = {
   /** Coverage is full within this share of the range, fading to zero at the range. */

@@ -4,14 +4,14 @@ import {
   Group,
   NeutralToneMapping,
   NoToneMapping,
-  type Object3D,
+  Object3D,
   PCFShadowMap,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
   Vector2,
   Vector3,
-  WebGLRenderer,
+  type WebGLRenderer,
   WebGLRenderTarget,
 } from 'three';
 import type { ClientWorld } from '../client/world';
@@ -36,6 +36,7 @@ import { ZoneRenderer } from './zones';
 import { GhostRenderer } from './ghost';
 import { BuildingRenderer, buildingYaw } from './buildings';
 import { atRest } from './atRest';
+import type { Drawn } from './shaders';
 import { SPARE, View } from './lodChunks';
 import { BState } from '../sim/world/buildings';
 import type { Looks } from './buildingLooks';
@@ -185,8 +186,10 @@ export interface StreetLook {
 }
 
 export class GameRenderer {
-  readonly renderer: WebGLRenderer;
+  readonly canvas: HTMLCanvasElement;
   readonly scene = new Scene();
+  /** Somewhere else that the camera is in, drawn in place of the city: the inside of a haunted house (src/seat). */
+  stage: Scene | null = null;
   readonly camera = new PerspectiveCamera(45, 1, 1, 14000);
   readonly controller: CameraController;
   readonly lighting: Lighting;
@@ -289,12 +292,13 @@ export class GameRenderer {
    * come last, with `raise`, so that the kit's are made by the workers underneath it.
    */
   constructor(
-    readonly canvas: HTMLCanvasElement,
+    /** three's own, on the page's canvas (`takeChip`). */
+    readonly renderer: WebGLRenderer,
     readonly world: ClientWorld,
     /** The looks its buildings wear, when they are chosen already (the page brings their models first). */
     looks?: Looks,
   ) {
-    this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    const canvas = (this.canvas = renderer.domElement);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.outputColorSpace = SRGBColorSpace;
     // Neutral keeps a toy's colours true (ACES took brick to near black in shade; M26).
@@ -304,6 +308,17 @@ export class GameRenderer {
     // PCF is soft-filtered in this three.js (PCFSoftShadowMap is deprecated and falls back to it).
     this.renderer.shadowMap.type = PCFShadowMap;
     this.renderer.info.autoReset = false;
+    // (Asked for shaders ahead of their picture, three throws where the chip is taken away just then: a city never opened
+    // for it. They are made when it has come back.)
+    const compile = this.renderer.compile.bind(this.renderer);
+    this.renderer.compile = (...of) => {
+      try {
+        if (!this.gone) return compile(...of);
+      } catch (e) {
+        if (!this.gone) throw e;
+      }
+      return new Set();
+    };
 
     this.lighting = new Lighting(this.scene);
     // Seasons and weather (M22): shared uniforms for the ground, roads, buildings and trees.
@@ -604,6 +619,7 @@ export class GameRenderer {
     canvas.addEventListener('webglcontextlost', () => (this.blind = true));
     canvas.addEventListener('webglcontextrestored', () => {
       this.blind = false;
+      this.asked.clear();
       this.redrawReleased();
     });
   }
@@ -617,6 +633,10 @@ export class GameRenderer {
 
   /** The GPU's context has been taken away, and nothing can be drawn until it is given back. */
   blind = false;
+  /** The same at once, before the page has been told. */
+  private get gone(): boolean {
+    return this.renderer.getContext().isContextLost();
+  }
 
   /** Times the GPU's context came back (M49; tests). */
   contextRestores = 0;
@@ -1115,6 +1135,27 @@ export class GameRenderer {
     turns.tell();
   }
 
+  /**
+   * The shaders the first picture is drawn with, asked for together while the city's blocks are put together. three
+   * asks for one, holds the page still until the chip has it, and only then asks for the next, 25 times over.
+   */
+  private readonly asked = new Set<string>();
+  askForShaders(): void {
+    const list: Drawn[] = [];
+    this.scene.traverseVisible((o: Drawn) => {
+      // (What has no shape yet, or none of it to show, is asked for when it has.)
+      const g = o.geometry;
+      if (!g?.attributes.position || !g.drawRange.count || !o.material || o.count === 0) return;
+      const kind = [...[o.material].flat().map((m) => m.uuid), !!o.isInstancedMesh, !!o.instanceColor].join();
+      if (this.asked.has(kind)) return;
+      this.asked.add(kind);
+      list.push(o);
+    });
+    const all = new Object3D();
+    all.traverse = (fn) => list.forEach(fn);
+    this.renderer.compile(all, this.camera, this.scene);
+  }
+
   frame(dt: number): void {
     this.time += dt;
     const p = this.photo;
@@ -1286,7 +1327,9 @@ export class GameRenderer {
     this.trees.updateLod(this.camera.position.x, this.camera.position.y, this.camera.position.z);
     this.water.update(this.time);
     this.water.setLight(l, this.weather.overcast, pxPerMetre);
-    if (this.resting) return;
+    if (this.resting || this.gone) return;
+    // (The first picture: what has come into it since.)
+    if (!this.lastStats.calls) this.askForShaders();
 
     this.renderer.info.reset();
     // Photo mode draws through its lens when it has anything to do.
@@ -1294,11 +1337,15 @@ export class GameRenderer {
     // Occlusion where things meet, strong close up and gone by the whole-city view; its reach
     // grows with the view. Glow at night.
     const d = this.controller.current.distance;
+    // (In a haunted house, say: as dark in there at noon as at midnight.)
+    const { stage } = this;
+    const scene = stage ?? this.scene;
+    if (stage) this.renderer.toneMappingExposure = 1;
     const post = {
       ao: 1 - Math.min(1, Math.max(0, (d / this.post.settings.aoFar - 0.42) / 0.58)),
       aoRadius: Math.min(7, Math.max(1.4, d * 0.012)),
       // Stronger from far off, where a lit window is a pixel and the glow is what makes it twinkle.
-      glow: l.night * (1 + 0.8 * Math.min(1, Math.max(0, (d - 500) / 1500))),
+      glow: stage ? 0 : l.night * (1 + 0.8 * Math.min(1, Math.max(0, (d - 500) / 1500))),
       fog,
     };
     // Through the post pipeline only when an effect is on now; otherwise straight to the screen,
@@ -1311,12 +1358,12 @@ export class GameRenderer {
         this.lensInput?.dispose();
         this.lensInput = new WebGLRenderTarget(size.x, size.y, { depthBuffer: false });
       }
-      this.post.render(this.renderer, this.scene, this.camera, post, this.lensInput);
+      this.post.render(this.renderer, scene, this.camera, post, this.lensInput);
       this.lens.renderFrom(this.renderer, this.lensInput.texture, this.post.depth!, this.camera, p, true);
-    } else if (occlusion) this.post.render(this.renderer, this.scene, this.camera, post);
+    } else if (occlusion) this.post.render(this.renderer, scene, this.camera, post);
     else {
       this.renderer.setRenderTarget(null);
-      this.renderer.render(this.scene, this.camera);
+      this.renderer.render(scene, this.camera);
       // Glow alone (night, from far off): laid over the finished screen.
       if (glow) this.post.glowOver(this.renderer, post.glow);
     }

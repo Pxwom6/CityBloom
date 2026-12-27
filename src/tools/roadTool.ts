@@ -33,6 +33,9 @@ function doomedOf(info: unknown): number[] {
   return (info as { demolished?: number[] } | undefined)?.demolished ?? [];
 }
 
+/** From how far off (px) a finger that comes down by the end of the highway means it: half a fingertip, and a little. */
+const WAY_IN_PX = 28;
+
 const articled = (name: string) =>
   /^[aeiou]/i.test(name) ? `an ${name.toLowerCase()}` : `a ${name.toLowerCase()}`;
 
@@ -127,7 +130,10 @@ export class RoadTool implements Tool {
   private dragging = false;
   private downAt: { x: number; y: number } | null = null;
   /** A press waiting to become a click (P3): done when the button comes up near where it went down. */
-  private click: { x: number; y: number; run: () => void } | null = null;
+  private click: { x: number; y: number; ground: Vec2; run: (at: Vec2) => void; slides: boolean } | null =
+    null;
+  /** By touch: a road was let go and its question waits for the city's word on it. */
+  private asking = false;
   private freePath: Vec2[] = [];
   /**
    * Where a free-form road would end if let go now, snapped as it will be (PR #14 review): the ghost
@@ -202,6 +208,7 @@ export class RoadTool implements Tool {
   private abandon(): void {
     this.epoch++;
     this.queued = null;
+    this.asking = false;
     // A press that was about to become a click (P3) must not fire after Escape. Not in `reset()`: a
     // road built while the next press is down must not eat that click.
     this.click = null;
@@ -292,7 +299,7 @@ export class RoadTool implements Tool {
    */
   private snap(p: Vec2, from: SnapResult | null, arriving: Vec2 | null = null): SnapResult {
     if (this.loose) return { x: p.x, z: p.z, kind: 'free' };
-    return snapPoint(this.game.world.net, p, {
+    const at = snapPoint(this.game.world.net, p, {
       from,
       grid: this.grid,
       scale: this.snapScale(),
@@ -300,6 +307,25 @@ export class RoadTool implements Tool {
       near: ROAD_TYPES[this.type].access,
       arriving,
     });
+    return this.wayIn(p, from, at) ?? at;
+  }
+
+  /**
+   * By touch, the end of the highway while no road leaves from it, for a finger that comes down as near it as fingers
+   * do: every other loose end is joined from that far (`snapPoint`'s `near`), and this one, where each town's first
+   * road begins, wanted hitting to seven pixels. (Behind it "roads join the regional highway only where it ends",
+   * beside it a road that joins nothing: and the tutorial waited for one that does.)
+   */
+  private wayIn(p: Vec2, from: SnapResult | null, at: SnapResult): SnapResult | null {
+    const { net, netState, highway } = this.game.world;
+    if (this.game.pointerType !== 'touch' || isRail(this.type)) return null;
+    if (at.kind === 'node' || at.kind === 'segment' || from?.node === highway.connect) return null;
+    const end = netState.nodes.get(highway.connect);
+    if (!end || net.segmentsAt(end.id).length !== 1) return null;
+    const c = this.game.renderer.controller;
+    const [a, b] = [c.groundToScreen(p.x, p.z), c.groundToScreen(end.x, end.z)];
+    if (Math.hypot(a.x - b.x, a.y - b.y) > WAY_IN_PX) return null;
+    return { x: end.x, z: end.z, kind: 'node', node: end.id };
   }
 
   /** Command for the current geometry, or null if there is nothing to build yet. */
@@ -749,7 +775,9 @@ export class RoadTool implements Tool {
     const touch = this.game.pointerType === 'touch';
     // (In a shared city the road stands at the press: what the sim said within the last second will do.)
     const { client, net } = this.game;
+    if (touch) this.asking = true;
     const pre = (net && client.justLooked(cmd, 1000)) || (await client.preview(cmd));
+    if (epoch === this.epoch) this.asking = false;
     const ids = pre.ok ? doomedOf(pre.info) : [];
     const cost = pre.ok ? pre.cost : 0;
     // Nothing to demolish (and nothing to pay by touch): built as clicked, even if Escape came
@@ -765,6 +793,15 @@ export class RoadTool implements Tool {
           ? 'This roundabout'
           : 'This road';
     const price = '$' + cost.toLocaleString('en-US');
+    // (Its label said so while the finger was down, in orange, and went with the finger: a first road that missed the
+    // highway asked for its price and nothing else.)
+    const link = pre.ok ? (pre.info as { link?: string } | undefined)?.link : undefined;
+    const misses =
+      link === 'none'
+        ? `${what} doesn’t join any other yet. It costs ${price}.`
+        : link === 'island'
+          ? `${what} doesn’t reach the highway yet. It costs ${price}.`
+          : null;
     const undoWith = touch ? 'the undo arrow' : modKey('Z');
     this.showDoomed(ids);
     this.game.setHint(null);
@@ -772,7 +809,7 @@ export class RoadTool implements Tool {
       ...this.pointer,
       text: n
         ? `${what} demolishes ${n} building${n === 1 ? '' : 's'} beside it${touch ? ' and costs ' + price : ''}. Undo (${undoWith}) brings ${n === 1 ? 'it' : 'them'} back.`
-        : `${what} costs ${price}.`,
+        : (misses ?? `${what} costs ${price}.`),
       yes: cmd.type === 'upgradeRoad' ? 'Change it' : 'Build it',
       no: n ? (n === 1 ? 'Keep it' : 'Keep them') : 'Cancel',
       danger: n > 0,
@@ -985,11 +1022,13 @@ export class RoadTool implements Tool {
   pointerDown(p: ToolPointer): void {
     if (p.button !== 0 || !p.ground) return;
     this.loose = p.alt;
-    // A click elsewhere on the map while asking keeps the buildings (P2).
+    // A click elsewhere on the map while asking keeps the buildings (P2). (Not one that was on its way before the
+    // question could be read: on a slow phone the finger is back by then, to draw the road again.)
     if (this.game.question) {
-      this.game.answer(false);
+      if (!this.game.unread) this.game.answer(false);
       return;
     }
+    if (this.asking) return;
     this.pointer = { x: p.clientX, y: p.clientY };
     this.downAt = { x: p.clientX, y: p.clientY };
     this.click = null;
@@ -1037,8 +1076,7 @@ export class RoadTool implements Tool {
         this.refresh();
       } else {
         // The bend and the end are clicks: dragged away from, a press is a pan.
-        const ground = { x: p.ground.x, z: p.ground.z };
-        this.onClick(p, () => {
+        this.onPoint(p, (ground) => {
           const bend = !this.control;
           if (bend) {
             // Straight on from the start (or on the grid) where the line shown was; a road near it is no
@@ -1059,8 +1097,7 @@ export class RoadTool implements Tool {
       this.dragging = true;
     } else {
       // Mid-chain a press is a click, not the start of a drag: pulled away from it is a pan (P3).
-      const ground = { x: p.ground.x, z: p.ground.z };
-      this.onClick(p, () => {
+      this.onPoint(p, (ground) => {
         this.cursor = this.snap(ground, this.start, this.start);
         void this.commit();
       });
@@ -1072,13 +1109,22 @@ export class RoadTool implements Tool {
    * keeps drag-to-draw for a first press, but anything else a press would do (finish a road, change one
    * already built) waits for the release, so a left-drag meant to pan the map builds nothing (P3).
    */
-  private onClick(p: ToolPointer, run: () => void): void {
-    this.click = { x: p.clientX, y: p.clientY, run };
+  private onClick(p: ToolPointer, run: (at: Vec2) => void, slides = false): void {
+    this.click = { x: p.clientX, y: p.clientY, ground: { x: p.ground!.x, z: p.ground!.z }, run, slides };
+  }
+
+  /**
+   * The next point of a road begun with a click: where the press was. One finger never moves the map here, so it may
+   * also slide to the point, with the road and its price following it: let go there, that is the point. (The start
+   * tapped and the end drawn to, the finger lifted off the price it had been shown, and nothing came.)
+   */
+  private onPoint(p: ToolPointer, run: (at: Vec2) => void): void {
+    this.onClick(p, run, p.type === 'touch');
   }
 
   pointerMove(p: ToolPointer): void {
     // While asking about demolishing, the road stays where it was drawn (P2).
-    if (this.game.question) return;
+    if (this.game.question || this.asking) return;
     this.pointer = { x: p.clientX, y: p.clientY };
     this.loose = p.alt;
     if (!p.ground) return;
@@ -1212,7 +1258,12 @@ export class RoadTool implements Tool {
     const c = this.click;
     this.click = null;
     if (c) {
-      if (Math.hypot(p.clientX - c.x, p.clientY - c.y) <= clickSlop(p.type)) c.run();
+      if (Math.hypot(p.clientX - c.x, p.clientY - c.y) <= clickSlop(p.type)) c.run(c.ground);
+      else if (c.slides) {
+        // (Let go over the sky or the edge of the screen: where the road last followed it to.)
+        const at = p.ground ?? this.cursor;
+        if (at) c.run({ x: at.x, z: at.z });
+      }
       return;
     }
     if (this.tramPaint) {

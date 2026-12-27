@@ -58,7 +58,11 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
     /** What else the room ordered before the page heard of a command. */
     meanwhile: null as (() => void) | null,
     renderer: {
-      controller: { current: { distance: o.distance ?? 400 } },
+      controller: {
+        current: { distance: o.distance ?? 400 },
+        // (Two pixels a metre, as the pointers below.)
+        groundToScreen: (x: number, z: number) => ({ x: (x - c.x) * 2, y: (z - c.z) * 2 }),
+      },
       ghost: {
         showRoad: (pieces: Ghost['pieces'] | null, _type: string, state: string) =>
           void (seen.ghost = pieces && { pieces, state }),
@@ -77,6 +81,8 @@ function rig(o: { distance?: number; touch?: boolean; mode?: RoadMode } = {}) {
     audio: null,
     pointerType: o.touch ? 'touch' : 'mouse',
     question: null as ToolQuestion | null,
+    /** The question has only just come (`Game.unread`). */
+    unread: false,
     ask: (q: ToolQuestion) => void (g.question = q),
     answer(yes: boolean) {
       const q = g.question;
@@ -547,6 +553,135 @@ describe('a double click while a curve is drawn', () => {
     // The next curve's bend is still to come.
     await r.hand.move([300, 200]);
     expect(r.seen.ghost?.pieces[0]?.a).toMatchObject(r.spot([220, 200]));
+  });
+});
+
+describe('the end of the highway, where every town’s first road begins', () => {
+  // (Ten metres off it was refused, or joined nothing: seven pixels, on the screen a phone's tutorial shows.)
+  const near: Spot[] = [
+    [-13, 0],
+    [-9, 9],
+    [0, 13],
+    [6, -12],
+  ];
+
+  it('is taken by a finger that comes down as near it as fingers do', async () => {
+    for (const from of near) {
+      const r = rig({ touch: true });
+      await r.hand.drag(from, [120, 0]);
+      expect(r.seen.toasts, `${from}`).toEqual([]);
+      expect(r.g.question?.text, `${from}`).toMatch(/^This road costs \$[\d,]+\.$/);
+      r.g.answer(true);
+      await r.settle();
+      expect(r.streets(), `${from}`).toEqual(['0,0 120,0']);
+    }
+    // And so is a road drawn towards it.
+    const r = rig({ touch: true });
+    await r.hand.drag([120, 40], [-5, 12]);
+    expect(r.g.question?.text).toMatch(/^This road costs/);
+    r.g.answer(true);
+    await r.settle();
+    expect(r.streets()).toEqual(['120,40 0,0']);
+  });
+
+  it('is no more than another junction once a road leaves from it, nor to a mouse, which sees where it is', async () => {
+    const r = rig({ touch: true });
+    await r.change((sim) => road(sim, [r.spot([0, 0]), r.spot([200, 0])], 'avenue'));
+    await r.hand.press([9, -10]);
+    await r.hand.move([60, -100]);
+    expect(r.seen.ghost?.pieces[0]?.a).not.toMatchObject(r.spot([0, 0]));
+    const m = rig();
+    await m.hand.drag([-13, 0], [120, 0]);
+    expect(m.seen.toasts).toHaveLength(1);
+    expect(m.streets()).toEqual([]);
+  });
+});
+
+describe('what a finger is asked before a road is built', () => {
+  it('says that a road joins nothing, or nothing that reaches the highway, as its label did', async () => {
+    const r = rig({ touch: true });
+    await r.hand.drag([200, 200], [320, 200]);
+    expect(r.g.question?.text).toMatch(/^This road doesn’t join any other yet\. It costs \$[\d,]+\.$/);
+    r.g.answer(true);
+    await r.settle();
+    r.g.tools.use('road');
+    await r.hand.drag([320, 200], [320, 320]);
+    expect(r.g.question?.text).toMatch(/^This road doesn’t reach the highway yet\. It costs \$[\d,]+\.$/);
+    r.g.answer(false);
+    await r.settle();
+    await r.hand.drag([0, 0], [120, 0]);
+    expect(r.g.question?.text).toMatch(/^This road costs \$[\d,]+\.$/);
+  });
+});
+
+describe('a road by finger always comes to its question', () => {
+  const price = /^This road costs \$[\d,]+\.$/;
+
+  it('when its start was tapped and the finger then slid to its end', async () => {
+    const r = rig({ touch: true });
+    await r.hand.click([0, 0]);
+    expect(r.g.question).toBeNull();
+    // (Along the ghost from the start, or up to the end from beside it: the price is shown all the way.)
+    await r.hand.drag([0, 0], [60, 0], [120, 0]);
+    expect(r.g.question?.text).toMatch(price);
+    r.g.answer(true);
+    await r.settle();
+    expect(r.streets()).toEqual(['0,0 120,0']);
+  });
+
+  it('a curve’s bend and end the same', async () => {
+    const r = rig({ touch: true, mode: 'curve' });
+    await r.hand.click([0, 0]);
+    await r.hand.drag([60, 40], [100, 0]);
+    expect(r.g.question).toBeNull();
+    await r.hand.drag([150, 40], [200, 100]);
+    expect(r.g.question?.text).toMatch(price);
+    r.g.answer(true);
+    await r.settle();
+    expect(r.streets()).toEqual(['0,0 200,100']);
+  });
+
+  it('but a mouse’s drag there still moves the map', async () => {
+    const r = rig();
+    await r.hand.click([0, 0]);
+    await r.hand.drag([0, 0], [120, 0]);
+    expect(r.seen.sent).toEqual([]);
+  });
+
+  it('though the city is slow, and the player draws it again or taps elsewhere meanwhile', async () => {
+    for (const again of ['drag', 'tap'] as const) {
+      const r = rig({ touch: true });
+      const preview = r.g.client.preview;
+      const late: (() => void)[] = [];
+      r.g.client.preview = async (cmd) => {
+        await new Promise<void>((on) => late.push(on));
+        return preview(cmd);
+      };
+      await r.hand.drag([0, 0], [120, 0]);
+      if (again === 'drag') await r.hand.drag([0, 0], [120, 0]);
+      else await r.hand.click([300, 80]);
+      r.g.client.preview = preview;
+      for (const on of late) on();
+      await r.settle();
+      await r.settle();
+      expect(r.g.question?.text, again).toMatch(price);
+      r.g.answer(true);
+      await r.settle();
+      expect(r.streets(), again).toEqual(['0,0 120,0']);
+    }
+  });
+
+  it('and one just come isn’t answered by a finger already on its way to try again', async () => {
+    const r = rig({ touch: true });
+    await r.hand.drag([0, 0], [120, 0]);
+    r.g.unread = true;
+    await r.hand.drag([0, 0], [120, 0]);
+    expect(r.g.question?.text).toMatch(price);
+    // Read, and the map pressed elsewhere: no.
+    r.g.unread = false;
+    await r.hand.click([300, 80]);
+    expect(r.g.question).toBeNull();
+    expect(r.streets()).toEqual([]);
   });
 });
 

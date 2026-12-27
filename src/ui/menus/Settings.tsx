@@ -12,6 +12,7 @@ import {
   type Quality,
   type Settings,
 } from '../../client/settings';
+import { walkSwitch } from '../../client/wayDown';
 import { isPhone, type Game } from '../../game';
 import { useGameUpdates } from '../hooks';
 import { Slider } from '../Slider';
@@ -341,7 +342,8 @@ function GameTab({ game }: { game: Game }) {
       setPending({});
   });
   const inCity = game.mode === 'play';
-  const teaches = inCity && game.tutorialHere;
+  const teaches = inCity && game.tutorialMay;
+  const begun = teaches && game.tutorialHere && s.tutorialStep >= 0;
   // Seasons and weather (M22): this city's (unless a scenario sets them), and new ones'.
   const w = { ...cityWeather, ...pending };
   const locked = inCity && game.world.stats.scenario?.status === 'playing';
@@ -360,6 +362,7 @@ function GameTab({ game }: { game: Game }) {
     }
   };
   const sandbox = inCity && game.world.options.sandbox;
+  const walking = walkSwitch(game);
   return (
     <>
       <Section>
@@ -415,6 +418,29 @@ function GameTab({ game }: { game: Game }) {
           />
         </div>
       </Section>
+      {walking && (
+        <Section>
+          <div class="mset-head">
+            <h3>In the street</h3>
+            <span>In this city only</span>
+          </div>
+          <div class="mset-group">
+            <Toggle
+              icon={IconWalk}
+              on={game.stepInside}
+              testid="set-walk"
+              label="Step inside"
+              hint={
+                walking === 'hosts'
+                  ? 'Walk, drive and go indoors as a person. The host chooses'
+                  : 'Walk, drive and go indoors as a person'
+              }
+              disabled={walking === 'hosts'}
+              set={(on) => game.setStepInside(on)}
+            />
+          </div>
+        </Section>
+      )}
       <Section title="Saving and recording">
         <div class="mset-group">
           <PickRow
@@ -458,7 +484,7 @@ function GameTab({ game }: { game: Game }) {
         </div>
         {(teaches || s.seenTips.length > 0) && (
           <div class="mset-actions">
-            {teaches && s.tutorialStep >= 0 && s.tutorialAway && (
+            {begun && s.tutorialAway && (
               <button
                 class="mbtn small"
                 data-testid="continue-tutorial"
@@ -481,7 +507,7 @@ function GameTab({ game }: { game: Game }) {
                 }}
               >
                 <IconBook />
-                <span>{s.tutorialStep >= 0 ? 'Start the tutorial again' : 'Start the tutorial'}</span>
+                <span>{begun ? 'Start the tutorial again' : 'Start the tutorial'}</span>
               </button>
             )}
             {s.seenTips.length > 0 && (

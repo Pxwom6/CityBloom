@@ -28,6 +28,149 @@ nooks enough that nobody notices.
 - **Triangles:** 15,000 to 22,000 is a full room. Pipes and lathes are what cost: 5 to 8 sides will do for anything thinner than an arm.
 - **To borrow** in `homes/_small.ts`: `bedding`, `cloth`, `hat`, `bird`, `mouse`, `curled` (a cat asleep), `lantern`, `flower`, `hull`.
 
+## Learnt from the ten that were made again
+
+The makers named their weakest ten, and those were looked at beside ten good ones (`R013-3`, `R022`, `R023`, `C022-2`,
+`C121`, `C122-3`, `C211-2`, `C222-4`, `I023-4` and `airport`). What the good ones had and they hadn't: a joke of their own
+that *does* something, a thing to do together, one colour soaked through floor and walls, and somebody small living
+there. Pictures: `docs/screenshots/rooms-better/`.
+
+| Room | What it lacked | What it has now |
+| --- | --- | --- |
+| R102-2 | a hero: it was a tidy room with a nest in it | Kevin, who won't be moved off his egg |
+| C103-4 | somebody of its own: four shelves and a wheel | a night market, and the mice's market on a table in it |
+| R211-2 | anything for two | table tennis, and gnomes who follow the ball |
+| R222-2 | colour, and a strong man in the strong man's flat | Bruno the bear, and a barbell that takes two to lift |
+| R222-4 | anybody in the pool | Gerald the hippo, who is the plug, and a duck race for two |
+| C203-3 | something in the parcels | a cardboard rocket, and boxes to hide in that make you a cat |
+| C202-2 | colour: cream on cream | one glass of milk with two straws, and Buttercup's field |
+| C212 | anything that could be played: charts to look at | six pedals that send six hills up, a note each |
+| R113 | its own joke, which was too small to see | a river of street, a troll of a size, a fishing match |
+| R112-2 | contrast: white cups on white | tea for a floor, a mouse in the teapot, half a cat a saucer |
+
+Then every room was marked (below), and the ten lowest made again as well (`second-ten.jpg`):
+
+| Room | What it lacked | What it has now |
+| --- | --- | --- |
+| R001 | anything of its own: a tidy cottage | a wolf in Grandma's bed who has only come for the cake; three little houses, and it takes a huff *and* a puff |
+| R003-2 | anybody living in the pile | a band on every floor, and a cockerel on top who gets up at five |
+| R013 | the sea | the lighthouse in its own harbour: a red light, a green one, and the ship comes home between them |
+| R022-3 | something in it that isn't white | a floor that is a picture as well, and a clean canvas where yellow and blue make a frog |
+| R123 | a second flamingo | two, and half a heart each; a genie who was in the bath |
+| R202 | sea, by a seaside | a beach with a tide that comes when it is rung for, and a sandcastle it takes two buckets to finish |
+| R202-3 | somebody the right height for it | a giraffe who drinks the bath, and takes hoops round his neck |
+| R202-4 | a book to look into | a pop-up book for two: she does the tea, the dragon does the toast |
+| R221-2 | a middle | the enormous turnip, a rope each, and Uncle Mole, who had it for a ceiling |
+| R223 | anything that turned | a merry-go-round with two minds, which stands still at last when you both have a go |
+
+And the next two on the list, while the shelf below was being filled (`for-two.jpg`, at the bottom):
+
+| Room | What it lacked | What it has now |
+| --- | --- | --- |
+| R122 | a garden that had got anywhere: leaves round the edge of a cream room | grass for a floor, a flower bed (it is what it says, and it shuts), a sloth and a banana, and a bean that two cans of water bring up through the ceiling, and a neighbour down |
+| R203-6 | a reason for the pigeon | the pigeon post: a wall of pigeonholes with one goose in it, a parcel that walks, and a rowing boat that flies when both threes of pigeons are whistled for |
+
+- **Change the floor first.** All but one had a pale floor. A dark or a strong one did more than any piece of furniture.
+- **A pun is not a toy.** Bar charts are funny once; bar charts that toss the accountants are funny every time.
+- **Two halves that make a third thing** (`m.pair`) beat two of the same: a huff blows one house down, a puff the other, and it
+  is only together that the pigs come out with a cake. What one does has to be worth it alone, and to say that it wants another.
+- **A mat that is seen to be a mat** (`mat` in `homes/_pair.ts`), in front of what it works and clear of chairs, for a person
+  sitting at the table hides 60 cm of floor behind them.
+- **Leave floor for a finger.** On a phone a tap in the middle of the picture should be a walk as often as a toy: no lamp or bucket
+  between the door and the mats.
+- **An old tale is a room's worth**: the turnip, the three pigs, the frog prince. Everybody knows what comes next, so the joke is
+  what comes instead.
+- **People from straight above are six pixels.** Whatever goes on under a glass floor has to be a third bigger than life.
+
+## A shelf for two
+
+Most homes had nothing for two, and the players are friends who go in together. So there is a shelf of six small toys
+(`src/models/kit/shelves/insideTwo.ts`), and a nook, `two`, that any home may have: a mat each, something that one can do alone,
+and something else that comes only when both are at it. Pictures: `for-two.jpg`.
+
+| Toy | One of you | Both of you | Who it is |
+| --- | --- | --- | --- |
+| Tins and a string | a word goes half way along | it gets there, and whoever was on the line comes out | mouse, parrot, frog |
+| Tug of war | the rope goes your way | nobody wins but the one in the middle, who has the rope and the cup | dog, goose |
+| See-saw | one end down | level at last, and they make a tower on it | ducks, penguins, frogs |
+| Toaster | a slice at a time | a sandwich, with a face, and opinions | cheese, ice cream, mouse |
+| Shadows | half of something on a sheet | the whole of it | crocodile, rabbit, whale |
+| Bubbles | small ones | one as big as a chair, with somebody in it | cat, teddy, penguin |
+
+It is chosen by the *house*, not the design: a dozen designs make nine tenths of a young town's homes, so a toy for each design
+would have been the same one all down the street. The place in the street goes round a ring of seventeen endings (`twoOf` in
+`src/inside/household.ts`): seventeen is prime, so houses one, two, three or four cells wide all get right round it, and the same
+toy never comes twice within four doors. `tests/inside/two.test.ts` walks the streets and counts.
+
+**Twenty-seven rooms have one** (for twenty-nine designs): R001-2, R001-3, R002-2, R002-3, R003-3, R003-4, R012-2, R012-3, R013-2,
+R013-3, R013-4, R101, R101-2, R101-3, R102, R102-3, R103, R103-3, R103-4 (and R201), R111, R111-2 (and R113-2), R112, R113-3,
+R113-4, R203-3, R203-5, R203-7. Their mark for "for two" is a **3** now, whatever the lists below say.
+
+**Two mats that can both be seen.** The family that is always looked at has a small hobby; others have an arcade machine,
+which hid a mat in five of the homes made earlier (a table or a bunk did in two more). `roomcheck` now looks from where the camera stands, with eight
+families in each home, and the hobby, the table or the saucers have moved in R013, R022-3, R112-2, R202-4, R211-2, R222-4 and R223, and
+Buttercup's field a hand in C202-2.
+
+**Left out, and why:** R113, R112-2, R102-2, R001, R003-2, R013 and the others made again have a pair of their own; R103-2 has its
+hopscotch; R002 and R011 have the least floor of any home (a mat would have stood where people walk); R011-2, R012 and R201-2 have
+some 25,000 triangles in them already, of the 26,000 a room may have.
+
+## All of them, marked
+
+All 338 rooms (331, and seven that are lent to a second building) were looked at by day, small, 24 to a sheet, and those that
+came out low once more, larger and in use. Each got three marks from 0 to 3, by one pair of eyes, on 26 December 2026:
+
+- **Colour**: does one hold it together? 0 pale on pale, 1 a wall's worth, 2 it has a colour, 3 you would know it from across the street.
+- **Joke**: is there one that does something? 0 none, 1 it is only looked at, 2 it answers, 3 it answers with something nobody expected.
+- **For two**: 0 nothing, 1 there is enough for two to stand about with, 2 two can have a go at once, 3 it takes two to see all of it.
+
+Where the sums are equal homes come first (players go into homes first), then the lower mark for the joke, then building order.
+By that rule `C102-3` just misses the ten: it is the next shop. What wants doing most is something for two: most rooms have a 0
+or a 1 there, and it is the cheapest mark to raise (`m.pair`).
+
+| Room | | Colour | Joke | For two | Sum | Now | What it wants |
+| --- | --- | :-: | :-: | :-: | :-: | :-: | --- |
+| R001 | Storybook cottage | 1 | 1 | 0 | **2** | 2·3·3 = **8** | a tidy cottage: a fire, a chair and an alarm clock, and nothing of its own |
+| R003-2 | Pile of rooms | 1 | 1 | 0 | **2** | 3·3·3 = **9** | three platforms and a bucket: pale, and nobody lives in it |
+| R123 | Twin-dome flats | 1 | 1 | 0 | **2** | 3·3·2 = **8** | pale marble, a small pool and a flamingo asleep in it |
+| R202-4 | Giant bookshelf | 1 | 1 | 0 | **2** | 3·3·3 = **9** | six books on a wall; the worm in them is hardly to be found |
+| R202 (R212) | Sunroom behind the arches | 1 | 1 | 0 | **2** | 3·3·3 = **9** | a seaside room with cream for sand and no sea |
+| R221-2 | Shuffled garden trays | 1 | 1 | 0 | **2** | 3·3·3 = **9** | a cream floor with a bed at the edge of it, and a teapot |
+| R223 | Slow white twist | 1 | 1 | 0 | **2** | 3·2·3 = **8** | crooked furniture on a pale floor; the top is a hand high |
+| R022-3 | Picture-frame house | 0 | 2 | 0 | **2** | 3·3·3 = **9** | empty for the joke's sake, and the joke is a white cupboard on a white wall |
+| R202-3 | Slab on stilts | 1 | 1 | 1 | **3** | 3·3·2 = **8** | long legs under things: nobody is up there |
+| R013 | Lighthouse keeper’s house | 1 | 2 | 0 | **3** | 3·2·3 = **8** | sand on sand, and seven clocks that are too small to see |
+| R122 | Hanging gardens | 1 | 2 | 0 | **3** | 3·3·3 = **9** | a garden that ought to have eaten the room, and hasn't |
+| R203-6 | Tall gabled house | 1 | 2 | 0 | **3** | 3·3·3 = **9** | beams, and a chimney in the way |
+| C101-2 | Verandah parade | 1 | 2 | 0 | **3** | | brown on oat |
+| C102-3 | Twin-gabled warehouse | 1 | 2 | 0 | **3** | | flat-pack bits on a grey floor, and no picture of what they make |
+| C103-3 | Triple-vaulted store | 1 | 2 | 0 | **3** | | three pale rooms side by side |
+| C211 | Ribbon-windowed office | 1 | 2 | 0 | **3** | | a long desk, seen from behind |
+| C213-4 | Dog-eared tower | 1 | 2 | 0 | **3** | | paper on wood |
+| C222-3 | Sail tower | 1 | 2 | 0 | **3** | | a boat's worth of wood, and no water |
+| grandarch | Museum of Rings | 1 | 2 | 0 | **3** | | rings in glass cases, all of them small |
+| helioarray | Smiling sun farm | 1 | 2 | 0 | **3** | | one sun, and sunshine-coloured everything |
+| nuclear | Cloud-topped cooling towers | 1 | 2 | 0 | **3** | | as clean as it says, which is dull |
+| I013-2 | Water mill | 1 | 2 | 0 | **3** | | a mill that turns three things, all in one brown corner |
+| I013-4 | Strawberry farm | 1 | 2 | 0 | **3** | | a strawberry on mint, and two things to touch |
+| I101 | Pottery | 1 | 2 | 0 | **3** | | a pot on a birch floor |
+| I111-2 | Pencil mill | 1 | 2 | 0 | **3** | | yellow pencils on a pale green floor |
+| I111 | Button works | 1 | 2 | 0 | **3** | | a bath of buttons, off to one side |
+| I203 | Shipyard | 1 | 2 | 0 | **3** | | half a ship on a wooden floor |
+| I212-2 | Toothpaste works | 1 | 2 | 0 | **3** | | a crocodile who should be the room, not a part of it |
+
+**4** (83 rooms): R101 2·1·1, R002 2·2·0, R003-4 2·2·0, R011 2·2·0, R021 1·2·1, R023-2 1·2·1, R101-3 1·2·1, R102-3 2·2·0, R113-3 2·2·0, R121-2 2·2·0, R121 2·2·0, R123-3 2·2·0, R201-2 2·2·0, R202-2 2·2·0, R203-2 1·2·1, R203-3 1·2·1, R203-5 2·2·0, R211 2·2·0, R213-2 1·2·1, R213-5 2·2·0, R213 2·2·0, R221 2·2·0, R223-3 2·2·0, R223-4 2·2·0, R203-4 1·3·0, C013-2 2·2·0, C023 2·2·0, C101 1·2·1, C102-2 2·2·0, C102 1·2·1, C112-3 2·2·0, C113-3 1·2·1, C121-2 1·2·1, C123-4 1·2·1, C203-2 2·2·0, C212-3 1·2·1, C221 1·2·1, C222-2 2·2·0, C222-4 2·2·0, C223-2 1·2·1, C223-4 2·2·0, C022-2 1·3·0, C222 1·3·0, busdepot 1·2·1, conservatory 2·2·0, convention 1·2·1, hospital 1·2·1, landfill 2·2·0, primary 1·2·1, riverpump 1·2·1, station 2·2·0, university 2·2·0, wheel 2·2·0, airport 1·3·0, zoogate 1·3·0, zoosnacks 1·3·0, I001-3 2·2·0, I002 2·2·0, I003-4 2·2·0, I011-3 2·2·0, I021 2·2·0, I101-2 2·2·0, I102-3 2·2·0, I102 1·2·1, I103-2 2·2·0, I103-4 1·2·1, I103-5 2·2·0, I113-4 1·2·1, I222 2·2·0, I012-2 1·3·0, I101-3 1·3·0, I113-3 1·3·0, I202-3 1·3·0, I211-2 1·3·0, I221-2 1·3·0, I222-2 1·3·0, I222-3 1·3·0, atomsilo 2·2·0, barracks 2·2·0, bunker 2·2·0, coastalgun 2·2·0, navalyard 2·2·0, armsfactory 1·3·0.
+
+**5** (104 rooms): R001-2 2·2·1, R001-3 2·2·1, R003-3 2·2·1, R003 3·2·0, R012-3 3·2·0, R012 2·2·1, R023-3 2·2·1, R101-2 2·2·1, R102 3·2·0, R103-3 2·2·1, R111-2 2·2·1, R112 3·2·0, R113-4 3·2·0, R122-2 3·2·0, R203-7 2·2·1, R212-2 2·2·1, R222 3·2·0, R002-2 2·3·0, R111 1·3·1, R122-3 2·3·0, R223-5 2·3·0, C003-2 2·2·1, C003 2·2·1, C011-2 2·2·1, C012-3 3·2·0, C012 2·2·1, C013-3 2·2·1, C021-2 3·2·0, C021 3·2·0, C022-3 3·2·0, C023-3 3·2·0, C103-2 2·2·1, C103 2·2·1, C111-2 2·2·1, C111 2·2·1, C113-2 2·2·1, C122-2 3·2·0, C123-2 2·2·1, C202-4 2·2·1, C221-2 2·2·1, C002-2 1·3·1, C122-3 2·3·0, C123-3 2·3·0, C212-4 2·3·0, C213-2 2·3·0, C213 2·3·0, C223-5 2·3·0, firestation 2·2·1, freighthub 2·2·1, highschool 2·2·1, hotel 3·2·0, park_large 2·2·1, plaza 2·2·1, pump 1·2·2, railfreight 1·2·2, recycling 2·2·1, seaport 2·2·1, skyneedle 3·2·0, solar 2·2·1, techpark 3·2·0, clinic 2·3·0, coal 2·3·0, gas 1·3·1, library 2·3·0, oilwell 1·3·1, outflow 1·3·1, police 1·3·1, septic 2·3·0, wind 2·3·0, works 2·3·0, zookeeper 2·3·0, I001 2·2·1, I003-2 3·2·0, I003 2·2·1, I011-2 2·2·1, I013-3 2·2·1, I113-2 2·2·1, I122-4 3·2·0, I021-2 2·3·0, I022-2 1·3·1, I022-3 2·3·0, I023-3 2·3·0, I102-4 2·3·0, I111-3 2·3·0, I112-2 2·3·0, I112-4 1·3·1, I112 2·3·0, I113 2·3·0, I123-4 2·3·0, I123-5 2·3·0, I202-2 2·3·0, I202 2·3·0, I203-3 2·3·0, I203-4 2·3·0, I211-3 2·3·0, I211 1·3·1, I212 2·3·0, I223-3 2·3·0, militaryhq 3·2·0, shelter 2·2·1, vehicledepot 2·2·1, airfield 2·3·0, militarylab 2·3·0, spyagency 2·3·0.
+
+**6** (69 rooms): R013-3 3·2·1, R123-2 3·2·1, R203 3·2·1, R212-3 2·2·2, R002-3 2·3·1, R012-2 2·3·1, R013-4 2·3·1, R022-2 2·3·1, R023 2·3·1, R103-2 2·3·1, R103-4 2·3·1, R103 3·3·0, R112-3 2·3·1, C013 3·2·1, C112 2·2·2, C201-2 3·2·1, C203-4 3·2·1, C001-2 3·3·0, C001 2·3·1, C002-3 3·3·0, C002 2·3·1, C011 2·3·1, C021-3 2·3·1, C023-2 3·3·0, C112-2 2·3·1, C202-3 2·3·1, C203 2·3·1, C212-2 3·3·0, C213-3 2·3·1, C213-5 2·3·1, gardenexpo 3·2·1, oremine 3·2·1, treatment 3·2·1, clocktower 2·3·1, incinerator 2·3·1, launchsite 2·3·1, stadium 2·3·1, tramdepot 2·3·1, I102-2 2·2·2, I103-3 3·2·1, I112-3 2·2·2, I001-2 3·3·0, I002-2 3·3·0, I002-3 2·3·1, I011-4 2·3·1, I011 3·3·0, I012-3 3·3·0, I023-2 2·3·1, I023-4 2·3·1, I023 2·3·1, I103 2·3·1, I113-5 3·3·0, I121-3 3·3·0, I121 3·3·0, I122-3 3·3·0, I122 2·3·1, I123-3 2·3·1, I123 2·3·1, I201-2 3·3·0, I201 2·3·1, I203-2 3·3·0, I212-3 2·3·1, I213 2·3·1, I223-2 2·3·1, shieldgen 3·2·1, blackouttower 3·3·0, expressgate 3·3·0, interceptor 2·3·1, radar 2·3·1.
+
+**7** (29 rooms): R011-2 3·3·1, R013-2 3·3·1, R021-2 3·3·1, R022 3·3·1, R223-2 3·3·1, C223-3 3·2·2, C223 3·2·2, C003-3 3·3·1, C012-2 3·3·1, C113 3·3·1, C123 2·3·2, C201 2·3·2, C211-2 3·3·1, park_small 2·3·2, I003-3 3·3·1, I012 2·3·2, I013 3·3·1, I022 3·3·1, I121-2 3·3·1, I123-2 3·3·1, I213-2 3·3·1, I213-3 2·3·2, I213-4 2·3·2, I221 2·3·2, I223-4 3·3·1, I223 3·3·1, domeshield 3·3·1, enrichment 3·3·1, provingground 3·3·1.
+
+**8** (9 rooms): R102-2 3·3·2, C022 3·3·2, C113-4 3·3·2, C121 3·3·2, C122 3·3·2, C202 3·3·2, C203-5 3·3·2, I122-2 3·3·2, antiair 3·3·2.
+
+**9** (9 rooms): R112-2 3·3·3, R113 3·3·3, R211-2 3·3·3, R222-2 3·3·3, R222-4 3·3·3, C103-4 3·3·3, C202-2 3·3·3, C203-3 3·3·3, C212 3·3·3.
+
 ## 1. Small houses (`homes/`, 26)
 
 - **R001-2 Sun-hat cottage.** Everything hangs: a hammock instead of a sofa, hats on every wall, a *ceiling fan like a straw brim*. The brim's shade falls through the window in stripes. A crab lives in the *beach bucket*.
@@ -79,7 +222,7 @@ nooks enough that nobody notices.
 - **R113-4 Stair-gable flats.** The wall goes up in steps, and there is something on every one: tulip, clog, cheese, tulip, *cat, tulip, cat*. Black and white floor, a bicycle in the bath.
 - **R121 White crescent.** A curved room, twelve matching chairs along the curve, a tea trolley on *rails*. A *grandfather clock with a real grandfather's hat*. The chandelier has one candle too many.
 - **R121-2 Sugar-cube terrace.** White steps for furniture, blue cushions; a parasol indoors, an octopus in the *washing-up*, a donkey's head at the window who has opinions on the melon.
-- **R122 Hanging gardens.** Leaves have got everywhere: a sofa grown from box hedge, tomatoes on the lampstand. *Find the television* (it is behind the fern). A small waterfall into the sink.
+- **R122 Hanging gardens.** The garden has won: grass, leaves up the walls, a sofa grown from box hedge, a *flower bed that shuts*. *Find the television* (it is behind the fern). A small waterfall into the sink, a *sloth after a banana*, and a bean that wants *two cans of water*.
 - **R122-2 Birdcage flats.** Gold bars for walls, a swing for an armchair, a *mirror with a bell on it*. A canary with its own flat, furnished the same as this one, in a cage on the table.
 - **R122-3 Flatiron flats.** A slice of cake: three walls (`cut`), and the furniture sliced to fit; half a sofa, a wedge of a bath, a dog lying round the corner of the point. *The lift bell.*
 - **R123 Twin-dome flats.** Marble, a small pool in the floor with a *flamingo, asleep standing up*, a gold bath plug on a cushion. Slippers so soft they sink.
@@ -100,7 +243,7 @@ Every one looks down on the town: test them with `--high 0.8`, at dusk.
 - **R203-3 Round stair tower.** Round, with one long shelf that climbs the wall: *a marble run, a toy train and the bread* all go down it. Somebody lives entirely on the landing.
 - **R203-4 Clock crown.** Behind the clock's face: huge hands go past the window backwards, a *pendulum swings through the sitting room*, furniture kept out of its way. Earmuffs for noon.
 - **R203-5 Four white chimneys.** The old control desk is the kitchen: *a lever for toast, a dial for bath water, a red lamp for burnt*. Turbine for a sofa table. Hard hats on the pegs, one for the baby.
-- **R203-6 Tall gabled house.** Right under the ridge: the beams come down to a *swing hung from the highest one*, a chimney through the middle of the room with a *warm brick everybody touches in passing*. A rowing boat for a bed, since it is the same shape. The pigeon outside has a doorbell.
+- **R203-6 Tall gabled house.** The pigeon post, right under the ridge: *pigeonholes up to the roof, and a goose in one*, a *parcel with legs*, a chimney with a *warm brick everybody touches in passing*. A rowing boat that *three pigeons at each end* lift off its stand. The pigeon outside has a doorbell.
 - **R203-7 Rounded terraces.** A cabin on a liner that never sails: round corners, a deck chair with a rug, *shuffleboard down the hall*, a *porthole on the fridge*. The hedge outside is cut into waves, and the cat is on lookout.
 - **R211 Greenhouse on top.** Shares with **R222-3** (winter garden dome). Glass overhead, a hammock between palms, a *tortoise on patrol*, tomatoes given names. A thermometer everyone taps.
 - **R211-2 Corner balconies and a pergola.** Shares with **R213-4**, **R212-4**. Open on two corners: herbs, a grill, a table tennis table that is also the dining table, *the ball still going*. A pigeon with a ring of keys.

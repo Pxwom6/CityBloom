@@ -46,6 +46,30 @@ describe('the kit’s buildings, as the game gets them', () => {
     expect(file.id).toEqual(recipes.map((r) => r.id));
   });
 
+  it('are fitted to their skylines’ budgets without making again what hasn’t changed', () => {
+    // How often each part’s triangles are worked out: a phone makes over three hundred of these on its first visit.
+    class Worked extends Map<GlbPart, [number, number, number, number]> {
+      times = 0;
+      override set(p: GlbPart, n: [number, number, number, number]) {
+        this.times++;
+        return super.set(p, n);
+      }
+    }
+    let [times, parts, most] = [0, 0, 0];
+    for (const [i, { target, skyline }] of built.designs.entries()) {
+      if (i % 8) continue;
+      const tally = new Worked();
+      makeDesign(back[i]!, { ...target, skyline: skyline || undefined, tally });
+      times += tally.times;
+      parts += tally.size;
+      most = Math.max(most, tally.times / tally.size);
+    }
+    expect(parts).toBeGreaterThan(1000);
+    // (All of them again after every change was 3.8 times each, and up to six; now it is 1.1, and up to 1.4.)
+    expect(times / parts).toBeLessThan(1.6);
+    expect(most).toBeLessThan(3);
+  });
+
   for (const [i, r] of recipes.entries()) {
     const { target, skyline, key, made } = built.designs[i]!;
     const info = { ...target, skyline: skyline || undefined };

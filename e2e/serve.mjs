@@ -40,7 +40,8 @@ createServer((req, res) => {
     return send(res, 200, `offline ${offline}`);
   }
   if (offline) return req.socket.destroy();
-  if (url.pathname === '/' || url.pathname === base.slice(0, -1)) {
+  // (Not to itself: whoever follows such a redirect, as Playwright does while it waits, never stops.)
+  if (base !== '/' && (url.pathname === '/' || url.pathname === base.slice(0, -1))) {
     res.writeHead(302, { location: base });
     return res.end();
   }

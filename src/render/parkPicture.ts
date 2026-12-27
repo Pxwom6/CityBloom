@@ -25,7 +25,8 @@ import { Arrays, appendModel } from './modelMerge';
 import { ParkChalk } from './parkChalk';
 import { ParkFolk } from './parkFolk';
 import { ParkGround, ParkMarks } from './parkGround';
-import { byLamps, ParkTrain, WAIT } from './parkTrain';
+import { ParkSign } from './parkSign';
+import { byLamps, flashed, ParkTrain, WAIT } from './parkTrain';
 import type { WeatherUniforms } from './weather';
 
 /** What the park may cost: guests on its paths, and how far off its trains and its people are still drawn (m). */
@@ -83,6 +84,8 @@ export class ParkPicture {
   readonly models = new ParkModels();
   readonly marks: ParkMarks;
   readonly chalk: ParkChalk;
+  /** The way to the rides, for whoever is down there. */
+  private readonly sign: ParkSign;
   /** The coaster the player is on, whose own train is away meanwhile. */
   ridden: number | null = null;
   /** Those that friends ride: their trains are drawn with them. */
@@ -115,7 +118,8 @@ export class ParkPicture {
     this.chalk = new ParkChalk(world);
     this.folk = new ParkFolk(world, this.cost.folk);
     this.group.add(this.chunks.group, this.ground.group, this.folk.crowd.group, this.marks.group);
-    this.group.add(this.chalk.group);
+    this.sign = new ParkSign(world);
+    this.group.add(this.chalk.group, this.sign.group);
     this.models.onCame = () => {
       this.version = -1;
       if (this.held && !this.rough) this.hold(this.held, false, this.picked);
@@ -193,7 +197,8 @@ export class ParkPicture {
       const t = this.item(id);
       if (t) things.push({ ...t, gate: this.world.park?.things.get(id)?.kind === 'gate' });
     }
-    return { things, edge: this.ground.standing.values(), laid: this.ground.laid.values() };
+    const edge = [...this.ground.standing.values(), this.sign.standing];
+    return { things, edge, laid: this.ground.laid.values() };
   }
 
   /** Whatever changed in the park, drawn again. */
@@ -290,8 +295,9 @@ export class ParkPicture {
       this.sync();
     }
     this.ground.light(f.night);
-    byLamps.value = f.night;
+    byLamps.value = Math.max(f.night, flashed.value);
     this.chalk.update(f.camera, f.pxPerMetre);
+    this.sign.update(f.camera.position);
     this.trial?.train.run(f.time - this.trial.from + WAIT * 0.8, true, dt);
     this.time = f.time;
     this.view.from(f.camera);

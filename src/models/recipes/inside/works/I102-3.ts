@@ -159,6 +159,10 @@ export const sofa = piece({
               good(m, 'doughnuts', i),
             );
         });
+        // One has rolled off, and lies on the rim: the first that anybody who isn't sitting down can get at.
+        m.move({ k: 'spin', axis: [0, 1, 0], at: [0, 0, -r * 0.86], rate: 0.5 }, () =>
+          m.at({ at: [0, 0.74, -r * 0.86], scale: 2.1 }, () => good(m, 'doughnuts', 2)),
+        );
       },
     );
     for (const s of [0, 60, 120, 180, 240, 300])

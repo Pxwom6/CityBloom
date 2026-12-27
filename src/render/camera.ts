@@ -35,6 +35,8 @@ const BOUND = 300;
  */
 export const TOUCH = {
   decide: 8,
+  /** As far as a finger wanders (px) and is still tapping, not drawing (`clickSlop`). */
+  tap: 10,
   tilt: 0.004,
   /**
    * How far two fingers must turn (radians, 12 degrees) before the view turns with them: a hand
@@ -42,6 +44,8 @@ export const TOUCH = {
    * the fingers from where they are then (no jump).
    */
   twist: 0.21,
+  /** A finger not heard from for this long (ms) as another comes down alone has gone. */
+  gone: 500,
   /**
    * The glide after a finger lets go of the map while moving (a flick): the speed is read over the
    * last `window` ms, a finger still for `rest` ms before lifting leaves the map where it is, and
@@ -51,6 +55,13 @@ export const TOUCH = {
    */
   glide: { window: 110, rest: 70, tau: 0.32, min: 0.12, max: 5, stop: 0.012, zoomed: 0.04, turned: 0.03 },
 };
+
+/** A finger on the map: where it is, and when it was last heard from. */
+interface Finger {
+  x: number;
+  y: number;
+  t: number;
+}
 
 /** An angle's difference brought into (-pi, pi]. */
 function wrapAngle(a: number): number {
@@ -137,7 +148,7 @@ export class CameraController {
     id: number;
   } | null = null;
   /** Fingers on the map (M49), by pointer id: where each is now. */
-  private touches = new Map<number, { x: number; y: number }>();
+  private touches = new Map<number, Finger>();
   /**
    * Two fingers on the map (M49): a pinch zooms, a twist turns, and both fingers sliding up or down
    * together tilt. Which of the two it is is decided once the fingers have moved a little: `null`
@@ -326,20 +337,42 @@ export class CameraController {
     return this.ray.ray.intersectPlane(plane, out);
   }
 
+  /**
+   * The finger that draws with a tool, and where the view was on its way to as it came down: the map holds still
+   * under it. (The tutorial flew the view to the end of the highway, and a road drawn from there at once came out a
+   * fifth as long as the stroke, or "outside the city limits".)
+   */
+  private drawer: { id: number; x: number; y: number; to: CameraPose; drew: boolean } | null = null;
+
+  /** Whether a finger is drawing on the map. */
+  get drawnOn(): boolean {
+    return this.drawer !== null;
+  }
+
+  /** The view stays where it stands, wherever it was going. */
+  private stay(): void {
+    Object.assign(this.goal, this.current);
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
     // Any press catches a gliding map.
     this.fling = null;
     if (e.pointerType === 'touch') {
+      if (e.isPrimary) this.forgetGone(e.timeStamp);
       if (this.touches.size === 0) this.trail.length = 0;
-      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      this.touches.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp });
       // A second finger: whatever the first was doing (a pan, or a tool's stroke, which the tool
       // manager cancels), the two now move the camera.
       if (this.touches.size === 2) {
         this.drag = null;
+        if (this.drawer) this.stay();
+        this.drawer = null;
         this.beginGesture();
         return;
       }
       if (this.touches.size > 2) return;
+      if (e.button === 0 && !this.leftDragPans && !this.follow && !this.roam)
+        this.drawer = { id: e.pointerId, x: e.clientX, y: e.clientY, to: { ...this.goal }, drew: false };
     }
     const pan = e.button === 1 || (e.button === 0 && this.leftDragPans);
     const rotate = e.button === 2;
@@ -347,13 +380,21 @@ export class CameraController {
     this.beginDrag(pan ? 'pan' : 'rotate', e.clientX, e.clientY, e.pointerId);
   };
 
+  /**
+   * The first finger on the glass, while others are still counted: they went without a word (`loneFinger`, ui/touch.ts),
+   * and one finger alone went on pinching with one long gone. (One heard from a moment ago is a real pinch's.)
+   */
+  private forgetGone(now: number): void {
+    for (const [id, f] of this.touches) if (now - f.t > TOUCH.gone) this.touches.delete(id);
+    if (this.touches.size < 2) this.twoFinger = null;
+    // (And what it drew with a tool is over: the map held still under it for ever.)
+    if (this.drawer && !this.touches.has(this.drawer.id)) this.drawer = null;
+  }
+
   /** Two fingers came down: remember where they and the camera were. */
   private beginGesture(): void {
     this.userMoves++;
-    const [[ia, a], [ib, b]] = [...this.touches.entries()] as [
-      [number, { x: number; y: number }],
-      [number, { x: number; y: number }],
-    ];
+    const [[ia, a], [ib, b]] = [...this.touches.entries()] as [[number, Finger], [number, Finger]];
     const mx = (a.x + b.x) / 2;
     const my = (a.y + b.y) / 2;
     const grab = this.screenToGround(mx, my) ?? this.target.clone();
@@ -510,6 +551,9 @@ export class CameraController {
     if (t) {
       t.x = e.clientX;
       t.y = e.clientY;
+      t.t = e.timeStamp;
+      const w = this.drawer;
+      if (w && w.id === e.pointerId && Math.hypot(t.x - w.x, t.y - w.y) > TOUCH.tap) w.drew = true;
       if (this.twoFinger) {
         this.moveGesture();
         if (this.twoFinger.mode === 'move') this.track(e.timeStamp);
@@ -540,6 +584,14 @@ export class CameraController {
   };
 
   private onPointerUp = (e: PointerEvent): void => {
+    const w = this.drawer;
+    if (w && w.id === e.pointerId) {
+      this.drawer = null;
+      // What was drawn stays under the player's eyes; a tap lets the view go on, and so does a view asked for since.
+      const { to } = w;
+      if (w.drew && (Object.keys(to) as (keyof CameraPose)[]).every((k) => to[k] === this.goal[k]))
+        this.stay();
+    }
     const finger = this.touches.delete(e.pointerId);
     if (finger && this.twoFinger) {
       // One of two fingers lifted: the gesture ends, and the one left carries on panning (where a
@@ -669,6 +721,7 @@ export class CameraController {
       this.eye.place(dt, this);
       return;
     }
+    if (this.drawer) return;
     const k = this.keys;
     const g = this.goal;
     // Back from a roam: the limits close in on the map's (most of the way in a second).

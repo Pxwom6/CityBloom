@@ -76,7 +76,12 @@ export async function insets(page: Page, at: Partial<Insets>): Promise<void> {
     return;
   }
   await page.route(/\.css(\?.*)?$/, async (route) => {
-    const response = await route.fetch();
+    const response = await route.fetch().catch((e: unknown) => {
+      // (A panel's styles, fetched while nobody waits, may outlast the test: the page has gone.)
+      if (String(e).includes('has been closed')) return null;
+      throw e;
+    });
+    if (!response) return;
     const body = (await response.text()).replace(
       /env\(\s*safe-area-inset-(top|right|bottom|left)[^)]*\)/g,
       (_, side: keyof Insets) => `${at[side] ?? 0}px`,

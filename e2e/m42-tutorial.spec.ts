@@ -492,6 +492,7 @@ test('every tutorial card at 100 % and 140 % interface size and on a phone', asy
     'finish',
     'firstFire',
     'firstPowerCut',
+    'firstBadWater',
     'firstJam',
   ];
   for (const [size, viewport, ui, mobile] of [

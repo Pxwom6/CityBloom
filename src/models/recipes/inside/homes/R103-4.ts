@@ -759,8 +759,9 @@ const room: RoomRecipe = {
     { nook: 'bed', wall: ['right', 0.65] },
     { nook: 'table', at: [2.05, 0, -1.2] },
     { nook: 'fond', at: [-2.9, 0, -2.05], deg: -80 },
-    { nook: 'pet', at: [-0.8, 0, -0.75], deg: 20 },
+    { nook: 'pet', at: [-1.7, 0, 0.45], deg: 20 },
     { p: 'in_doormat', at: [-1.2, 0, -2.5], o: { skin: 'tomato' } },
+    { nook: 'two', at: [-1.2, 0, -0.85] },
   ],
 };
 export default room;

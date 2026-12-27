@@ -34,7 +34,8 @@ export function floorUnder(g: Pick<RoomGround, 'steps'>, x: number, z: number, y
   let best = 0;
   for (const s of g.steps) {
     const h = heightOn(s, x, z);
-    if (h !== null && h <= y + WALKER.step && h > best) best = h;
+    // (A whisker more: from 60 cm to 90 is a step like the one before it, whatever a computer makes of 0.6 + 0.3.)
+    if (h !== null && h <= y + WALKER.step + 1e-6 && h > best) best = h;
   }
   return best;
 }
@@ -49,7 +50,8 @@ function turn(deg: number): readonly [cos: number, sin: number] {
   return t;
 }
 /** How high a step is over a spot, or null: it isn't over it. */
-function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
+/** How high a floor or a flight is under a spot; null: it isn't there. */
+export function heightOn(s: RoomGround['steps'][number], x: number, z: number): number | null {
   const [dx, dz] = [x - s.x, z - s.z];
   // (Further off than it is long and wide together: whichever way it is turned.)
   const far = (s.w + s.d) / 2;
@@ -60,6 +62,53 @@ function heightOn(s: RoomGround['steps'][number], x: number, z: number): number 
   if (Math.abs(u) > s.w / 2 || Math.abs(v) > s.d / 2) return null;
   return s.to === undefined ? s.y : s.y + (s.to - s.y) * (v / s.d + 0.5);
 }
+
+/** How far from the side of a flight feet keep that go up it (m): at a run they swing out about ten centimetres. */
+const SIDE = 0.2;
+
+/** A spot on a flight of stairs or a slide, brought in from its open sides, where one more step is a fall. */
+export function offTheEdge(
+  g: Pick<RoomGround, 'steps'>,
+  x: number,
+  y: number,
+  z: number,
+): [x: number, z: number] {
+  for (const s of g.steps) {
+    const h = s.to === undefined ? null : heightOn(s, x, z);
+    if (h === null || Math.abs(h - y) > 0.01) continue;
+    const [c, n] = turn(s.deg);
+    const u = (x - s.x) * c - (z - s.z) * n;
+    const most = Math.max(0, s.w / 2 - SIDE);
+    const by = Math.min(most, Math.max(-most, u)) - u;
+    return [x + by * c, z - by * n];
+  }
+  return [x, z];
+}
+
+/** Whether somebody as wide as `r` beside a flight bumps into the side of it: into treads too high to step on. */
+function besideFlight(
+  s: RoomGround['steps'][number],
+  to: number,
+  x: number,
+  z: number,
+  y: number,
+  r: number,
+): boolean {
+  const [dx, dz] = [x - s.x, z - s.z];
+  const far = (s.w + s.d) / 2 + r;
+  if (Math.abs(dx) > far || Math.abs(dz) > far) return false;
+  const [c, n] = turn(s.deg);
+  const [u, v] = [Math.abs(dx * c - dz * n) - s.w / 2, dx * n + dz * c];
+  // (Over its foot is the way on to it.)
+  if (u <= 0 || u >= r) return false;
+  const half = Math.sqrt(r * r - u * u);
+  const [v0, v1] = [Math.max(-s.d / 2, v - half), Math.min(s.d / 2, v + half)];
+  if (v0 >= v1) return false;
+  const [a, b] = [v0, v1].map((q) => s.y + (to - s.y) * (q / s.d + 0.5)) as [number, number];
+  return Math.max(a, b) > y + WALKER.step && Math.min(a, b) - BOARDS < y + WALKER.tall;
+}
+/** How thick a flight is under its treads (m). */
+export const BOARDS = 0.24;
 
 /** Whether a walker standing at `y` would be inside something here. */
 export function blocked(
@@ -76,6 +125,7 @@ export function blocked(
     if (s.to === undefined) continue;
     const h = heightOn(s, x, z);
     if (h !== null && h > y + WALKER.step && h < y + WALKER.tall) return true;
+    if (h === null && besideFlight(s, s.to, x, z, y, r)) return true;
   }
   for (const s of g.solids) {
     if (s.y1 <= y + WALKER.step || s.y0 >= y + WALKER.tall) continue;

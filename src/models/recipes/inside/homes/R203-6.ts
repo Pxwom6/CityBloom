@@ -8,7 +8,6 @@ import {
   cos,
   drum,
   facing,
-  hoop,
   lathe,
   p,
   pipe,
@@ -18,7 +17,11 @@ import {
   type P2,
   type V3,
 } from '../../../../inside/shapes';
-import { bedding, bird, cloth, flat, lit, matt, rope, satin, shiny } from './_tower';
+import type { RoomMaker } from '../../../../inside/maker';
+import { teddy } from '../../../kit/shelves/insideCivic';
+import { mat } from './_pair';
+import { hull } from './_small';
+import { bird, flat, matt, satin, shiny, show } from './_tower';
 
 /** The beams: up from both walls to the ridge, and the ridge itself. And the roof's own lining, on the left. */
 export const beams = piece({
@@ -112,7 +115,7 @@ export const beams = piece({
       o.lining,
       (t) => {
         const a = X;
-        const b = X * 0.63;
+        const b = X * 0.76;
         facing(
           t,
           [
@@ -269,204 +272,517 @@ const disc2 = (t: number[], x: number, y: number, z: number, r: number) =>
     [0, 0, -1],
   );
 
-/** A swing from the highest beam. It is a very long way there and a very long way back. */
-export const swing = piece({
-  id: 'in_r203_6_swing',
-  name: 'Swing from the ridge',
-  shelf: 'fun',
-  zero: 'middle',
-  solid: 'own',
-  params: { skin: skin('two', 'Seat') },
-  build(o, m) {
-    const top = m.high - 0.05;
-    m.solid(-0.3, 0.3, -0.12, 0.12, 0.55);
-    m.toy(
-      {
-        name: 'swing',
-        kind: 'once',
-        secs: 5,
-        sound: 'creak',
-        says: [
-          'Hold on: it goes over the sofa.',
-          'Longest swing in town. You can post letters.',
-          'Whee, says nobody. It’s empty.',
-        ],
-      },
-      () =>
-        m.move({ k: 'swing', axis: [1, 0, 0], at: [0, top, 0], by: 0.3, every: 2.5 }, () => {
-          m.part(
-            'linen-',
-            (t) => {
-              for (const s of [-1, 1]) pipe(t, [v(s * 0.14, top, 0), v(s * 0.3, 0.46, 0)], 0.02, 6);
-            },
-            matt,
-          );
-          m.part(o.skin, (t) => soft(t, -0.36, 0.36, 0.43, 0.49, -0.15, 0.15, 0.02), satin);
-          m.part(
-            'leaf',
-            (t) => {
-              for (const s of [-1, 1])
-                for (let i = 0; i < 9; i++) {
-                  const k = i / 9;
-                  ball(
-                    t,
-                    s * (0.3 - 0.16 * k) + (i % 2 ? 0.03 : -0.03),
-                    0.5 + (top - 0.6) * k,
-                    0,
-                    0.045,
-                    1,
-                    5,
-                    3,
-                  );
-                }
-            },
-            matt,
-          );
-          m.part(
-            'icing',
-            (t) => {
-              for (const s of [-1, 1])
-                for (let i = 1; i < 9; i += 3) {
-                  const k = i / 9;
-                  ball(t, s * (0.3 - 0.16 * k), 0.54 + (top - 0.6) * k, -0.04, 0.045, 1, 6, 4);
-                }
-            },
-            matt,
-          );
-        }),
-    );
-    m.place([0, 0.47, 0], 'play', 'sit');
-  },
-});
-
-/** A rowing boat for a bed, since it was the same shape as the bed they had. */
-export const boat = piece({
-  id: 'in_r203_6_boat',
-  name: 'Rowing boat bed',
-  shelf: 'beds',
-  zero: 'middle',
-  solid: 'own',
-  params: { skin: skin('one'), quilt: skin('two', 'Quilt') },
-  build(o, m) {
-    const [L, W, H] = [2.7, 1.75, 0.55];
-    m.solid(-W / 2, W / 2, -L / 2, L / 2, 0.9);
-    const N = 9;
-    const half = (s: number) =>
-      (W / 2) *
-      (s < 0.55 ? 0.84 + 0.16 * sin((s / 0.55) * 1.57) : cos(((s - 0.55) / 0.45) * 1.5) * 0.98 + 0.02);
-    const at = (i: number, k: number, side: number): V3 => {
-      const s = i / N;
-      const lift = s > 0.6 ? (s - 0.6) * (s - 0.6) * 1.4 : 0;
-      return [
-        side * half(s) * [0.62, 0.87, 1][k]!,
-        0.06 + (k * H) / 2 + lift * (0.3 + k * 0.35),
-        L / 2 - s * L,
-      ];
-    };
-    for (const side of [-1, 1])
-      for (let k = 0; k < 2; k++)
-        m.part(
-          k ? o.skin : `${o.skin}+`,
-          (t) =>
-            cloth(t, [
-              Array.from({ length: N + 1 }, (_, i) => at(i, k, side)),
-              Array.from({ length: N + 1 }, (_, i) => at(i, k + 1, side)),
-            ]),
-          satin,
-        );
+/** A pigeon, facing −z, feet at 0, about 0.32 high. `up`: its wings are out, and beat. */
+function coo(m: RoomMaker, o: { c?: string; cap?: string; up?: boolean } = {}): void {
+  const c = o.c ?? 'steel';
+  m.part(
+    c,
+    (t) => {
+      ball(t, 0, 0.13, 0.02, 0.1, 0.95, 8, 5);
+      ball(t, 0, 0.27, -0.05, 0.058, 1.05, 7, 4);
+      pipe(t, [v(0, 0.13, 0.09), v(0, 0.11, 0.24)], [0.06, 0.035], 5);
+    },
+    matt,
+  );
+  // (Its collar: green one way, pink the other.)
+  m.part('leaf', (t) => ball(t, 0, 0.215, -0.035, 0.066, 0.55, 7, 3), shiny);
+  m.part('fuchsia', (t) => ball(t, 0, 0.185, -0.03, 0.08, 0.4, 7, 3), shiny);
+  m.part('coral', (t) => pipe(t, [v(0, 0.265, -0.1), v(0, 0.25, -0.145)], [0.02, 0.005], 5), satin);
+  m.part(
+    'ink',
+    (t) => {
+      for (const s of [-1, 1]) ball(t, s * 0.038, 0.285, -0.085, 0.012, 1, 4, 3);
+    },
+    shiny,
+  );
+  for (const s of [-1, 1]) {
+    const wing = () =>
+      m.part(
+        `${c}-`,
+        (t) =>
+          pipe(
+            t,
+            o.up
+              ? [v(s * 0.06, 0.17, 0), v(s * 0.2, 0.2, 0.02), v(s * 0.34, 0.17, 0.07)]
+              : [v(s * 0.08, 0.17, -0.03), v(s * 0.105, 0.14, 0.05), v(s * 0.05, 0.12, 0.16)],
+            [0.035, 0.05, 0.012],
+            5,
+          ),
+        matt,
+      );
+    if (o.up)
+      m.move({ k: 'swing', axis: [0, 0, 1], at: [s * 0.06, 0.17, 0], by: s * 0.75, every: 0.36 }, wing);
+    else wing();
+  }
+  if (o.cap)
     m.part(
-      `${o.skin}-`,
+      o.cap,
       (t) => {
-        const ring = [at(0, 0, -1), at(0, 0, 1), at(0, 1, 1), at(0, 2, 1), at(0, 2, -1), at(0, 1, -1)];
-        facing(t, ring, [0, 0, 1]);
-        facing(
-          t,
-          ring.map(([x, y, z]) => v(x, y, z - 0.03)),
-          [0, 0, -1],
-        );
+        drum(t, 0, -0.045, 0.32, 0.37, 0.052, 8, 0.012);
+        soft(t, -0.045, 0.045, 0.32, 0.332, -0.14, -0.08, 0.006);
       },
       satin,
     );
-    m.part(
-      'larch',
-      (t) => {
-        for (const side of [-1, 1])
-          pipe(
-            t,
-            Array.from({ length: N + 1 }, (_, i) => at(i, 2, side)),
-            0.045,
-            6,
-          );
-        pipe(t, [at(0, 2, -1), at(0, 2, 1)], 0.045, 6);
-        for (const s of [-1, 1])
-          for (const z of [-0.7, 0.75])
-            soft(t, s * 0.42 - 0.05, s * 0.42 + 0.05, 0, 0.16, z - 0.12, z + 0.12, 0.02);
-      },
-      { gloss: 0.4 },
+}
+
+/**
+ * Air mail. Three pigeons hold up each end of a rowing boat, and each three has a mat to be whistled for from: one
+ * whistle, and one end goes up; two, and she flies.
+ */
+export const flight = piece({
+  id: 'in_r203_6_flight',
+  name: 'Air mail',
+  shelf: 'fun',
+  zero: 'middle',
+  solid: 'own',
+  params: { skin: skin('one'), a: skin('tomato', 'One mat'), b: skin('sunflower', 'The other mat') },
+  build(o, m) {
+    const [L, Y, W] = [2.3, 0.2, 0.95];
+    const n = m.toys.length;
+    const [a, b] = ([1, -1] as const).map((s) =>
+      m.toy(
+        {
+          name: s > 0 ? 'whistle for the front three' : 'whistle for the back three',
+          kind: 'once',
+          secs: 8,
+          sound: 'tweet',
+          note: s > 0 ? 0 : 4,
+          tread: true,
+          says:
+            s > 0
+              ? [
+                  'Her nose goes up. The post slides down.',
+                  'Three pigeons can lift half a boat.',
+                  'It wants a friend at the other end.',
+                ]
+              : [
+                  'Bottom up! That’s how you empty her.',
+                  'Half of the air mail.',
+                  'The other three are waiting for somebody to whistle.',
+                ],
+        },
+        () => mat(m, s * 0.78, -1.02, s > 0 ? o.a : o.b, { r: 0.33, n: 20 }),
+      ),
+    ) as [number, number];
+    const up = (s: 1 | -1, inner: () => void) =>
+      m.move({ k: 'open', way: [0, 0.42, 0], time: 0.8 }, () =>
+        m.move({ k: 'open', axis: [0, 0, 1], at: [0, Y + 0.3, 0], by: s * 0.27, time: 0.8 }, inner),
+      );
+    m.of(
+      n,
+      () =>
+        up(1, () =>
+          m.of(
+            n + 1,
+            () =>
+              up(-1, () =>
+                m.at({ at: [0, Y, 0] }, () => {
+                  m.at({ deg: 90 }, () => hull(m, L, W, 0.5, o.skin, 'larch'));
+                  // The captain, and the post.
+                  m.at({ at: [-0.42, 0.14, 0], deg: 90, scale: 1.25 }, () => {
+                    teddy(m);
+                    m.part('navy', (t) => drum(t, 0, 0, 0.45, 0.52, 0.1, 10, 0.02), satin);
+                  });
+                  m.part(
+                    'linen',
+                    (t) => {
+                      ball(t, 0.12, 0.34, 0.08, 0.24, 1, 9, 6);
+                      ball(t, 0.52, 0.3, -0.06, 0.2, 1, 8, 5);
+                    },
+                    matt,
+                  );
+                  m.part(
+                    'tomato',
+                    (t) => {
+                      drum(t, 0.12, 0.08, 0.54, 0.58, 0.09, 8, 0.01);
+                      drum(t, 0.52, -0.06, 0.47, 0.51, 0.08, 8, 0.01);
+                    },
+                    matt,
+                  );
+                  // Striped along her side, as every letter by air is.
+                  m.part(
+                    'snow',
+                    (t) => {
+                      for (let i = 0; i < 4; i++)
+                        soft(
+                          t,
+                          -0.78 + i * 0.4,
+                          -0.62 + i * 0.4,
+                          0.2,
+                          0.34,
+                          -W / 2 - 0.03,
+                          -W / 2 + 0.06,
+                          0.02,
+                        );
+                    },
+                    satin,
+                  );
+                  for (const s of [1, -1] as const)
+                    m.of(s > 0 ? n : n + 1, () => {
+                      ([0, 1, 2] as const).forEach((i) => {
+                        const [x, z] = [s * (0.72 + (i % 2) * 0.27), (i - 1) * 0.36];
+                        // (They sit on her rim till they are wanted, and pull.)
+                        m.move({ k: 'open', way: [s * 0.1, 0.62 + (i % 2) * 0.16, 0], time: 0.5 }, () =>
+                          m.at({ at: [x, 0.52, z], deg: s * 90 + (i - 1) * 25 }, () =>
+                            coo(m, {
+                              c: ['steel', 'mist', 'steel'][i]!,
+                              up: true,
+                              ...(i === 1 ? { cap: 'tomato' } : {}),
+                            }),
+                          ),
+                        );
+                        m.move({ k: 'show', at: [x, 0.5, z] }, () =>
+                          m.part(
+                            'linen-',
+                            (t) => pipe(t, [v(x, 0.48, z), v(x + s * 0.1, 1.2 + (i % 2) * 0.16, z)], 0.01, 4),
+                            flat,
+                          ),
+                        );
+                      });
+                    });
+                }),
+              ),
+            true,
+          ),
+        ),
+      true,
     );
-    m.at({ at: [0, 0.22, L / 2 - 0.12] }, () =>
-      bedding(m, 1.32, 1.75, 0, o.quilt, { kind: 'stripes', c2: 'trim' }),
+    // What she stands on, in port.
+    m.part(
+      'wood',
+      (t) => {
+        for (const s of [-1, 1]) {
+          soft(t, s * 0.55 - 0.05, s * 0.55 + 0.05, 0.12, 0.27, -0.42, 0.42, 0.02);
+          for (const z of [-0.34, 0.34])
+            soft(t, s * 0.55 - 0.05, s * 0.55 + 0.05, 0, 0.14, z - 0.06, z + 0.06, 0.02);
+        }
+      },
+      satin,
+    );
+    m.pair(
+      a,
+      b,
+      {
+        at: [0, 0.9, 0],
+        after: 0.9,
+        then: [
+          ['toot', 0.9],
+          ['cheer', 1.4],
+        ],
+        says: [
+          'Up, up and… mind the beam!',
+          'Air mail. First class. Bring a jumper.',
+          'It’s a rowing boat, and nobody is rowing.',
+          'Next stop: next door.',
+        ],
+      },
+      () => {
+        // She has got as far as the clouds.
+        for (const [k, x, y, z, r] of [
+          [0, -0.95, 0.42, -0.35, 0.2],
+          [1, 0.85, 0.34, -0.3, 0.24],
+          [2, -0.1, 0.24, -0.38, 0.22],
+        ] as const)
+          m.move({ k: 'bob', way: [0.12, 0.05, 0], every: 2.4 + k * 0.5 }, () =>
+            m.part(
+              'snow',
+              (t) => {
+                ball(t, x, y, z, r, 0.75, 9, 5);
+                ball(t, x + r, y - 0.03, z + 0.04, r * 0.75, 0.75, 8, 4);
+                ball(t, x - r, y - 0.04, z + 0.04, r * 0.7, 0.75, 8, 4);
+              },
+              { casts: false, gloss: 0, glow: 0.25 },
+            ),
+          );
+      },
+    );
+    m.solid(-L / 2, L / 2, -0.42, 0.42, 0.75);
+  },
+});
+
+/** Post for everybody: pigeonholes, up to the roof. One of those who wanted the job isn't a pigeon. */
+const HOLES = [
+  ['tomato', 'marigold', 'sunflower', 'leaf', 'lagoon', 'dusk'],
+  ['fuchsia', 'coral', 'lagoon', 'sunflower', 'tomato', 'leaf'],
+] as const;
+export const loft = piece({
+  id: 'in_r203_6_loft',
+  name: 'Pigeonholes',
+  shelf: 'show',
+  zero: 'back',
+  solid: 'own',
+  params: { skin: skin('snow', 'Wood') },
+  build(o, m) {
+    // (Highest at +x, where the roof is.)
+    const HIGH = [7, 6, 6, 5, 4, 4, 3];
+    const [w, h, y0, d] = [0.44, 0.4, 0.42, 0.34];
+    const x0 = (HIGH.length * w) / 2;
+    const at = (i: number, k: number): [number, number] => [x0 - (i + 0.5) * w, y0 + k * h];
+    m.part(
+      o.skin,
+      (t) => {
+        HIGH.forEach((n, i) => {
+          const [x] = at(i, 0);
+          const tall = Math.max(n, HIGH[i - 1] ?? n);
+          soft(t, x + w / 2 - 0.02, x + w / 2 + 0.02, y0 - 0.02, y0 + tall * h + 0.02, -d, 0, 0.008);
+          for (let k = 0; k <= n; k++)
+            box(
+              t,
+              x - w / 2,
+              x + w / 2,
+              y0 + k * h - 0.018,
+              y0 + k * h + 0.018,
+              -d,
+              0,
+              k ? ['x+', 'x-'] : ['x+', 'x-'],
+            );
+        });
+        const [x] = at(HIGH.length - 1, 0);
+        soft(t, x - w / 2 - 0.02, x - w / 2 + 0.02, y0 - 0.02, y0 + HIGH.at(-1)! * h + 0.02, -d, 0, 0.008);
+        // (Its feet.)
+        for (const i of [0, 3, 6]) {
+          const [q] = at(i, 0);
+          for (const z of [-d + 0.05, -0.06])
+            soft(t, q - 0.035, q + 0.035, 0, y0, z - 0.035, z + 0.035, 0.01);
+        }
+      },
+      satin,
+    );
+    const goose: [number, number] = [2, 1];
+    const homes: readonly (readonly [number, number, string?])[] = [
+      [0, 2, 'navy'],
+      [1, 4],
+      [3, 3, 'tomato'],
+      [4, 0],
+      [5, 2, 'navy'],
+    ];
+    HIGH.forEach((n, i) => {
+      for (let k = 0; k < n; k++) {
+        const [x, y] = at(i, k);
+        const c = HOLES[k % 2]![(i + k * 2) % 6]!;
+        m.part(
+          c,
+          (t) => {
+            facing(
+              t,
+              [
+                v(x - w / 2, y, -0.02),
+                v(x + w / 2, y, -0.02),
+                v(x + w / 2, y + h, -0.02),
+                v(x - w / 2, y + h, -0.02),
+              ],
+              [0, 0, -1],
+            );
+            for (const s of [-1, 1])
+              facing(
+                t,
+                [
+                  v(x + s * (w / 2 - 0.021), y, -d),
+                  v(x + s * (w / 2 - 0.021), y, 0),
+                  v(x + s * (w / 2 - 0.021), y + h, 0),
+                  v(x + s * (w / 2 - 0.021), y + h, -d),
+                ],
+                [-s, 0, 0],
+              );
+          },
+          { crease: 0, gloss: 0.1, casts: false },
+        );
+        // Letters, in those with nobody in.
+        if (
+          (i === goose[0] && k === goose[1]) ||
+          homes.some(([a, b]) => a === i && b === k) ||
+          (i * 3 + k * 5) % 4 > 1
+        )
+          continue;
+        for (const [j, q] of ['cream2', 'icing', 'powder'].entries())
+          if ((i + k + j) % 3)
+            m.part(
+              q,
+              (t) =>
+                box(
+                  t,
+                  x - 0.14 + j * 0.09,
+                  x - 0.115 + j * 0.09,
+                  y + 0.02,
+                  y + 0.24 + ((i + j) % 3) * 0.03,
+                  -d + 0.04,
+                  -0.05,
+                  ['y-'],
+                ),
+              flat,
+            );
+      }
+    });
+    m.toy(
+      {
+        name: 'pigeon post',
+        kind: 'once',
+        secs: 5,
+        sound: 'tweet',
+        then: [
+          ['tweet', 0.5, 3],
+          ['tweet', 1, 5],
+          ['tweet', 1.5, 8],
+        ],
+        says: [
+          '“Coo.” That means: sign here.',
+          'A postcard! “Wish you were here.” You are.',
+          'Letters go in at the bottom and come out as pigeons.',
+        ],
+      },
+      () => {
+        homes.forEach(([i, k, cap], j) => {
+          const [x, y] = at(i, k);
+          m.cue({ after: j * 0.3, lasts: 4 - j * 0.3 }, () =>
+            m.move({ k: 'open', way: [0, 0.03, -0.24], time: 0.18 }, () =>
+              m.move({ k: 'swing', axis: [1, 0, 0], at: [x, y, -0.18], by: 0.12, every: 0.5 }, () =>
+                m.at({ at: [x, y + 0.02, -0.17] }, () => {
+                  coo(m, { c: j % 2 ? 'mist' : 'steel', ...(cap ? { cap } : {}) });
+                  m.part('cream2', (t) => box(t, -0.07, 0.07, 0.2, 0.29, -0.165, -0.157), flat);
+                }),
+              ),
+            ),
+          );
+        });
+      },
     );
     m.toy(
       {
-        name: 'oars',
+        name: 'goose in a pigeonhole',
         kind: 'once',
-        secs: 3.6,
-        sound: 'splash',
-        says: ['Row, row, row your bed.', 'You’re half way to breakfast.'],
+        secs: 4,
+        sound: 'honk',
+        then: [['honk', 1.6, -3]],
+        says: [
+          'She said she was a pigeon. They were too polite to ask.',
+          'She went in on Tuesday. She’s staying in.',
+          '“HONK.” That means: coo.',
+        ],
       },
       () => {
-        for (const s of [-1, 1])
-          m.move(
-            {
-              k: 'swing',
-              axis: [0, 1, 0],
-              at: [s * 0.82, 0.6, 0.05],
-              by: 0.35,
-              every: 1.2,
-              phase: s > 0 ? 0 : 0.5,
-            },
-            () => {
-              m.part(
-                'birch',
-                (t) => {
-                  pipe(t, [v(s * 0.5, 0.8, 0.12), v(s * 1.08, 0.36, -0.1)], 0.026, 6);
-                  pipe(
-                    t,
-                    [v(s * 1.04, 0.4, -0.08), v(s * 1.16, 0.28, -0.14), v(s * 1.25, 0.16, -0.19)],
-                    [0.035, 0.075, 0.06],
-                    6,
-                  );
-                },
-                { gloss: 0.4 },
-              );
-            },
-          );
-      },
-    );
-    // A lantern at the bow.
-    m.at({ at: [0, 0.78, -L / 2 + 0.12] }, () =>
-      m.toy(
-        { name: 'bow lantern', sound: 'click', dusk: true, says: ['So the sofa can see you coming.'] },
-        () => {
+        const [x, y] = at(...goose);
+        m.part('snow', (t) => ball(t, x, y + 0.2, -d + 0.08, 0.2, 0.92, 10, 6), matt);
+        m.move({ k: 'swing', axis: [0, 0, 1], at: [x, y + 0.2, -d], by: 0.35, every: 0.8 }, () => {
           m.part(
-            'brass',
+            'snow',
             (t) => {
-              drum(t, 0, 0, 0, 0.04, 0.08, 10, 0.01);
-              lathe(t, [p(0.08, 0.2), p(0.03, 0.27), p(0, 0.28)], 10);
-              hoop(t, 0, 0.3, 0, 0.03, 0.008, 8, 4);
+              pipe(
+                t,
+                bend([x, y + 0.24, -d - 0.04], [x, y + 0.26, -d - 0.3], [x, y + 0.6, -d - 0.22], 5),
+                [0.09, 0.065, 0.055, 0.05, 0.05],
+                7,
+              );
+              ball(t, x, y + 0.62, -d - 0.23, 0.075, 0.95, 8, 5);
+            },
+            matt,
+          );
+          m.part(
+            'marigold',
+            (t) => pipe(t, [v(x, y + 0.62, -d - 0.29), v(x, y + 0.59, -d - 0.42)], [0.045, 0.02], 6),
+            satin,
+          );
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of [-1, 1]) ball(t, x + s * 0.045, y + 0.65, -d - 0.28, 0.014, 1, 5, 3);
             },
             shiny,
           );
           m.part(
-            'bulb',
-            (t) => lathe(t, [p(0, 0.04), p(0.055, 0.04), p(0.065, 0.12), p(0.05, 0.2), p(0, 0.2)], 10),
-            lit,
+            'navy',
+            (t) => {
+              drum(t, x, -d - 0.23, y + 0.68, y + 0.74, 0.07, 9, 0.012);
+              soft(t, x - 0.055, x + 0.055, y + 0.68, y + 0.695, -d - 0.35, -d - 0.27, 0.006);
+            },
+            satin,
           );
-          m.lamp([0, 0.16, -0.15], 'bulb', 1, 4.4);
-        },
-      ),
+        });
+      },
     );
+    m.solid(-x0, x0, -d, 0, 1.6);
+    m.place([0.6, 0, -d - 0.5], 'work', 'stand', 180);
+  },
+});
+
+/** Somebody has posted a tortoise. It is quicker if he walks. */
+export const parcel = piece({
+  id: 'in_r203_6_parcel',
+  name: 'Parcel with legs',
+  shelf: 'pets',
+  zero: 'middle',
+  solid: 'none',
+  params: { ribbon: skin('tomato', 'String') },
+  build(o, m) {
+    m.toy(
+      {
+        name: 'parcel',
+        kind: 'once',
+        secs: 6,
+        sound: 'scratch',
+        says: [
+          'This one delivers itself. It’ll be there by June.',
+          'THIS WAY UP, it says. He agrees.',
+          'Contents: one tortoise. Handle with lettuce.',
+        ],
+      },
+      () => {
+        m.cue({ after: 0.4, lasts: 5 }, () =>
+          m.move({ k: 'open', way: [0, 0.09, 0], time: 0.4 }, () =>
+            m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0.2, 0], by: 0.07, every: 0.7 }, () => {
+              m.part('honey-', (t) => soft(t, -0.3, 0.3, 0.01, 0.38, -0.22, 0.22, 0.02), matt);
+              m.part(
+                o.ribbon,
+                (t) => {
+                  soft(t, -0.03, 0.03, 0, 0.392, -0.232, 0.232, 0.01);
+                  soft(t, -0.312, 0.312, 0, 0.392, -0.03, 0.03, 0.01);
+                  for (const s of [-1, 1])
+                    pipe(t, bend([0, 0.39, 0], [s * 0.14, 0.54, 0], [s * 0.13, 0.4, 0], 4), 0.018, 5);
+                },
+                satin,
+              );
+              // Its stamps, and an arrow.
+              m.part('snow', (t) => soft(t, 0.12, 0.25, 0.22, 0.35, -0.235, -0.215, 0.004), flat);
+              m.part('leaf', (t) => soft(t, 0.14, 0.23, 0.24, 0.33, -0.24, -0.22, 0.004), flat);
+              m.part(
+                'ink',
+                (t) => {
+                  box(t, -0.19, -0.16, 0.08, 0.22, -0.228, -0.224);
+                  facing(
+                    t,
+                    [v(-0.245, 0.21, -0.228), v(-0.105, 0.21, -0.228), v(-0.175, 0.31, -0.228)],
+                    [0, 0, -1],
+                  );
+                },
+                flat,
+              );
+            }),
+          ),
+        );
+        // Who is in it.
+        show(m, [0.2, 0.08, 0], () => {
+          m.part(
+            'moss',
+            (t) => {
+              for (const x of [-0.2, 0.2])
+                for (const z of [-0.15, 0.15]) ball(t, x, 0.06, z, 0.065, 1.1, 7, 4);
+              pipe(t, bend([0.26, 0.12, 0], [0.4, 0.1, 0], [0.45, 0.24, 0], 4), [0.06, 0.055, 0.05], 7);
+              ball(t, 0.47, 0.27, 0, 0.075, 0.95, 8, 5);
+              pipe(t, [v(-0.28, 0.12, 0), v(-0.4, 0.07, 0)], [0.035, 0.008], 5);
+            },
+            matt,
+          );
+          m.part(
+            'ink',
+            (t) => {
+              for (const s of [-1, 1]) ball(t, 0.51, 0.3, s * 0.05, 0.014, 1, 5, 3);
+            },
+            shiny,
+          );
+          m.part('lettuce', (t) => ball(t, 0.56, 0.24, 0, 0.05, 0.5, 6, 3), matt);
+        });
+      },
+    );
+    m.solidRound(0, 0, 0.3, 0.4);
   },
 });
 
@@ -522,81 +838,6 @@ export const pigeon = piece({
   },
 });
 
-/** Onions, a ham, a kite: what hangs from a beam. */
-export const strung = piece({
-  id: 'in_r203_6_strung',
-  name: 'Kite in the rafters',
-  shelf: 'show',
-  zero: 'ceiling',
-  params: { drop: size('How far down', 0.7, 0.1, 2, 0.1), skin: skin('three') },
-  build(o, m) {
-    const y = -o.drop;
-    m.toy(
-      {
-        name: 'kite',
-        kind: 'once',
-        secs: 3,
-        sound: 'swish',
-        says: ['It got stuck in here in March. It likes it.', 'Indoors is just a small outside.'],
-      },
-      () =>
-        m.move({ k: 'swing', axis: [0, 0, 1], at: [0, 0, 0], by: 0.12, every: 1.6 }, () => {
-          m.at({ at: [0, y, 0], tip: 24, lean: -18 }, () => {
-            const [T, B, L, R]: V3[] = [
-              v(0, 0.42, 0),
-              v(0, -0.5, 0),
-              v(-0.33, 0.08, 0.02),
-              v(0.33, 0.08, 0.02),
-            ];
-            m.part(
-              o.skin,
-              (t) => {
-                cloth(t, [
-                  [T, L],
-                  [v(0, 0.08, -0.03), v(0, 0.08, -0.03)],
-                ]);
-                cloth(t, [
-                  [B, R],
-                  [v(0, 0.08, -0.03), v(0, 0.08, -0.03)],
-                ]);
-              },
-              matt,
-            );
-            m.part(
-              'snow',
-              (t) => {
-                cloth(t, [
-                  [T, R],
-                  [v(0, 0.08, -0.03), v(0, 0.08, -0.03)],
-                ]);
-                cloth(t, [
-                  [B, L],
-                  [v(0, 0.08, -0.03), v(0, 0.08, -0.03)],
-                ]);
-              },
-              matt,
-            );
-          });
-          rope(m, bend([0.18, y - 0.45, 0.1], [0.5, y - 0.75, 0], [0.3, y - 1.05, -0.05], 6), 'linen-', 0.01);
-          m.part(
-            'tomato',
-            (t) => {
-              for (const [x, h] of [
-                [0.36, 0.68],
-                [0.39, 0.86],
-                [0.32, 1.02],
-              ] as const)
-                for (const s of [-1, 1])
-                  pipe(t, [v(x, y - h, 0), v(x + s * 0.08, y - h + 0.03 * s, 0)], [0.008, 0.035], 5);
-            },
-            matt,
-          );
-          m.part('linen-', (t) => pipe(t, [v(0, 0.1, 0), v(0.05, y + 0.1, 0)], 0.008, 4));
-        }),
-    );
-  },
-});
-
 /** The tall gabled house: right under the ridge, with the chimney for company. */
 const room: RoomRecipe = {
   v: 1,
@@ -608,40 +849,41 @@ const room: RoomRecipe = {
   floor: 'boards',
   paper: 'plain',
   paint: {
-    wall: 'cream',
-    floor: 'birch',
-    floor2: 'larch',
+    wall: 'lagoon',
+    floor: 'honey',
+    floor2: 'birch',
     trim: 'snow',
     wood: 'oak',
-    one: 'teal',
+    one: 'tomato',
     two: 'marigold',
-    three: 'coral',
+    three: 'navy',
   },
   openings: [
-    { kind: 'door', wall: 'front', along: 1.3, w: 1.1, h: 2.3, top: 'arch', c: 'teal' },
-    { kind: 'window', wall: 'front', along: -2, w: 1.6, h: 1.3 },
-    { kind: 'window', wall: 'back', along: -1.35, w: 1.15, h: 1.3, up: 1.2, bars: 'cross' },
-    { kind: 'window', wall: 'back', along: 1.75, w: 1.3, h: 1.3, up: 1.2, bars: 'cross' },
-    { kind: 'window', wall: 'back', along: 0.05, w: 1.05, h: 1.05, up: 2.85, top: 'round', bars: 'cross' },
-    { kind: 'window', wall: 'left', along: -0.6, w: 1.2, h: 1, up: 1.1, bars: 'middle' },
+    { kind: 'door', wall: 'front', along: 0.35, w: 1.1, h: 2.3, top: 'arch', c: 'tomato' },
+    { kind: 'window', wall: 'front', along: -2.4, w: 1.6, h: 1.3 },
+    { kind: 'window', wall: 'back', along: -0.35, w: 1.4, h: 1.2, up: 1.15, bars: 'cross' },
+    { kind: 'window', wall: 'back', along: 0, w: 0.95, h: 0.95, up: 2.85, top: 'round', bars: 'cross' },
+    { kind: 'window', wall: 'left', along: -1.25, w: 1.2, h: 1, up: 1.1, bars: 'middle' },
   ],
   pieces: [
-    { p: 'in_r203_6_beams', at: [0, 0, 0], o: { w: 9.2, d: 6.2, foot: 1.7 } },
-    { p: 'in_r203_6_chimney', at: [0.55, 0, 1.0] },
-    { p: 'in_r203_6_swing', at: [-1.0, 0, -0.35] },
-    { p: 'in_r203_6_boat', at: [3.12, 0, 1.6], deg: 0, o: { skin: 'teal', quilt: 'marigold' } },
-    { p: 'in_r203_6_pigeon', wall: ['back', 1.75, 1.2] },
-    { p: 'in_sofa', wall: ['back', 2.05], o: { w: 1.9, skin: 'coral', pillow: 'two' } },
-    { p: 'in_rug', at: [-2.1, 0, 1.45], o: { w: 2.2, d: 1.3, kind: 'border', a: 'teal', b: 'trim' } },
-    { p: 'in_counter', wall: ['left', -1.25], o: { w: 1.8, skin: 'three', has: 'both' } },
-    { p: 'in_r203_6_strung', at: [-2.35, 3.0, 0.75], o: { drop: 0.45 } },
-    { nook: 'table', at: [2.55, 0, -1.7] },
-    { p: 'in_pendant', at: [2.55, 0, -1.7], o: { kind: 'cone', drop: 2, skin: 'two', power: 1.2 } },
-    { nook: 'bed', wall: ['right', 0.35] },
-    { nook: 'bed', wall: ['right', 1.85] },
-    { nook: 'fond', at: [-0.6, 0, -1.75], deg: 10 },
-    { nook: 'pet', at: [1.2, 0, -0.3], deg: 20 },
-    { p: 'in_doormat', at: [1.3, 0, -2.7] },
+    {
+      p: 'in_r203_6_beams',
+      at: [0, 0, 0],
+      o: { w: 9.2, d: 6.2, foot: 1.7, skin: 'cream', lining: 'tomato' },
+    },
+    { p: 'in_r203_6_chimney', at: [1.95, 0, 2.05] },
+    { p: 'in_r203_6_loft', wall: ['back', 2.62] },
+    { p: 'in_r203_6_flight', at: [-0.55, 0, -0.05], o: { skin: 'navy', a: 'tomato', b: 'lagoon' } },
+    { p: 'in_r203_6_pigeon', wall: ['back', -0.35, 1.15] },
+    { p: 'in_r203_6_parcel', at: [1.05, 0, 0.75], deg: -20 },
+    { p: 'in_counter', wall: ['left', -1.35], o: { w: 1.8, skin: 'one', has: 'both' } },
+    { nook: 'table', at: [2.35, 0, -1.8] },
+    { p: 'in_pendant', at: [2.35, 0, -1.8], o: { kind: 'cone', drop: 2, skin: 'two', power: 1.2 } },
+    { p: 'in_bed', wall: ['right', 0.15], o: { quilt: 'navy', pattern: 'stripes', head: 'square' } },
+    { nook: 'bed', wall: ['right', 1.75] },
+    { nook: 'fond', at: [3.35, 0, 1.2], deg: 20 },
+    { nook: 'pet', at: [-2.1, 0, -1.75], deg: 20 },
+    { p: 'in_doormat', at: [0.35, 0, -2.7] },
   ],
 };
 export default room;

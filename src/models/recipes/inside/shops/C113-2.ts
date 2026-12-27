@@ -490,6 +490,7 @@ export const escalator = piece({
       },
     );
     for (let i = 0; i < n; i++) m.step(X(i), X(i) + run + 0.02, -z, z, (i + 1) * rise);
+    m.step(X(n), X(n) + 0.5, -z, z, o.h);
     for (const s of [-1, 1])
       m.solid(X(0) - 0.45, X(n) + 0.4, s * (z + 0.05) - 0.05, s * (z + 0.05) + 0.05, o.h + 0.8);
   },
@@ -818,8 +819,8 @@ const room: RoomRecipe = {
     // Up the escalator, to it.
     {
       p: 'in_platform',
-      at: [4.55, 0, 2.55],
-      o: { w: 2.4, d: 1.8, h: 2, up: 'nothing', rails: true, skin: 'teal', fence: 'gold' },
+      at: [4.55, 0, 3.45],
+      o: { w: 2.4, d: 1.8, h: 2, up: 'nothing', gate: 'right', skin: 'teal', fence: 'gold' },
     },
     { p: 'in_c113_2_sock', at: [4.55, 2, 2.65], deg: 16, o: { s: 1 } },
     { p: 'in_c113_2_escalator', at: [1.45, 0, 2.55], o: { h: 2, d: 0.9, skin: 'teal' } },

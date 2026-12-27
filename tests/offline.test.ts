@@ -17,8 +17,11 @@ class Kept {
     Promise.resolve(this.files.get(typeof r === 'string' ? r : r.url)?.clone());
   put = (r: { url: string } | string, res: Response) =>
     Promise.resolve(void this.files.set(typeof r === 'string' ? r : r.url, res));
-  add = async (r: { url: string } | string) => {
+  /** How the browser was told to fetch what is kept, past its own copies or with them. */
+  readonly how = new Map<string, string | undefined>();
+  add = async (r: { url: string; cache?: string } | string) => {
     const url = typeof r === 'string' ? r : r.url;
+    this.how.set(url, typeof r === 'string' ? undefined : r.cache);
     const res = await this.get(url);
     if (!res.ok) throw new TypeError('not to be had');
     await this.put(url, res);
@@ -107,6 +110,20 @@ describe('what is kept for offline play', () => {
     await version('1', files('a town', 'a picture'), [TOWN, PICTURE]);
     await version('2', files('another', 'a picture'), [TOWN, PICTURE]);
     expect([...store.get('citybloom-2')!.files.keys()]).toEqual([`${SITE}index.html`]);
+  });
+
+  it('what the page has just downloaded doesn’t come a second time, and nothing old is kept', async () => {
+    await version(
+      '1',
+      { 'index.html': 'page', 'demo.citybloom': 'town', 'assets/main-1a2b3c4d.js': 'code' },
+      [],
+    );
+    const how = store.get('citybloom-1')!.how;
+    // Asked whether it is still the same, and only fetched if not (never `default`: ten minutes old would do).
+    expect(how.get(`${SITE}index.html`)).toBe('no-cache');
+    expect(how.get(`${SITE}demo.citybloom`)).toBe('no-cache');
+    // Named by what is in it: the browser's copy is the one.
+    expect(how.get(`${SITE}assets/main-1a2b3c4d.js`)).toBe('default');
   });
 
   it('the game opens at any of its addresses, and the owner area is not the game', async () => {

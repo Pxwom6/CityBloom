@@ -9,6 +9,7 @@ import type { CameraPose } from '../render/camera';
 import { CIVIC } from '../data/civic';
 import { PAPER } from '../data/paper';
 import type { NewsItem, Place } from './monthLog';
+import { overMap } from './overMap';
 import { SKY, clearest, standsRound } from './clearView';
 import type { ClientWorld } from './world';
 
@@ -41,14 +42,13 @@ export function poseFor(world: ClientWorld, at: Place, span: number, turn: numbe
   });
 }
 
-const steady = (game: Game): boolean => {
+export const steady = (game: Game): boolean => {
   const c = game.renderer.controller;
   return (
     !c.isDragging &&
     !c.fingers &&
     !c.gliding &&
-    !game.photo &&
-    !game.street &&
+    overMap(game) &&
     !game.renderer.resting &&
     !game.makingVideo &&
     !game.timelapse.busy &&

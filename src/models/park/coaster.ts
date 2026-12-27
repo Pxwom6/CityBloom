@@ -272,10 +272,13 @@ function station(m: Maker, track: Track, people: boolean): void {
   small('station_edge', 'sign', (t) => {
     for (const s of [-1, 1]) box(t, -x, x, y - 0.12, y + 0.05, s > 0 ? 0.9 : -1.15, s > 0 ? 1.15 : -0.9);
   });
-  // Steps up at the end people come in by.
+  // Steps up at the end people come in by, and at the other end of the other side, where they go out.
   small('station_step', 'paving', (t) => {
-    for (let i = 0; i < 4; i++)
-      box(t, x + i * 0.4, x + (i + 1) * 0.4, 0, (y * (4 - i)) / 5, -3.3, -1.4, ['y-']);
+    for (let i = 0; i < 4; i++) {
+      const [p, q, h] = [x + i * 0.4, x + (i + 1) * 0.4, (y * (4 - i)) / 5];
+      box(t, p, q, 0, h, -3.3, -1.4, ['y-']);
+      box(t, -q, -p, 0, h, 1.4, 3.3, ['y-']);
+    }
   });
   const roof = y + 3.3;
   part('station_post', 'door', (t) => {

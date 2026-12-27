@@ -1,4 +1,4 @@
-import { atScreenEdge } from '../touch';
+import { atScreenEdge, loneFinger } from '../touch';
 import type { RoomStage } from './stage';
 
 /**
@@ -98,6 +98,10 @@ export class Hands {
 
   private press(e: PointerEvent): void {
     if (e.pointerType === 'mouse' && e.button > 2) return;
+    if (loneFinger(e) && this.down.size) {
+      this.down.clear();
+      if (this.stick) this.dropStick();
+    }
     this.el.setPointerCapture(e.pointerId);
     const touch = e.pointerType !== 'mouse';
     const d: Down = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, touch, as: 'wait' };

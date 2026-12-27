@@ -11,7 +11,7 @@ import {
   type CoasterLookId,
 } from '../data/park';
 import { offer, type Own } from '../client/parkSketch';
-import { roundOf } from '../seat/ridable';
+import { rideName, roundOf } from '../seat/ridable';
 import { SEAT } from '../client/seatPart';
 import { touchScreen } from '../client/touchWords';
 import type { Game } from '../game';
@@ -22,7 +22,8 @@ import { TRICKS, type Mood, type Trick } from '../sim/park/ring';
 import { thrillWord } from '../sim/park/track';
 import type { ParkReport } from '../sim/systems/themePark';
 import { nameOfWish, type ParkHands, type ParkTab, type Wish } from '../tools/parkHands';
-import { useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { POOR, gateNo, tooDear } from '../tools/parkRisk';
+import { useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import { IconEraser } from './icons';
 import { ParkFace, PriceFace, type ParkFaceId } from './parkFaces';
 import { Slider } from './Slider';
@@ -50,12 +51,15 @@ function wishes(tab: ParkTab): { wish: Wish; face: ParkFaceId; cost: number }[] 
       face: `coaster:${r.id}` as const,
       cost: 0,
     }));
-  return PARK_INFO.filter((i) => (tab === 'rides' ? i.what === 'ride' : i.what !== 'ride')).map((i) => ({
-    wish: { kind: i.id },
-    face: i.id,
-    cost: i.cost,
-  }));
+  return (
+    PARK_INFO.filter((i) => (tab === 'rides' ? i.what === 'ride' : i.what !== 'ride'))
+      // (Those the player can get on first: a phone shows five of the eight, and "ride in it yourself" is what they heard.)
+      .sort((a, b) => Number(canRide(b.id)) - Number(canRide(a.id)))
+      .map((i) => ({ wish: { kind: i.id }, face: i.id, cost: i.cost }))
+  );
 }
+/** One of the rides the player can sit in, and not only watch. */
+const canRide = (kind: ParkThing['kind']): boolean => kind !== 'coaster' && roundOf({ kind }) !== null;
 
 /** The row: the park's card, five tabs and what the open one has; or, with something in hand, what to do with it. */
 export function ParkOptions() {
@@ -74,9 +78,9 @@ export function ParkOptions() {
     const k = t.kind === 'coaster' ? `coaster:${t.look}` : t.kind;
     have.set(k, (have.get(k) ?? 0) + 1);
   }
-  // The newest coaster there is: what was just built is what one wants to try.
+  // The newest there is of what can be ridden: what was just built is what one wants to try.
   const newest = [...game.world.park.things.values()]
-    .filter((t) => t.kind === 'coaster' && t.id < STAND_IN)
+    .filter((t) => (tab === 'rides' ? canRide(t.kind) : t.kind === 'coaster') && t.id < STAND_IN)
     .reduce<ParkThing | null>((a, t) => (a && a.id > t.id ? a : t), null);
   return (
     <div class="subbar panel park-row" data-testid="park-options">
@@ -135,16 +139,22 @@ export function ParkOptions() {
         </>
       ) : (
         [
-          tab === 'coasters' && newest && game.walks && (
+          (tab === 'coasters' || tab === 'rides') && newest && game.walks && (
             <button
               key="ride"
               class="park-card park-ride-now"
               data-testid="park-ride-now"
-              aria-label={`Ride ${coasterName(newest.called ?? [0, 0])}`}
+              aria-label={`Ride ${rideName(newest, true)}`}
               onPointerEnter={() => void SEAT.load()}
               onClick={() => void game.rideCoaster(newest.id)}
             >
-              <ParkFace of={`coaster:${newest.look ?? 'noodle'}`} />
+              <ParkFace
+                of={
+                  newest.kind === 'coaster'
+                    ? `coaster:${newest.look ?? 'noodle'}`
+                    : (newest.kind as ParkFaceId)
+                }
+              />
               <span>Ride it!</span>
             </button>
           ),
@@ -170,6 +180,7 @@ export function ParkOptions() {
             >
               <ParkFace of={face} />
               {!!have.get(face) && <i class="park-have">{have.get(face)}</i>}
+              {game.walks && wish.kind !== 'coaster' && canRide(wish.kind) && <i class="park-sits">Ride</i>}
               <span>{wish.kind === 'coaster' ? nameOfWish(wish) : SHORT[wish.kind]}</span>
             </button>
           )),
@@ -198,6 +209,8 @@ const SHORT: Record<string, string> = {
 function GateRow({ hands }: { hands: ParkHands }) {
   const order = useOneOrder();
   const g = hands.gate;
+  const { treasury } = useGame().world.stats;
+  const no = g && !g.ok ? gateNo(g.why, treasury) : null;
   return (
     <div class="subbar panel park-row park-hand" data-testid="park-options">
       <ParkFace of="gate" size={40} />
@@ -215,7 +228,7 @@ function GateRow({ hands }: { hands: ParkHands }) {
           </>
         ) : (
           <>
-            <b>Not here.</b> {g.why}.
+            <b>{no!.yet ? 'Not yet.' : 'Not here.'}</b> {no!.why}.
           </>
         )}
       </p>
@@ -369,7 +382,11 @@ function OwnRow({ hands, own }: { hands: ParkHands; own: Own }) {
       >
         <b>{coasterName(own.called)}</b>
         <span data-testid="park-say">
-          {said && !said.ok && !wants.length ? `${said.why}.` : `${drop} · ${tip}`}
+          {said && !said.ok && !wants.length
+            ? said.why === POOR && said.cost
+              ? `It ${tooDear(said.cost, hands.treasury)}.`
+              : `${said.why}.`
+            : `${drop} · ${tip}`}
         </span>
       </button>
       {own.line && <Moods hands={hands} on={own.mood} />}
@@ -436,8 +453,10 @@ function HandRow({ hands, game }: { hands: ParkHands; game: Game }) {
               ? 'No path can get here, so guests won’t either.'
               : said.cut.length
                 ? `It would cut off ${theOne(game.world.park!.things.get(said.cut[0]!)!)}.`
-                : WHERE()
-            : `${said.why}.`}
+                : `${WHERE()}${!moving && game.walks && canRide(hand.what.kind) ? ' Then ride it yourself.' : ''}`
+            : said.why === POOR && said.cost
+              ? `${tooDear(said.cost, game.world.stats.treasury)}.`
+              : `${said.why}.`}
       </p>
       <button class="btn park-turn" data-testid="park-turn" aria-label="Turn it" onClick={() => hands.turn()}>
         <svg viewBox="0 0 24 24" aria-hidden="true">

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Told } from '../src/client/adviceNotices';
 import type { Game as GameClass } from '../src/game';
 
 /** Passing messages: the same words twice are one message, said again. */
@@ -41,7 +42,7 @@ describe('news of a blackout tower', () => {
     Object.assign(g, {
       notifications: [],
       noticeId: 1,
-      lastAlert: new Map(),
+      told: new Told(),
       world: {
         civics: new Map(),
         buildings: new Map(),

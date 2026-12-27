@@ -9,6 +9,7 @@ import { useGame, useGameUpdates } from './hooks';
 import { loadProfile, saveProfile, storedProfile, type Profile } from '../client/profile';
 import { prefersReducedMotion } from '../client/settings';
 import { touchScreen } from '../client/touchWords';
+import { walkSwitch } from '../client/wayDown';
 import { inviteLink, relayUrl } from '../net/multiplayer';
 import type { LineState } from '../net/session';
 import {
@@ -42,6 +43,7 @@ import {
 import { IconComputer, IconFriends, IconPencil, IconTicket } from './menus/playIcons';
 import { goTo } from '../client/goTo';
 import { IconTop } from './look/icons';
+import { SendLink } from './SendLink';
 import { openWardrobe } from './look/open';
 
 type Icon = (p: JSX.SVGAttributes<SVGSVGElement>) => JSX.Element;
@@ -91,6 +93,8 @@ export function useYou() {
             value={profile.name}
             data-testid="friends-name"
             title="Shown to the others in the room, nothing else about you is"
+            // (The suggested name goes as they type their own.)
+            onClick={(e) => storedProfile() ?? e.currentTarget.setSelectionRange(0, profile.name.length)}
             onInput={(e) => change({ ...profile, name: (e.target as HTMLInputElement).value })}
           />
         </label>
@@ -557,6 +561,11 @@ export function RoomPanel() {
           <button class="btn" data-testid="room-copy" onClick={copy}>
             {copied ? 'Copied' : 'Copy link'}
           </button>
+          <SendLink
+            link={link}
+            text={`Come and build ${game.world.stats.cityName} with me in Citybloom`}
+            testid="room-send"
+          />
         </div>
         {mp.key && (
           <p class="muted room-invite-code">
@@ -680,6 +689,20 @@ export function RoomPanel() {
               />
               <span>Custom buildings</span>
             </label>
+            {walkSwitch(game) === 'mine' && (
+              <label
+                class="check"
+                title="Walking and driving in the streets, and going indoors: off, whoever is down there comes up (also in Settings, Game)"
+              >
+                <input
+                  type="checkbox"
+                  checked={game.stepInside}
+                  data-testid="room-walk-toggle"
+                  onChange={(e) => game.setStepInside((e.target as HTMLInputElement).checked)}
+                />
+                <span>Step inside</span>
+              </label>
+            )}
           </div>
         )}
         <button class="shell-btn quiet" data-testid="room-leave" onClick={() => game.leaveRoom()}>

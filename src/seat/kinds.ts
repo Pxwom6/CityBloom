@@ -2,6 +2,11 @@ import type { ParkPicture } from '../render/parkPicture';
 import type { ParkThing } from '../sim/park/plan';
 import { CoasterRide, TrainCarrier } from './coaster';
 import type { Carrier, Ridden } from './ridden';
+import { CarouselCarrier, CarouselRide } from './rides/carousel';
+import { HauntedCarrier, HauntedRide } from './rides/haunted';
+import { HelterCarrier, HelterRide } from './rides/helter';
+import { ShipCarrier, ShipRide } from './rides/ship';
+import { TeacupsCarrier, TeacupsRide } from './rides/teacups';
 import { TowerCarrier, TowerRide } from './rides/tower';
 import { WheelCarrier, WheelRide } from './rides/wheel';
 
@@ -21,6 +26,11 @@ export function riddenOf(t: ParkThing, picture: ParkPicture | null, town: Town):
   if (!ready(t, picture)) return null;
   if (t.kind === 'wheel') return new WheelRide(t, picture, town);
   if (t.kind === 'tower') return new TowerRide(t, picture, town);
+  if (t.kind === 'ship') return new ShipRide(t, picture, town);
+  if (t.kind === 'carousel') return new CarouselRide(t, picture);
+  if (t.kind === 'teacups') return new TeacupsRide(t, picture);
+  if (t.kind === 'haunted') return new HauntedRide(t, picture);
+  if (t.kind === 'slide') return new HelterRide(t, picture);
   return null;
 }
 
@@ -29,5 +39,10 @@ export function carrierOf(t: ParkThing, picture: ParkPicture | null, town: Town)
   if (!ready(t, picture)) return null;
   if (t.kind === 'wheel') return new WheelCarrier(t, picture, town);
   if (t.kind === 'tower') return new TowerCarrier(t, picture, town);
+  if (t.kind === 'ship') return new ShipCarrier(t, picture, town);
+  if (t.kind === 'carousel') return new CarouselCarrier(t, picture);
+  if (t.kind === 'teacups') return new TeacupsCarrier(t, picture);
+  if (t.kind === 'haunted') return new HauntedCarrier(t, picture);
+  if (t.kind === 'slide') return new HelterCarrier(t, picture);
   return null;
 }

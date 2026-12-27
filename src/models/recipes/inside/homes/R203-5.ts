@@ -697,7 +697,7 @@ const room: RoomRecipe = {
     { p: 'in_r203_5_bed', wall: ['back', 3.35], o: { quilt: 'sunflower' } },
     { p: 'in_r203_5_desk', wall: ['left', 0.35], o: { w: 2.8 } },
     { p: 'in_r203_5_tub', at: [2.95, 0, 2.3] },
-    { p: 'in_pipes', wall: ['back', -3.1, 2.4], o: { w: 2.8, a: 'verdigris', b: 'tomato', cogs: false } },
+    { p: 'in_pipes', wall: ['back', -2.0, 2.25], o: { w: 2.8, a: 'verdigris', b: 'tomato', cogs: false } },
     { p: 'in_sofa', at: [0.35, 0, 2.55], deg: 0, o: { w: 2, skin: 'lagoon', pillow: 'two' } },
     { p: 'in_r203_5_table', at: [0.35, 0, 0.75] },
     { p: 'in_r203_5_generator', at: [-1.35, 0, -0.1], deg: 72 },
@@ -705,9 +705,10 @@ const room: RoomRecipe = {
     { nook: 'table', at: [2.55, 0, -1.6] },
     { p: 'in_pendant', at: [2.55, 0, -1.6], o: { kind: 'cone', drop: 1.5, skin: 'verdigris', power: 1.2 } },
     { nook: 'bed', wall: ['right', 1.95] },
-    { nook: 'fond', at: [-2.45, 0, -1.85], deg: 15 },
+    { nook: 'fond', at: [-3.6, 0, -0.3], deg: 15 },
     { nook: 'pet', at: [1.5, 0, 0.2], deg: 30 },
     { p: 'in_doormat', at: [0.3, 0, -2.7] },
+    { nook: 'two', at: [-1.3, 0, -1.4] },
   ],
 };
 export default room;

@@ -57,6 +57,7 @@ import {
 } from '../sim/park/plan';
 import { readRing, type Mood, type P2, type Ring, type Trick } from '../sim/park/ring';
 import { openMap } from '../ui/onMap';
+import { POOR, gateNo, gateRisk } from './parkRisk';
 import { nextStroke } from './strokes';
 import type { ToolPointer } from './tool';
 
@@ -171,6 +172,7 @@ export class ParkHands {
 
   constructor(private game: Game) {
     game.world.on('park', () => this.changed());
+    game.world.on('stats', () => this.paid());
   }
 
   // ---------------------------------------------------------------- what kind of tool it is just now
@@ -188,6 +190,9 @@ export class ParkHands {
   }
   private get out(): boolean {
     return this.game.tools.activeId === 'park';
+  }
+  get treasury(): number {
+    return this.game.world.stats.treasury;
   }
   /** Is it played with a finger? (A phone's first tap may be on the row, before the map has felt one.) */
   private get byTouch(): boolean {
@@ -372,7 +377,7 @@ export class ParkHands {
       const r = await game.client.preview(cmd);
       if (seq !== this.seq || !this.out) return;
       if (!r.ok || r.info?.squares !== o.squares.length) {
-        if (!r.ok && r.reason === 'Not enough money') break;
+        if (!r.ok && r.reason === POOR) break;
         continue;
       }
       const homes = (r.info?.demolish as number) ?? 0;
@@ -560,7 +565,7 @@ export class ParkHands {
       key,
       ok: r.ok,
       why: r.ok ? '' : r.reason,
-      cost: r.ok ? r.cost : 0,
+      cost: r.ok ? r.cost : Number(r.info?.cost ?? 0),
       way: (r.info?.way as number[]) ?? [],
       joined: r.info?.joined !== false,
       cut: (r.info?.cut as number[]) ?? [],
@@ -900,14 +905,30 @@ export class ParkHands {
       this.game.setHint({
         x: p.clientX,
         y: p.clientY,
-        text: r.ok ? `Theme park here · $${r.cost.toLocaleString('en-US')}${homes ? ` · replaces ${homes} building${homes > 1 ? 's' : ''}` : ''}` : r.reason, // prettier-ignore
+        text: r.ok ? `Theme park here · $${r.cost.toLocaleString('en-US')}${homes ? ` · replaces ${homes} building${homes > 1 ? 's' : ''}` : ''}` : gateNo(r.reason, this.game.world.stats.treasury).why, // prettier-ignore
         tone: r.ok ? 'ok' : 'bad',
       });
   }
 
-  async buildGate(): Promise<void> {
+  /** The gate where it stands now; asked about first, where its price would leave the town in trouble. */
+  async buildGate(sure = false): Promise<void> {
     const { gate, game } = this;
     if (!gate) return;
+    const { treasury, netMonthly } = game.world.stats;
+    const { sandbox } = game.world.options;
+    const risk = !sure && gate.ok ? gateRisk({ treasury, netMonthly, sandbox }, gate.cost) : null;
+    if (risk)
+      return game.ask({
+        x: innerWidth / 2,
+        y: innerHeight / 2,
+        text: `The gate and a field cost $${gate.cost.toLocaleString('en-US')}. ${risk.words}`,
+        yes: 'Build it',
+        no: 'Not yet',
+        danger: risk.bad,
+        about: [{ x: gate.x, z: gate.z }],
+        onYes: () => void this.buildGate(true),
+        onNo: () => {},
+      });
     const r = await game.act({ type: 'buildPark', x: gate.x, z: gate.z });
     if (!r.ok) {
       game.audio?.play('error');
@@ -1171,6 +1192,24 @@ export class ParkHands {
     if (e.code !== 'KeyR' || !this.hand || this.hand.own) return false;
     this.turn();
     return true;
+  }
+
+  /** The money has come that something in hand, or the gate, was waiting for: the city is asked again. */
+  private paid(): void {
+    const { said, gate, hand, treasury } = this;
+    if (!this.out) return;
+    const now = (o: { ok: boolean; why: string; cost: number } | null) =>
+      !!o && !o.ok && o.why === POOR && o.cost > 0 && treasury >= o.cost;
+    if (hand && now(said)) {
+      this.said = { ...said!, key: '' };
+      void this.price();
+    } else if (now(gate)) {
+      const { x, z } = gate!;
+      const seq = this.gateSeq;
+      void this.game.client.preview({ type: 'buildPark', x, z }).then((r) => {
+        if (seq === this.gateSeq && this.gate === gate) this.gateAt({ x, z }, r);
+      });
+    }
   }
 
   /** Somebody else changed the park, or it was undone: what is in hand is priced afresh, or let go. */

@@ -30,6 +30,8 @@ export class Presses {
   private began: { x: number; y: number } | null = null;
   /** And when (by the events' clock, the page's own). */
   private beganAt = 0;
+  /** The last press was on the map, not on the interface. */
+  private onMap = false;
 
   constructor(private now: () => number = () => performance.now()) {}
 
@@ -44,6 +46,17 @@ export class Presses {
       this.beganAt = e.timeStamp;
     }
     this.last = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+    this.onMap = !ui;
+  }
+
+  /**
+   * Is this click (or the mouse button going down that a browser makes of a tap), on the interface, a tap's that was
+   * on the map? The browser aims it only once the finger has lifted, at whatever is there by then: tap a street low
+   * on an upright phone, and its card opened under the finger and the same tap pressed "One-way south-west" on it.
+   * Every press of a button begins on the button. (A key's click counts no presses, and a script's isn't trusted.)
+   */
+  fellThrough(e: { detail: number; isTrusted: boolean }): boolean {
+    return this.onMap && e.isTrusted && e.detail > 0;
   }
 
   /** A key was pressed: what follows is no part of a double click. */

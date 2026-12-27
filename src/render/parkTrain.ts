@@ -9,6 +9,7 @@ import {
   MeshLambertMaterial,
   Skeleton,
   SkinnedMesh,
+  Sphere,
   Vector3,
   type MeshLambertMaterialParameters,
 } from 'three';
@@ -40,12 +41,14 @@ const KINDS: readonly CarKind[] = Array.from({ length: TRAIN.cars }, (_, i) =>
 
 /** How much the park's lamps light up what moves in it (0 by day … 1 at night). */
 export const byLamps = { value: 0 };
+/** By day a photographer's flash does the same, while a picture is taken (`ParkSeat.snap`). */
+export const flashed = { value: 0 };
 
-/** Plain colours, that shine a little of themselves after dark as the rides do. */
-export function lampLit(o: MeshLambertMaterialParameters): MeshLambertMaterial {
+/** Plain colours, that shine a little of themselves after dark as the rides do (or whenever `lamps` say so). */
+export function lampLit(o: MeshLambertMaterialParameters, lamps = byLamps): MeshLambertMaterial {
   const mat = new MeshLambertMaterial(o);
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uLamps = byLamps;
+    sh.uniforms.uLamps = lamps;
     sh.fragmentShader = `uniform float uLamps;\n${sh.fragmentShader}`.replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
@@ -112,6 +115,7 @@ const UP = new Vector3();
 const WAY = new Vector3();
 const AT = new Vector3();
 const STRETCH = new Vector3();
+const ANYWHERE = new Sphere(new Vector3(), Infinity);
 
 /** A place on the track as a matrix: x to the rider's right, y up, −z the way it goes. */
 export function carMatrix(track: Track, s: number, out: Matrix4): Matrix4 {
@@ -188,6 +192,8 @@ export class ParkTrain {
       mesh.bind(this.skeleton, new Matrix4());
       // (It goes all over the park: never looked for in one place.)
       mesh.frustumCulled = false;
+      // (three would ask every corner where it is, only to know what to draw first.)
+      mesh.boundingSphere = ANYWHERE;
       mesh.castShadow = !lamps;
       // (Seen from its own front seat, the shadow of its rim on itself is a row of squares.)
       mesh.receiveShadow = !lamps && !kept;

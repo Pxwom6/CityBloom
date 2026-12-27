@@ -19,6 +19,8 @@ export interface Pretend {
   /** Which of all the households and customers there could be. */
   seed?: number;
   high?: number;
+  /** Which house of its street (`House.along`): the next one, if it isn't said. */
+  along?: number;
 }
 
 const CITY = 'pretend';
@@ -76,6 +78,7 @@ export function pretend(o: Pretend): Site {
       season,
       hour,
       roll,
+      along: o.along ?? seed + (seedOf(o.design) % 36),
       christmas: false,
     };
     people.forEach((p, n) => {

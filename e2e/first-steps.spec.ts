@@ -293,11 +293,11 @@ for (const orient of ['landscape', 'portrait'] as const) {
             .evaluateAll((all) => all.every((i) => (i as HTMLImageElement).naturalWidth > 0)),
         )
         .toBe(true);
-      // Ashton is too small for a zoo or a theme park yet, and says from when.
-      for (const id of ['news-zoo', 'news-park']) {
-        await expect(page.getByTestId(id)).toBeDisabled();
-        await expect(page.getByTestId(id)).toContainText('residents');
-      }
+      // Ashton is too small for a zoo yet, and its card says from when; a theme park it may open.
+      await expect(page.getByTestId('news-zoo')).toBeDisabled();
+      await expect(page.getByTestId('news-zoo')).toContainText('From 2,000 residents');
+      await expect(page.getByTestId('news-park')).toBeEnabled();
+      await expect(page.getByTestId('news-park')).not.toContainText('residents');
 
       await page.getByTestId('news-inside').tap();
       await expect(page.getByTestId('inside')).toBeVisible({ timeout: 60_000 });

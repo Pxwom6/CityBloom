@@ -132,6 +132,17 @@ export class ToolManager {
       },
       true,
     );
+    // A tap on the map is no press of what it brought out under the finger.
+    for (const type of ['mousedown', 'click'] as const)
+      window.addEventListener(
+        type,
+        (e) => {
+          if (!(e.target as Element | null)?.closest?.('#ui') || !game.presses.fellThrough(e)) return;
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        },
+        true,
+      );
     // (Not a key held down, panning the map while the mouse works.)
     window.addEventListener('keydown', (e) => !e.repeat && game.presses.key(), true);
     window.addEventListener('pointermove', (e) => this.onButtons(e), true);

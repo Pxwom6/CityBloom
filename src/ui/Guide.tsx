@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { useGameUpdates } from './hooks';
+import { useGame, useGameUpdates } from './hooks';
 import { cardWords, touchScreen, wordsFor, type TutorialStep } from '../client/tutorial';
 import { CIVIC_DEFS } from '../data/civic';
 import { TIP_WORDS } from '../client/tipWords';
 import { isPhone, type Game } from '../game';
-import { arrowAt, type ArrowWay } from './layout';
+import { arrowAt, bringIn, type ArrowWay } from './layout';
 import { insets, wordsAround } from './onMap';
 
 /** Pulse the button a tutorial step points at. */
@@ -102,8 +102,16 @@ const SIDE: Record<ArrowWay, string> = { up: 'below', down: 'above', left: 'afte
 function GuidePointer({ testid }: { testid: string }) {
   const [at, setAt] = useState<ReturnType<typeof arrowAt>>(null);
   useEffect(() => {
+    let brought = false;
     const place = () => {
       const el = shownTarget(testid);
+      // A phone's row of choices scrolls: what is pointed at comes into sight, once (the septic tanks stood past the
+      // edge, a sliver of their ring all there was to see).
+      const row = brought ? null : el?.closest<HTMLElement>('.subbar');
+      if (row?.clientWidth) {
+        brought = true;
+        bringIn(row, el as HTMLElement);
+      }
       const r = el?.getBoundingClientRect();
       if (!el || !r || !r.width || !r.height || r.bottom < 0 || r.top > window.innerHeight)
         return setAt(null);
@@ -129,6 +137,43 @@ function GuidePointer({ testid }: { testid: string }) {
       class={`guide-pointer ${SIDE[at.way]}`}
       style={{ left: `${at.x}px`, top: `${at.y}px` }}
       data-testid="guide-pointer"
+      aria-hidden="true"
+    />
+  );
+}
+
+/**
+ * The same arrow on the map (`TutorialStep.spot`), for a step whose tool is in hand and waits to be used there: "the
+ * end of the highway" was a word on a card that had folded by then. Not while a road is being drawn or asked about,
+ * nor where something of the interface lies over the place.
+ */
+function MapPointer({ spot }: { spot: NonNullable<TutorialStep['spot']> }) {
+  const game = useGame();
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    let frame = 0;
+    let clear = false;
+    let looked = -Infinity;
+    const place = (now: number) => {
+      frame = requestAnimationFrame(place);
+      const s = game.tools.road.drawing || game.question ? null : spot(game);
+      const p = s && game.renderer.controller.groundToScreen(s.x, s.z);
+      if (p && now - looked > 200) {
+        looked = now;
+        clear = document.elementFromPoint(p.x, p.y - 4)?.tagName === 'CANVAS';
+      }
+      const next = p && clear ? { x: Math.round(p.x), y: Math.round(p.y) } : null;
+      setAt((was) => (was?.x === next?.x && was?.y === next?.y ? was : next));
+    };
+    frame = requestAnimationFrame(place);
+    return () => cancelAnimationFrame(frame);
+  }, [game, spot]);
+  if (!at) return null;
+  return (
+    <div
+      class="guide-pointer above on-map"
+      style={{ left: `${at.x}px`, top: `${at.y}px` }}
+      data-testid="guide-spot"
       aria-hidden="true"
     />
   );
@@ -185,6 +230,7 @@ export function TutorialCard() {
     came: number;
     unread: boolean;
     self?: number;
+    news?: true;
   }>({ id: undefined, tool: 'select', sheet: false, folded: false, at: 0, came: 0, unread: false });
   /** When a press last began on the card (ms). */
   const pressed = useRef(0);
@@ -216,8 +262,14 @@ export function TutorialCard() {
       window.removeEventListener('pointerdown', press, true);
     };
   }, []);
-  if (fold.current.id !== step?.id)
+  // The same step with something new to do (the homes are full, the road drawn misses the highway) is as good as
+  // another card. (Done, and it goes back to its first words: those have been read.)
+  const news = words?.news;
+  const again = !!news && !fold.current.news;
+  fold.current.news = news;
+  if (fold.current.id !== step?.id || again)
     fold.current = {
+      news,
       id: step?.id,
       tool: game.tools.activeId,
       sheet: false,
@@ -265,6 +317,7 @@ export function TutorialCard() {
   const setOpen = (open: boolean) => {
     const now = performance.now();
     fold.current = {
+      news,
       id: step.id,
       tool: game.tools.activeId,
       sheet,
@@ -288,10 +341,16 @@ export function TutorialCard() {
       {card.event ? 'Got it' : k === card.total - 1 ? 'Finish' : 'Next'}
     </button>
   );
+  const pointer =
+    step.spot && game.tools.activeId === 'road' ? (
+      <MapPointer spot={step.spot} />
+    ) : (
+      target && <GuidePointer testid={target} />
+    );
   if (folded)
     return (
       <>
-        {target && <GuidePointer testid={target} />}
+        {pointer}
         <div class="guide guide-folded panel" data-testid="tutorial" data-step={step.id} data-folded="">
           <button
             class="guide-open"
@@ -314,7 +373,7 @@ export function TutorialCard() {
     );
   return (
     <>
-      {target && <GuidePointer testid={target} />}
+      {pointer}
       <div
         class={`guide panel ${card.event ? 'guide-event' : ''} ${beside ? 'beside-panel' : ''} ${step.screen && game.screen === step.screen ? 'over-screen' : ''} ${arriving ? 'arriving' : ''} ${small ? 'guide-small' : ''}`}
         onPointerDownCapture={() => (pressed.current = performance.now())}
@@ -440,6 +499,8 @@ export function TipCard() {
     game.mode === 'play' &&
     !game.screen &&
     !game.panel &&
+    // (Nor beside the card on how a friend's room works: both teach, and they stood in one place.)
+    !(game.roomIntro && game.net) &&
     !(phone && ((game.selected && !tip.beside) || game.popup || game.question));
   const target = shown ? tip.target?.(game) : undefined;
   useHighlight(target);

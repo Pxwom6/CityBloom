@@ -471,7 +471,7 @@ const room: RoomRecipe = {
     { kind: 'window', wall: 'front', along: 4, w: 1.8, h: 1.6, up: 1 },
   ],
   pieces: [
-    { p: 'in_incinerator_pit', at: [0.55, 0, 1.55], o: { w: 4.6, d: 2.4, h: 3.35 } },
+    { p: 'in_incinerator_pit', at: [0.55, 0, 1.55], o: { w: 4.6, d: 2.1, h: 3.35 } },
     { p: 'in_incinerator_stick', at: [0.55, 0, -0.75], deg: 180 },
     { p: 'in_incinerator_saved', wall: ['back', 4.05], o: { w: 2.9 } },
     { p: 'in_incinerator_mouth', wall: ['left', 1.55], o: { w: 1.6 } },

@@ -45,6 +45,31 @@ const mouse = (x: number, y: number, t: number) => ({
   pointerType: 'mouse',
 });
 
+describe('a tap on the map that brings something out under the finger', () => {
+  it('is no press of it: only a press that began on the interface is', () => {
+    const p = new Presses(() => 1000);
+    const tap = { detail: 1, isTrusted: true };
+    p.press({ ...mouse(150, 635, 1000), pointerType: 'touch' }, false);
+    expect(p.fellThrough(tap), 'the street’s card opened there').toBe(true);
+    expect(p.fellThrough({ detail: 0, isTrusted: true }), 'a button pressed by a key').toBe(false);
+    expect(p.fellThrough({ detail: 1, isTrusted: false }), 'or by the game itself').toBe(false);
+    p.press({ ...mouse(150, 635, 1600), pointerType: 'touch' }, true);
+    expect(p.fellThrough(tap), 'the next tap is the button’s').toBe(false);
+  });
+
+  it('and the page keeps its click from the button, but not the next one', () => {
+    const { hand } = stand();
+    hand.click(150, 635, 'touch');
+    expect(hand.browsers('mousedown', 'ui')).toBe('kept back');
+    expect(hand.browsers('click', 'ui')).toBe('kept back');
+    hand.click(150, 635, 'touch');
+    expect(hand.browsers('click', 'map'), 'the map’s own click').toBe('let through');
+    hand.press(150, 635, undefined, 'touch');
+    expect(hand.browsers('mousedown', 'ui')).toBe('let through');
+    expect(hand.browsers('click', 'ui')).toBe('let through');
+  });
+});
+
 describe('what a double click is', () => {
   it('the same spot within a double click’s time, by mouse or finger', () => {
     let now = 0;
@@ -207,6 +232,7 @@ function stand() {
   onWindow.clear();
   const onCanvas = new Map<string, Listener[]>();
   const canvas = {
+    closest: () => null,
     addEventListener: (type: string, on: Listener) => onCanvas.set(type, [...(onCanvas.get(type) ?? []), on]),
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 4000, height: 4000 }),
   };
@@ -238,6 +264,7 @@ function stand() {
       controller: {
         // A screen pixel is a metre of ground.
         screenToGround: (x: number, y: number) => ({ x, z: y }),
+        groundToScreen: (x: number, z: number) => ({ x, y: z }),
         current: { x: 0, z: 0, distance: 500, yaw: 0, tilt: 0 },
         leftDragPans: true,
         isDragging: false,
@@ -252,7 +279,14 @@ function stand() {
         return this.pick();
       },
     },
-    world: { net: sim.net, netState: sim.state.net, heightAt: () => 5, buildings: new Map(), stats: {} },
+    world: {
+      net: sim.net,
+      netState: sim.state.net,
+      highway: sim.state.highway,
+      heightAt: () => 5,
+      buildings: new Map(),
+      stats: {},
+    },
     overlay: { active: null as string | null },
     client: {
       preview: (cmd: Command): Promise<CommandResult> => Promise.resolve(sim.preview(cmd)),
@@ -426,6 +460,14 @@ function stand() {
       fire(event('pointerup', x, y, 0, ui, pointerType), false);
       now += 1;
       act();
+    },
+    /** What the browser makes of the last press by itself, once it is over, and whether a button would hear of it. */
+    browsers(type: 'mousedown' | 'click', on: 'ui' | 'map') {
+      let kept = 0;
+      const e = { type, target: on === 'ui' ? ui : canvas, detail: 1, isTrusted: true };
+      const keep = { preventDefault: () => kept++, stopImmediatePropagation: () => kept++ };
+      for (const hear of onWindow.get(type) ?? []) hear({ ...e, ...keep });
+      return kept === 2 ? 'kept back' : kept ? 'half kept' : 'let through';
     },
     key(code: string, target: object | null = null, repeat = false) {
       const e = { type: 'keydown', code, key: code, target, repeat, preventDefault() {} };
@@ -870,7 +912,7 @@ describe('a finger the browser takes away in the middle of a drag', () => {
     };
     for (const mode of ['straight', 'free'] as const) {
       const alone = await asked(mode, false);
-      expect(alone, mode).toMatch(/^This road costs \$[\d,]+\.$/);
+      expect(alone, mode).toMatch(/^This road doesn’t join any other yet\. It costs \$[\d,]+\.$/);
       expect(await asked(mode, true), mode).toBe(alone);
     }
   });

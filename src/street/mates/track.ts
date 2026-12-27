@@ -57,6 +57,8 @@ const turn = (a: number, b: number) => Math.atan2(Math.sin(b - a), Math.cos(b - 
 const BEHIND = 160;
 /** A leap further than anybody goes between two words is not walked: they are there (m). */
 const LEAP = 14;
+/** No word is so much longer on its way than the ones before it (ms): then the sender's clock stood still for a while. */
+const STOOD = 3000;
 /** How soon what we showed and what we now know come together (s). */
 const EASE = 0.14;
 
@@ -88,7 +90,10 @@ export class Track {
     const shown = this.heard.length > 0;
     if (shown) this.work(now, this.was);
     // (Clocks drift, and lines get slower for good: the quickest word counts for a little less all the time.)
-    this.lag = Math.min(this.lag + 4, now - at);
+    // (And while their computer slept their clock did too: from then on every word is so much later by it, and the quickest
+    // there was before says nothing any more. They would be shown seconds ahead of themselves, and pulled back at every word.)
+    const late = now - at;
+    this.lag = late > this.lag + STOOD ? late : Math.min(this.lag + 4, late);
     this.heard.push({ at, pose });
     if (this.heard.length > 12) this.heard.shift();
     if (!shown) return;

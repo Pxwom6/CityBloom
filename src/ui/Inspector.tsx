@@ -17,6 +17,7 @@ import { nameInSentence } from './warWords';
 import { formatNumber, useAsked, useGame, useGameUpdates, useOneOrder } from './hooks';
 import type { Game } from '../game';
 import { PLAYER_COLORS } from '../../relay/protocol';
+import { badgeWords } from '../client/badgeWords';
 import { noDoor } from '../client/entry';
 import { garbageVerdict } from '../client/garbageVerdict';
 import { modKey } from '../client/platform';
@@ -1352,6 +1353,9 @@ function BuildingInspector({ id }: { id: number }) {
       ? `${DENSITY_NAMES[d.density]} industry · ${INDUSTRY_TIER_NAMES[d.wealth]}`
       : `${DENSITY_NAMES[d.density]} ${ZONE_NAMES[d.zone]!.toLowerCase()} · ${WEALTH_NAMES[d.wealth]}`;
   const people = d.isResidential ? 'Residents' : 'Workers';
+  // What the badge over it means, first thing: it stood below the fold, among what lifts and lowers the mood.
+  const flags = game.world.buildings.get(d.id)?.flags ?? 0;
+  const badge = badgeWords(flags);
   return (
     <aside class="inspector panel" data-testid="inspector">
       <header>
@@ -1375,6 +1379,11 @@ function BuildingInspector({ id }: { id: number }) {
         {STATE_NAMES[d.state]}
         {d.state === 0 ? ` · ${Math.round(d.progress * 100)}%` : ''}
       </div>
+      {badge && (
+        <div class="warn" data-testid="inspector-badge">
+          {badge}
+        </div>
+      )}
       {d.state === 1 && <GoInside what={{ building: d.id }} />}
       {!d.connected && (
         <div class="warn" data-testid="inspector-cut-off">
@@ -1448,7 +1457,12 @@ function BuildingInspector({ id }: { id: number }) {
           <>
             <dt>Health</dt>
             <dd class={d.sick > 0 && d.treated < 0.5 ? 'neg' : ''} data-testid="inspector-health">
-              {d.sick === 0 ? 'Everyone is well' : `${d.sick} sick · ${Math.round(d.treated * 100)}% in care`}
+              {/* (Fewer than one, by the sim's count, and its badge is out all the same.) */}
+              {d.sick === 0
+                ? flags & 256
+                  ? 'Somebody is ill'
+                  : 'Everyone is well'
+                : `${d.sick} sick · ${Math.round(d.treated * 100)}% in care`}
             </dd>
             <dt>Education level</dt>
             <dd>{EDU_NAMES[Math.min(3, Math.floor(d.edu + 0.25))]}</dd>

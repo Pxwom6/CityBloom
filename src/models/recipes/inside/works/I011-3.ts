@@ -664,7 +664,7 @@ const room: RoomRecipe = {
     { p: 'in_i011_3_sun', at: [-4.35, 0, 2.3], deg: -24, o: { h: 2.05, power: 1 } },
     { p: 'in_pegs', wall: ['left', 1.6, 1.35], o: { n: 3, of: 'aprons', boots: true } },
     { p: 'in_trolley', at: [-4.3, 0, -2.4], deg: 24, o: { skin: 'teal' } },
-    { p: 'in_pendant', at: [0.3, 0, -1.2], o: { skin: 'sunflower', drop: 0.7, kind: 'ball', power: 0.9 } },
+    { p: 'in_pendant', at: [1.35, 0, -1.45], o: { skin: 'sunflower', drop: 0.7, kind: 'ball', power: 0.9 } },
   ],
 };
 export default room;

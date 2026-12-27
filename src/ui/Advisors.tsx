@@ -1,5 +1,8 @@
+import { useRef } from 'preact/hooks';
+import { tookAdvisor } from '../client/cityPart';
 import type { Game } from '../game';
 import type { Advice, AdvisorId } from '../sim/systems/advisors';
+import { adviceOrder } from './adviceOrder';
 import { useGameUpdates } from './hooks';
 import {
   IconAdvisor,
@@ -28,14 +31,29 @@ const ADVISORS: { id: AdvisorId; name: string; Icon: typeof IconBolt }[] = [
   { id: 'planning', name: 'Planning', Icon: IconZone },
 ];
 
+const IDS = ADVISORS.map((a) => a.id);
+
 const TONE = ['good', 'notice', 'warning', 'urgent'] as const;
 const TONE_LABEL = ['All good', 'Worth a look', 'Needs attention', 'Urgent'];
 
 /** Advisors: each names what's wrong in their area, what to do, and flies the camera there. */
 export function AdvisorsPanel() {
   const game = useGameUpdates(500);
-  if (game.panel !== 'advisors') return null;
+  const open = useRef<{ top: AdvisorId | null; order: AdvisorId[]; first: Advice[]; firm: boolean } | null>(
+    null,
+  );
+  if (game.panel !== 'advisors') {
+    open.current = null;
+    return null;
+  }
   const all = game.advice;
+  const list = (open.current ??= { top: tookAdvisor(), order: [], first: all, firm: false });
+  // (They are asked anew as the list opens, and by that answer they stand.)
+  if (!list.firm) {
+    list.order = [];
+    list.firm = all !== list.first;
+  }
+  list.order = adviceOrder(list.order, IDS, all, list.top);
   return (
     <aside class="advisors panel" data-testid="advisors">
       <header>
@@ -45,7 +63,8 @@ export function AdvisorsPanel() {
         </button>
       </header>
       <div class="advisors-list">
-        {ADVISORS.map(({ id, name, Icon }) => {
+        {list.order.map((id) => {
+          const { name, Icon } = ADVISORS.find((a) => a.id === id)!;
           const items = all.filter((a) => a.advisor === id).slice(0, 3);
           if (!items.length) return null;
           const worst = Math.max(...items.map((a) => a.severity));

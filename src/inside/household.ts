@@ -1,4 +1,5 @@
 import { AGES, type Stage } from '../data/people';
+import { CELL } from '../data/zones';
 import type { Person } from '../client/peopleWho';
 import { rollOf } from '../client/peopleWho';
 import type { Nook, RoomRecipe, RoomUse, When } from './recipe';
@@ -6,6 +7,7 @@ import type { Season } from './sky';
 import { cos, sin } from './shapes';
 import { speck } from './shell';
 import { PICTURES } from '../models/kit/shelves/insideHome';
+import { FOR_TWO } from '../models/kit/shelves/insideTwo';
 
 /**
  * Whose room it is: the beds its children need, the thing each of them is fond of, how many are at the table and
@@ -25,7 +27,24 @@ export interface House {
   hour: number;
   /** A number of the household's own. */
   roll: number;
+  /** Where it stands along its street (`along`): the houses beside it have other numbers. */
+  along?: number;
 }
+
+/**
+ * A home's number along its street, by how far along it stands (`s`, metres), on which side, and on which street: those
+ * next door have another, whoever moves in and whatever is pulled down between them; so does the one across the road.
+ */
+export const along = (s: number, side: number, street: number, door = 0): number =>
+  Math.floor(s / CELL) + (side > 0 ? 0 : 1) + street * 5 + door;
+
+/** All that there is for two, each ending of each: round the shelf, and round it again. */
+const RING = [0, 1, 2, 3].flatMap((k) =>
+  FOR_TWO.flatMap((t) => (t.of[k] ? [{ p: t.p, o: { [t.o]: t.of[k] } }] : [])),
+);
+/** What a home has for two to play with. (Seventeen, which no street of houses two or three wide divides.) */
+export const twoOf = (n: number): { p: string; o: Record<string, string> } =>
+  RING[((n % RING.length) + RING.length) % RING.length]!;
 
 const stageOf = (age: number): Stage =>
   age < AGES.child
@@ -262,6 +281,8 @@ export function moveIn(r: RoomRecipe, h: House | null): RoomRecipe {
           ];
         return [];
       }
+      case 'two':
+        return [{ ...at, ...twoOf(h?.along ?? roll) }];
     }
   }
 }

@@ -49,12 +49,14 @@ import {
   ROOM_FRAG,
   ROOM_VERT,
 } from './glsl';
+import { aimEye, framesOf } from './eye';
 import type { Part, Pose } from './maker';
 import { Goings, IDENTITY, moves, type Mat } from './motion';
 import { insidePlan } from './plan';
 import type { Built } from './recipe';
 import { THICK } from './shell';
 import { lightAt, type Light, type When } from './sky';
+import { stir } from './stir';
 import { touched } from './touch';
 
 /**
@@ -90,7 +92,6 @@ export interface Shown {
   seen?: number;
 }
 
-const FOV = 27;
 /** How far off (as `pick` counts) what a finger is really on is taken to be: only what is small and close by is nearer. */
 const HELD = 55;
 const TILT = { least: 0.24, most: 1.25 };
@@ -201,7 +202,7 @@ export class RoomView {
 
   private renderer: WebGLRenderer;
   private scene = new Scene();
-  readonly camera = new PerspectiveCamera(FOV, 1, 0.5, 120);
+  readonly camera = new PerspectiveCamera(27, 1, 0.5, 120);
   private key = new DirectionalLight(0xffffff, 1);
   private sun = new DirectionalLight(0xffffff, 1);
   private uniforms: Record<string, IUniform>;
@@ -261,7 +262,6 @@ export class RoomView {
   private width = 2;
   private height = 2;
   private free: Rect = { x: 0, y: 0, w: 2, h: 2 };
-  private far = 20;
   readonly stats = { frames: 0, calls: 0, tris: 0, ms: 0 };
 
   constructor(
@@ -793,50 +793,36 @@ export class RoomView {
   }
 
   private aim(): void {
-    const c = this.camera;
-    const room = this.room!;
-    const { free } = this;
-    c.aspect = this.width / this.height;
-    // The angle is that of the part of the screen nothing covers.
-    c.fov = (2 * Math.atan(Math.tan((FOV * Math.PI) / 360) * (this.height / free.h)) * 180) / Math.PI;
-    const [cy, sy, ct, st] = [
-      Math.cos(this.yaw),
-      Math.sin(this.yaw),
-      Math.cos(this.tilt),
-      Math.sin(this.tilt),
-    ];
-    // How far off the whole room fits: its corners, up to the walls' tops.
-    const t = Math.tan((FOV * Math.PI) / 360);
-    let far = 6;
-    for (const w of room.walls)
-      for (const y of [-0.25, room.h]) {
-        const [x, z] = w.a;
-        const right = -x * cy + z * sy;
-        const back = x * sy + z * cy;
-        const depth = back * ct - (y - 0.7) * st;
-        const up = back * st + (y - 0.7) * ct;
-        far = Math.max(
-          far,
-          Math.abs(up) / (t * 0.95) - depth,
-          Math.abs(right) / (t * 0.95 * (free.w / free.h)) - depth,
-        );
-      }
-    this.far = far / this.near;
-    const { look } = this;
-    c.position.set(look.x - sy * ct * this.far, look.y + st * this.far, look.z - cy * ct * this.far);
-    c.lookAt(look);
-    c.near = Math.max(0.3, this.far - 18);
-    c.far = this.far + 40;
-    const dx = free.x + free.w / 2 - this.width / 2;
-    const dy = free.y + free.h / 2 - this.height / 2;
-    c.setViewOffset(this.width, this.height, -dx, -dy, this.width, this.height);
-    c.updateProjectionMatrix();
-    c.updateMatrixWorld();
+    const { yaw, tilt, near, look: at, width, height, free } = this;
+    aimEye(this.camera, this.room!, { yaw, tilt, near, at }, width, height, free);
   }
 
   toScreen(x: number, y: number, z: number): [number, number] {
     const v = new Vector3(x, y, z).project(this.camera);
     return [((v.x + 1) / 2) * this.width, ((1 - v.y) / 2) * this.height];
+  }
+
+  /**
+   * Where everything of some toys is about to be, for so many seconds, and where the furniture they are part of stands (the
+   * pot the beanstalk comes out of): the corners of boxes (`stir`).
+   */
+  coming(toys: ReadonlySet<number>, secs: number): { toys: Float32Array; rest: Float32Array } {
+    const { room, folds, calm } = this;
+    if (!room || !toys.size) return { toys: new Float32Array(), rest: new Float32Array() };
+    const now = { hour: this.when.hour, folds, h: room.h, calm };
+    const of = new Set(room.parts.filter((p) => toys.has(p.toy)).map((p) => p.of));
+    return {
+      toys: stir(room, this.go.twin(), now, (p) => toys.has(p.toy), secs),
+      rest: stir(room, this.go.twin(), now, (p) => p.toy < 0 && p.of >= 0 && of.has(p.of), 0),
+    };
+  }
+  /** The parts of the canvas such boxes are in, as it is looked at now: four numbers each. */
+  framesOf(corners: Float32Array): Float32Array {
+    return framesOf(corners, this.camera, this.width, this.height);
+  }
+  /** Where the camera stands: another place means that everything on the canvas is somewhere else. */
+  get eye(): Readonly<{ x: number; y: number; z: number }> {
+    return this.camera.position;
   }
 
   // ---- taps
@@ -883,7 +869,7 @@ export class RoomView {
   }
 
   /** The toy or the person right under a point of the canvas, if there is one. */
-  private under(px: number, py: number): { toy: number } | { who: number } | null {
+  under(px: number, py: number): { toy: number } | { who: number } | null {
     const room = this.room;
     if (!room) return null;
     const ray = new Raycaster();
@@ -929,8 +915,8 @@ export class RoomView {
   }
 
   /** Somebody else has set it on or off, or going: as `press`, but to how they have it. */
-  set(i: number, on: boolean): void {
-    this.go.set(i, on);
+  set(i: number, on: boolean, ago = 0): void {
+    this.go.set(i, on, ago);
   }
 
   // ---- a frame

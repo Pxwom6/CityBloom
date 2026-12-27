@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { tellFestivals } from '../src/client/festivalsTold';
 import { TIPS, pickTip } from '../src/client/tutorial';
+import { PARK_OPENS, ParkOpens } from '../src/client/roomForPark';
+import { PARK } from '../src/data/park';
 import { newcomerNote, raidNote } from '../src/client/friendsWar';
 import { raidVerdict } from '../src/net/regionLink';
 import { LONG_COMMUTE } from '../src/data/balance';
@@ -318,6 +320,117 @@ describe('the README on what the region refuses a friend’s raid for', () => {
 });
 
 /** City Life's tips: each comes at the first of its thing, and none before. */
+/** The second hour, played: six tips in a row at the tutorial's end, ten for a friend who joined, two over a park being laid. */
+describe('tips that can wait', () => {
+  const town = (tool = 'select', stats: Partial<CityStats> = {}) => {
+    const g = gameWith({ netMonthly: 900, population: 1_140, peak: 1_140, milestone: 1, ...stats });
+    Object.assign(g.world, { options: {} });
+    return Object.assign(g, {
+      ...{ mode: 'play', readOnly: false, tools: { activeId: tool, road: {} } },
+      ...{ life: { people: { followed: [] }, paper: {} }, timelapse: { info: () => null } },
+      renderer: { controller: {} },
+    });
+  };
+  const next = (g: Game, soon = false, seen = ['services']) =>
+    pickTip(g, null, false, new Set(seen), soon)?.id ?? null;
+
+  it('come a while after the last, and into empty hands', () => {
+    expect(next(town())).toBe('milestone');
+    expect(next(town(), true)).toBeNull();
+    expect(next(town('park'))).toBeNull();
+    expect(next(town('road'))).toBeNull();
+  });
+
+  it('give way to trouble, which comes at once', () => {
+    const { utilities } = base;
+    const dark = { utilities: { ...utilities, power: { ...utilities.power, unserved: 9 } } };
+    expect(next(town('select', dark), true)).toBe('noPower');
+    expect(next(town('park', dark), true)).toBe('noPower');
+    expect(tip('raidComing').canWait).toBeUndefined();
+    expect(TIPS.filter((t) => t.urgent && t.canWait)).toEqual([]);
+  });
+
+  it('that is about the tool in hand comes with it', () => {
+    expect(next(town('terrain'), true)).toBe('terrain');
+  });
+
+  it('say last of all how to report a problem', () => {
+    expect(TIPS.at(-1)!.id).toBe('reportProblem');
+  });
+
+  it('are not a second card on how rooms work, for whoever has just joined and closed the first', () => {
+    const inRoom = (isHost: boolean) =>
+      Object.assign(town(), { net: { session: { state: 'playing', isHost, players: [], you: 1 } } });
+    expect(tip('shared').when(inRoom(true))).toBe(true);
+    expect(tip('shared').when(inRoom(false))).toBe(false);
+  });
+});
+
+describe('a word before it is too late, once', () => {
+  const { utilities } = base;
+  const using = (demand: number, unserved = 0) =>
+    gameWith({
+      population: 1_000,
+      utilities: { ...utilities, power: { ...utilities.power, supply: 280, demand, unserved } },
+    });
+
+  it('says that the town is outgrowing its power, before the lights go out', () => {
+    const t = tip('nearLimit');
+    expect(t.when(using(240))).toBe(false);
+    expect(t.when(using(257))).toBe(true);
+    // (Then there is another one.)
+    expect(t.when(using(300, 12))).toBe(false);
+    expect(tip('noPower').when(using(300, 12))).toBe(true);
+    expect(t.canWait).toBeUndefined();
+  });
+
+  it('tells of the bank who waits for money and could pay it back', () => {
+    const t = tip('loan');
+    const g = (stats: Partial<CityStats>) =>
+      gameWith({ population: 1_141, treasury: 3_949, netMonthly: 3_275, loans: 0, ...stats });
+    expect(t.when(g({}))).toBe(true);
+    const not: Partial<CityStats>[] = [
+      { treasury: 20_000 },
+      { netMonthly: 400 },
+      { loans: 1 },
+      { population: 200 },
+    ];
+    for (const n of not) expect(t.when(g(n)), JSON.stringify(n)).toBe(false);
+  });
+});
+
+describe('the theme park, open at a thousand', () => {
+  const looks = (peaks: number[], o: { taught?: boolean; may?: boolean; all?: boolean } = {}) => {
+    const p = new ParkOpens();
+    for (const peak of peaks) p.look({ peak, unlockAll: !!o.all }, !!o.taught, o.may ?? true);
+    return p;
+  };
+
+  it('is told to a city that comes to it past the tutorial, whose last card says it', () => {
+    expect(PARK_OPENS).toBe(PARK.unlockPopulation);
+    expect(looks([640, 990]).now).toBe(false);
+    expect(looks([640, 990, 1_004]).now).toBe(true);
+    expect(looks([640, 990, 1_004], { taught: true }).now).toBe(false);
+  });
+
+  it('is no news to a city that opens with its thousand, nor where there is none to be had', () => {
+    expect(looks([1_300, 1_400, 5_000]).now).toBe(false);
+    expect(looks([1_000, 1_001]).now).toBe(false);
+    expect(looks([990, 1_004], { may: false }).now).toBe(false);
+    expect(looks([0, 1_004], { all: true }).now).toBe(false);
+  });
+
+  it('is told once, before the general tips that wait, and goes when its tool is taken up', () => {
+    const g = gameWith({ netMonthly: -1_200, population: 1_004 });
+    Object.assign(g, { parkOpens: looks([990, 1_004]) });
+    const t = pickTip(g, null, false, new Set());
+    expect(t?.id).toBe('parkOpens');
+    expect(pickTip(g, null, false, new Set(['parkOpens']))?.id).toBe('money');
+    (g.tools as { activeId: string }).activeId = 'park';
+    expect(pickTip(g, t, false, new Set(['parkOpens']))).toBeNull();
+  });
+});
+
 describe('tips for City Life', () => {
   const city = (o: {
     civics?: object[];

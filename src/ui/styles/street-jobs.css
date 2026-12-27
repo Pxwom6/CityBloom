@@ -204,6 +204,10 @@
   display: grid;
   gap: 0.12rem;
 }
+/* (Whoever rides along has nothing to stop.) */
+.jobs-now:last-child {
+  margin-right: 0.9rem;
+}
 .jobs-now b {
   overflow: hidden;
   text-overflow: ellipsis;

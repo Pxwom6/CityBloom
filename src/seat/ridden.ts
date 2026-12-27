@@ -1,9 +1,11 @@
 import type { Group, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { SeatSounds } from '../audio/seatSounds';
+import type { Look } from '../look/look';
 import type { Person } from '../look/person';
 import type { Sitter } from './crew';
 import type { Eyes } from './eyes';
 import type { Hands } from './hands';
+import type { Driven } from './rides/wheels';
 import type { Turn } from './turns';
 
 /**
@@ -55,6 +57,8 @@ export interface Sat {
   /** They asked for less movement; and for nothing that flashes or shakes. */
   readonly calm: boolean;
   readonly soft: boolean;
+  /** Which way their thumb pushes on the glass (x to the right, y up), where that is the wheel; null: it doesn't. */
+  readonly thumb?: { x: number; y: number } | null;
   /** What a friend is called. */
   nameOf?(id: number): string;
 }
@@ -70,6 +74,19 @@ export interface Stage {
   ready(ms: number): boolean;
 }
 
+/** The dodgems from above (tests and pictures): each car, whose hats are in its pile, and a number for all of it. */
+export interface FloorView {
+  /** Which way the player looks (radians, from x to z). */
+  yaw: number;
+  cars: { x: number; z: number; a: number; speed: number; hats: number[] }[];
+  /** How many bumps there were, whose pile the hen has chosen, and the state's own number at a step of the round. */
+  bumps: number;
+  tallest: number;
+  sum: string;
+  /** Triangles of all there is on the floor but the people. */
+  triangles: number;
+}
+
 export interface Ridden {
   /** Its name, and seconds once round. */
   readonly name: string;
@@ -81,12 +98,25 @@ export interface Ridden {
   /** The button for both hands: to do it, and to stop. */
   readonly does: readonly [string, string];
   /** What is on that button, where it isn't two hands; and there is no bar to put them back on. */
-  readonly icon?: 'carrot' | 'wheel' | 'ghost' | 'mat';
+  readonly icon?: 'carrot' | 'wheel' | 'ghost' | 'mat' | 'hats';
   readonly bare?: boolean;
   /** It matters to everybody when they press it: it counts from the next beat (`turns.ts`). */
   readonly beats?: boolean;
+  /**
+   * They drive it: a thumb anywhere on the glass is the wheel, what everybody does with theirs goes to the others, and one sees
+   * oneself in it, from outside. (`dresses`: their hat is in the ride's hands, and not on their head.)
+   */
+  readonly steers?: boolean;
+  readonly drives?: Driven;
+  /** Everybody's car as this page has it (tests and pictures). */
+  floor?(): FloorView;
+  dresses?(look: Look, shirt: string): void;
+  /** What is counted down in the middle of the view just now: "3", "2", "1", "Go!"; null: nothing. */
+  counts?(t: number): string | null;
   /** It spins: whoever wants to sit still while it does says so with a button of its own. */
   steady?: boolean;
+  /** The game is over, and the round isn't yet: that button is gone, and the names over friends one drives with. */
+  rests?(t: number): boolean;
   /** Is this the moment to press it? (Where it matters when: the button says so by itself.) */
   now?(s: Sat): boolean;
   /** How far out what they sit in swings (radians), if it does. */

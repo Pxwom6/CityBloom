@@ -195,8 +195,8 @@ export class HauntedCarrier implements Carrier {
     // Who is there: players, and the park's own guests on what is free of a bed that has any.
     const seats = new Set(all.map((o) => o.seat % SEATS));
     if (mine >= 0) seats.add(mine % SEATS);
-    const alone = seats.size < 2;
     const held = this.watched.riders(a, SEATS, this.mine);
+    const alone = held.size < 2;
     const sits: Sitter[] = [...all];
     const beds = [...new Set([0, ...[...seats].map(bedOf)])];
     for (const bed of beds)

@@ -2354,6 +2354,9 @@ export class RegionRoom {
     if (!city) {
       if (this.meta.match && this.meta.match.phase !== 'lobby')
         return this.reject(conn, 'full', 'This match has already started: ask for a place in the next one');
+      // (A place kept for somebody who was away as the rematch was asked for is whoever's who is here.)
+      const gone = this.meta.match?.players.find((p) => p.away);
+      if (gone && this.meta.cities.length >= MAX_CITIES) this.dropCity(gone.slot);
       if (this.meta.cities.length >= MAX_CITIES)
         return this.reject(
           conn,
@@ -2392,7 +2395,7 @@ export class RegionRoom {
     st.slot = city.slot;
     conn.bind?.(city.slot, m.v);
     // A quick match (M43): the city is a player of it (founding until it says it's ready).
-    if (this.meta.match) playerOf(this.meta.match, city.slot);
+    if (this.meta.match) delete playerOf(this.meta.match, city.slot).away;
     // A new city is written at once (four at most, ever); a change at the city's pace.
     if (write === 'new') this.save();
     else if (write === 'changed') this.changed(city.slot);
@@ -2505,7 +2508,7 @@ export class RegionRoom {
     let changed = false;
     this.mindHost(now);
     if (autoStartDue(m, online, now)) {
-      startMatch(m, now, online);
+      startMatch(m, now);
       changed = true;
     }
     if (clockPhase(m, now) === 'start') {
@@ -2524,7 +2527,11 @@ export class RegionRoom {
       finishMatch(m, 'alone', now);
       changed = true;
     }
-    if (finalDue(m, now, online)) {
+    // (One whose line went just before the bell is waited for as if it were here: it hasn't left.)
+    const bell = (m.finalAt ?? now) - 3 * MATCH.reportMs;
+    const near = (slot: number) =>
+      online(slot) || this.meta!.cities.some((c) => c.slot === slot && c.heard >= bell);
+    if (finalDue(m, now, near)) {
       const r = decideMatch(m, this.matchCities());
       const w = r.rows.find((x) => x.slot === r.winner);
       this.toAll({ t: 'notice', text: w ? `${w.name} won the match` : 'The match is over' });
@@ -2685,7 +2692,7 @@ export class RegionRoom {
           for (const [c, st] of this.conns) if (st.slot === slot) c.send({ t: 'notice', text: why });
           return;
         }
-        startMatch(match, now, online);
+        startMatch(match, now);
         this.save();
         this.broadcast();
         this.advanceMatch(now);

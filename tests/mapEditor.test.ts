@@ -289,6 +289,7 @@ describe('the map editor’s page', () => {
       settings: { autosaveMinutes: 5 },
       hideSaves: 0,
       lastSavedAt: 0,
+      match: { active: false, kept: false },
       client: { query: (q: Parameters<Sim['query']>[0]) => Promise.resolve(sim.query(q)) },
       dispatch: (cmd: Command) => Promise.resolve(sim.dispatch(cmd)),
       renderer: { canvas: { parentElement: { appendChild: () => undefined } } },

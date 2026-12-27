@@ -7,7 +7,8 @@ import type { DigEffects } from '../../render/dig/show';
 import { toCity, toLot } from '../../render/dig/hole';
 import { DEEPEST, floorAt } from '../../render/dig/pit';
 import { nextPiece, piecesOf } from '../../render/dig/where';
-import { useGameUpdates } from '../../ui/hooks';
+import { formatMoney, useGameUpdates, useOneOrder } from '../../ui/hooks';
+import { IconSpade } from '../../ui/icons';
 import type { Offer, StreetHost, StreetPart } from '../parts';
 import { Standing } from '../place';
 import type { Post } from '../solid';
@@ -38,7 +39,10 @@ export function dig(street: StreetHost): StreetPart {
     street.lens = DOINGS[e.pit!.dig!.find].free(street, e, BentView);
     game.drawNow();
   };
+  /** The lamps are on them: to be told when they aren't any more. */
+  let shone = 0;
   const gone = () => {
+    if (shone) street.lamplight((shone = 0));
     play?.it?.dispose?.();
     play = null;
     posts.length = built.length = 0;
@@ -51,6 +55,7 @@ export function dig(street: StreetHost): StreetPart {
       lens?.frame(dt);
       const { place } = street;
       if (!e) return gone();
+      e.line = lens?.line ?? null;
       if (!place.besides.includes(posts)) place.besides.push(posts);
       if (!place.built.includes(built)) place.built.push(built);
       const show = e.find!;
@@ -60,7 +65,7 @@ export function dig(street: StreetHost): StreetPart {
       show.lookFrom(near ? me : null);
       if (play?.of !== show) {
         gone();
-        play = { of: show, it: DOINGS[e.pit!.dig!.find].play?.(street, e) ?? null };
+        play = { of: show, it: DOINGS[e.pit!.dig!.find].play?.(street, e, BentView) ?? null };
         show.shifted = true;
       }
       if (show.shifted) {
@@ -77,7 +82,8 @@ export function dig(street: StreetHost): StreetPart {
       }
       const friends = [...(game.mates.here?.friends.values() ?? [])].flatMap((f): Mate[] => {
         const parts = f.done.splice(0);
-        if (!f.at) return [];
+        // (Behind a door, in a train or in a friend's car: they are not down here, wherever that is.)
+        if (!f.at || f.inside) return [];
         const p = toLot(at, f.at.x, f.at.z);
         const q = toLot(at, f.at.x + Math.cos(f.at.heading), f.at.z + Math.sin(f.at.heading));
         const mate = { id: f.id, x: p.x, z: p.z, way: Math.atan2(q.z - p.z, q.x - p.x) };
@@ -85,20 +91,26 @@ export function dig(street: StreetHost): StreetPart {
           for (const part of parts) play?.it?.heard?.(mate, part);
         return [mate];
       });
+      // (By the lamps' light, whoever is down there: friends as well.)
+      const lamps = (z: { x: number; z: number }) =>
+        floorAt(show.state, z.x, z.z, e.pit!.dig!.find) === null ? 0 : e.lamps * 1.7;
+      shone = lamps(me);
+      street.lamplight(shone);
+      for (const m of friends) game.mates.here?.friends.get(m.id)?.lamplight(lamps(m));
       if (near) play.it?.frame(dt, { show, at, camera: game.renderer.camera, me, friends, busy: !!lens });
     },
     noCar() {
       const e = here();
       if (!e) return false;
       const me = toLot(e.at!, street.self.x, street.self.z);
-      return floorAt(e.find!.state, me.x, me.z) !== null;
+      return floorAt(e.find!.state, me.x, me.z, e.pit!.dig!.find) !== null;
     },
     offer(): Offer | null {
       const e = here();
       const d = e?.pit?.dig;
       if (!e || !d || street.lens || street.car || e.pit!.flooded || e.pit!.damage > 0) return null;
       const me = toLot(e.at!, street.self.x, street.self.z);
-      if (floorAt(d.state, me.x, me.z) === null) return null;
+      if (floorAt(d.state, me.x, me.z, d.find) === null) return null;
       // By any piece will do to begin with; from there it goes from one to the next.
       const kind = KINDS[d.find];
       let away = Infinity;
@@ -125,6 +137,7 @@ export function dig(street: StreetHost): StreetPart {
 function BentView({ street }: { street: StreetHost }) {
   const game = useGameUpdates(100);
   const pad = useRef<HTMLDivElement>(null);
+  const order = useOneOrder();
   const brush = street.lens instanceof Bent ? street.lens : null;
   useLayoutEffect(() => {
     const el = pad.current;
@@ -183,26 +196,29 @@ function BentView({ street }: { street: StreetHost }) {
   }, [brush]);
   if (!brush) return null;
   const { out, all } = brush.count;
-  const first = out === 0 && !brush.said;
-  const d = game.world.civics.get(game.renderer.dig.effects?.pit?.id ?? -1)?.dig;
+  const words = brush.said ?? brush.hint;
+  const { further } = brush;
   return (
     <div class="brush-view" data-testid="brush">
       <div class="brush-pad" ref={pad} data-testid="brush-pad" />
       <div class="brush-top">
-        <div
-          class="brush-pips"
-          role="img"
-          aria-label={`${out} of ${all} out`}
-          data-testid="brush-count"
-          data-out={out}
-        >
-          {Array.from({ length: all }, (_, k) => (
-            <i key={k} data-on={k < out ? '' : undefined} />
-          ))}
-        </div>
-        {(brush.said || first) && (
+        {all > 0 && (
+          <div
+            class="brush-pips"
+            role="img"
+            aria-label={`${out} of ${all} out`}
+            data-testid="brush-count"
+            data-find={game.renderer.dig.effects?.pit?.dig?.find}
+            data-out={out}
+          >
+            {Array.from({ length: all }, (_, k) => (
+              <i key={k} data-on={k < out ? '' : undefined} />
+            ))}
+          </div>
+        )}
+        {words && (
           <div class="brush-said" data-testid="brush-said" role="status" key={brush.said ?? 'first'}>
-            {brush.said ?? (d && FIND_WORDS[d.find].doing.how)}
+            {words}
           </div>
         )}
       </div>
@@ -220,6 +236,17 @@ function BentView({ street }: { street: StreetHost }) {
             }}
           >
             Next
+          </button>
+        )}
+        {further !== null && (
+          <button
+            class="street-big act offer brush-on"
+            data-testid="brush-on"
+            disabled={order.busy}
+            onClick={() => order.send(() => brush.digOn())}
+          >
+            <IconSpade />
+            Dig on <b>{game.world.options.sandbox ? 'free' : formatMoney(further)}</b>
           </button>
         )}
       </div>

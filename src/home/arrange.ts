@@ -217,7 +217,7 @@ export class Arranger {
       this.picked = on;
       return this.turnIt();
     }
-    const at = this.host.view.floorAt(f.x, f.y);
+    const at = this.host.view.flatAt(f.x, f.y);
     if (at && this.picked !== null && this.inside(at)) return this.sendTo({ x: at[0], z: at[1] });
     if (this.picked !== null) this.host.play('swish');
     this.picked = null;
@@ -271,7 +271,7 @@ export class Arranger {
       this.loose = this.off(n, kind, t, middleOf(room, kind, t));
     }
     const l = this.loose;
-    const floor = view.floorAt(f.x0, f.y0);
+    const floor = view.flatAt(f.x0, f.y0);
     if (!floor) return false;
     [f.dx, f.dz] = [l.x - floor[0], l.z - floor[1]];
     l.carried = true;
@@ -297,7 +297,7 @@ export class Arranger {
       this.over = tray;
       this.host.changed();
     }
-    const at = this.host.view.floorAt(f.x, f.y);
+    const at = this.host.view.flatAt(f.x, f.y);
     if (!at) return;
     const wish = { x: at[0] + f.dx, z: at[1] + f.dz };
     this.wish = wish;
@@ -416,7 +416,7 @@ export class Arranger {
     // (Another finger may have something in the air: that is where it was, then.)
     this.lost();
     this.land();
-    const at = finger && view.floorAt(finger.x, finger.y);
+    const at = finger && view.flatAt(finger.x, finger.y);
     const spot = at ? { x: at[0], z: at[1] } : { x: 0, z: 0 };
     const to = settle(room, kind, spot, 0, this.host.things());
     if (!to) {

@@ -1,7 +1,8 @@
-import { doorOf, doorstep, type StreetDoor } from './doors';
+import { doorOf, type StreetDoor } from './doors';
 import type { NearBuilding } from './cityPlace';
 import { Carry } from './controls';
 import { INSIDE } from '../ui/parts';
+import { lookOut } from './lookOut';
 import { humOf, type Behind } from './roomHum';
 import type { Followed } from './shoulder';
 import type { Street } from './street';
@@ -18,13 +19,10 @@ interface Spot {
 
 /** How fast they go through a door (m/s), and how long it takes at the least and the most (s). */
 const THROUGH = 3.2;
-const LONG = { least: 0.18, most: 0.75, climb: 0.9 };
+const LONG = { least: 0.18, most: 1.1, climb: 0.9 };
 /** Seconds before they knock again, and before they give up, while the rooms' part of the game is on its way. */
 const KNOCK = 0.7;
 const GIVE_UP = 10;
-/** How far round from straight ahead the camera may look as they come out (radians), and how much room it wants (m). */
-const TURNS = [0, 0.5, -0.5, 0.85, -0.85, 1.15, -1.15];
-const ROOM = 2.5;
 /** Which way the camera looks at whoever comes down the mayor's slide: from the garden, back up at the house. */
 const FROM_BELOW = Math.PI * 0.8;
 /** How far before the sill they stop to knock (m). */
@@ -173,17 +171,18 @@ export class Indoors {
     s.sounds.room(null);
     if (this.slideOut()) return;
     place.look(door.x, door.z);
-    const at = doorstep(place, door, WALK.r);
+    // (Out from under the porch, if it is a deep one, and the camera where there is something to see.)
+    const at = lookOut(view, place, door);
     const here = { x: door.x, y: at?.y ?? door.y, z: door.z, heading: door.out };
-    this.eyes = at && { ...at, speed: 0 };
+    this.eyes = at;
     this.carry = new Carry(s.controls, door.out);
     this.phase = 'leaving';
     if (at) {
       this.steps = game.lessMotion ? null : new Led(here, at);
-      Object.assign(walker, this.steps ? here : at, { vx: 0, vz: 0, vy: 0, grounded: true });
+      const { x, y, z, heading } = this.steps ? here : at;
+      Object.assign(walker, { x, y, z, heading }, { vx: 0, vz: 0, vy: 0, grounded: true });
     } else walker.put(place, here.x, here.z, here.y + 0.5, here.heading);
-    if (this.eyes) this.lookOut(this.eyes);
-    else view.set(walker, false);
+    if (!at) view.set(walker, false);
     if (!this.steps) this.over();
     s.sounds.play('doorShut');
   }
@@ -214,18 +213,6 @@ export class Indoors {
     return true;
   }
 
-  /** The camera over their shoulder, or, with the wall at its back, turned along it until there is room for it. */
-  private lookOut(who: Followed): void {
-    const { view, place } = this.s;
-    let [best, far] = [0, -1];
-    for (const turn of TURNS) {
-      view.set({ ...who, heading: who.heading + turn }, false);
-      view.follow(place.still, who, 0);
-      if (view.distance > far + 0.3) [best, far] = [turn, view.distance];
-      if (far > ROOM) break;
-    }
-    view.set({ ...who, heading: who.heading + best }, false);
-  }
   /** Where the camera looks while they walk out: at the spot they will stand on. */
   eyes: Followed | null = null;
 

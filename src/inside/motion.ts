@@ -88,7 +88,7 @@ export interface Going {
 /** The toys of a room, and what in them has its turn later than the rest, or while they are off (`Cue`). */
 export class Goings {
   readonly toys: Going[];
-  readonly cues: { on: boolean; k: number; ran: number }[];
+  readonly cues: { on: boolean; k: number; ran: number; way: number }[];
   time = 0;
 
   constructor(
@@ -104,7 +104,7 @@ export class Goings {
       until: Infinity,
       touched: false,
     }));
-    this.cues = turns.map(() => ({ on: false, k: 0, ran: 0 }));
+    this.cues = turns.map(() => ({ on: false, k: 0, ran: 0, way: 0 }));
     this.cue(1);
   }
 
@@ -139,7 +139,7 @@ export class Goings {
       const from = q.after ?? 0;
       const its = ago >= from && ago < from + (q.lasts ?? Infinity);
       c.on = q.off ? !its : its;
-      c.k = c.on ? 1 : 0;
+      c.k = c.way = c.on ? 1 : 0;
       c.ran = its && !q.off ? ago - from : 0;
     });
   }
@@ -196,7 +196,13 @@ export class Goings {
       const on = q.off ? !its : its;
       if (on && !c.on) c.ran = 0;
       c.on = on;
-      c.k += ((on ? 1 : 0) - c.k) * ease;
+      const to = on ? 1 : 0;
+      if (q.slow) {
+        // (It gets going, and it comes to rest.)
+        const by = ease === 1 ? 1 : dt / q.slow;
+        c.way += Math.min(by, Math.max(-by, to - c.way));
+        c.k = c.way * c.way * (3 - 2 * c.way);
+      } else c.k += (to - c.k) * ease;
       // (All the way there, or gone: nobody sees the last hundredth, and it would never come.)
       if (Math.abs(c.k - (on ? 1 : 0)) < 0.012) c.k = on ? 1 : 0;
       if (on) c.ran += dt;
@@ -210,6 +216,14 @@ export class Goings {
       if (t.hush && i !== own) left *= 1 - t.hush * this.toys[i]!.k;
     });
     return 1 - left;
+  }
+
+  /** How far the room leans (radians). */
+  roll(): number {
+    return this.of.reduce((s, { roll }, i) => {
+      const t = this.toys[i]!;
+      return s + (roll && t.on && t.since < roll.lasts ? roll.by : 0);
+    }, 0);
   }
 
   /** How far something of toy `toy`, or with a turn of its own, has got; and for how long it has been going. */

@@ -45,6 +45,22 @@ describe('a page out of sight', () => {
     expect(c.said).toHaveLength(1);
   });
 
+  it('is back with the moment it went, by the calendar, unless it was a glance', () => {
+    const back: number[] = [];
+    const page = new PageAway(Object.assign(city(1), { cameBack: (at: number) => back.push(at) }));
+    vi.setSystemTime(1_000_000);
+    page.hide(false, 0);
+    vi.setSystemTime(1_001_000);
+    page.show(1_000);
+    expect(back).toEqual([]);
+    page.hide(false, 2_000);
+    // (A phone that slept: the page's own clock says no time has passed.)
+    vi.setSystemTime(4_600_000);
+    page.show(2_100);
+    page.show(2_200);
+    expect(back).toEqual([1_001_000]);
+  });
+
   it('says nothing about a glance away, or a city that was paused or has stopped by itself', () => {
     const glance = city(2);
     const page = new PageAway(glance);

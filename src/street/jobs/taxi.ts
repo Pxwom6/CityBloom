@@ -2,7 +2,17 @@ import { Arrive } from './arrive';
 import { rideTo } from './choose';
 import type { CityMap } from './cityMap';
 import { quickness, result, RULES } from './rules';
-import { pick, type Job, type JobEvent, type Me, type Result, type Roll, type Stop } from './types';
+import { stopWord, type Reader } from './tell';
+import {
+  pick,
+  type Clock,
+  type Job,
+  type JobEvent,
+  type Me,
+  type Result,
+  type Roll,
+  type Stop,
+} from './types';
 import { FIRST, short, TAXI, where } from './words';
 
 const R = RULES.taxi;
@@ -38,8 +48,9 @@ export class Taxi implements Job {
     public fare: Stop,
     public to: Stop,
     private readonly roll: Roll,
+    who?: string,
   ) {
-    this.who = pick(FIRST, roll);
+    this.who = who ?? pick(FIRST, roll);
     this.events.push({ what: 'start' });
   }
 
@@ -152,6 +163,42 @@ export class Taxi implements Job {
     this.result = result('taxi', this.aboard, 'Change of plan', words, [{ label: 'Fare', coins: paid }]);
     this.coins = this.result.coins;
     this.events.push({ what: 'done', won: false });
+  }
+
+  // With a friend who rides along (`shared.ts`) ----------------------------------------------------------
+
+  tells(): number[] {
+    const { aboard, who, smile, fare, to } = this;
+    return [+aboard, FIRST.indexOf(who), smile * 100, ...stopWord(fare), ...stopWord(to)];
+  }
+
+  /** A friend's go as their page tells it: a new one, or this page's own of it made to be the same. */
+  static shown(r: Reader, was: Taxi | null, clock: Clock, roll: Roll): Taxi | null {
+    const [aboard, who, smile] = [r.yes(), r.of(FIRST), r.num(0, 100) / 100];
+    const [fare, to] = [r.stop([was?.fare]), r.stop([was?.to])];
+    if (r.bad || !fare || !to) return null;
+    const t = was ?? new Taxi(r.map, fare, to, roll, who);
+    const before = was && { aboard: was.aboard, smile: was.smile };
+    Object.assign(t, { aboard, smile, fare, to, of: clock.of, took: clock.of - (clock.left ?? clock.of) });
+    if (!before) t.events = [];
+    else if (aboard && !before.aboard) {
+      t.events.push({ what: 'aboard', stop: fare });
+      t.say(pick(TAXI.hop, roll).replace('{place}', where(to)));
+    } else if (smile < before.smile - 0.03) {
+      t.events.push({ what: 'ouch' });
+      t.grumble(TAXI.ouch);
+    }
+    return t;
+  }
+  drift(_me: Me, dt: number): void {
+    if (this.aboard && !this.result) this.took += dt;
+    this.quiet -= dt;
+  }
+  ends(r: Result): void {
+    this.result = r;
+    this.coins = r.coins;
+    if (r.won) this.events.push({ what: 'away', stop: this.to });
+    this.events.push({ what: 'done', won: r.won });
   }
 
   told(): JobEvent[] {

@@ -200,8 +200,9 @@ describe('M40: protocol 7', () => {
   it('is the room’s version; a region still serves 5 and 6, a shared city only the same', () => {
     // Quick matches (M43) took the protocol to 8, players' own buildings (M46) to 9, City Life to 10,
     // the builder, paints and silly disasters to 11, the bug swarm's rules to 12, Step Inside to 13, the swarm's second
-    // round to 14, “Step inside” switched in a running city to 15, a first ride for nothing to 16, a dig to 17, the mayor's house to 18; the bomb's messages are for
-    // pages on 7 and later.
+    // round to 14, “Step inside” switched in a running city to 15, two in one car, a first ride for nothing and the dodgems
+    // to 16, a dig to 17, the mayor's house to 18; the bomb's messages are for pages on 7
+    // and later.
     expect(PROTOCOL_VERSION).toBe(18);
     expect(ATOM_PROTOCOL).toBe(7);
     expect(MIN_REGION_PROTOCOL).toBe(5);

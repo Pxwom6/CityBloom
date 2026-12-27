@@ -87,7 +87,7 @@ export function besideWorker(id: string, modules: Modules): string | null {
   return id !== first && modules.getModuleInfo(first) && !LATE_SHELF.test(id) ? 'kit' : null;
 }
 /** The shelves that come later (`latePieces.ts`): files of their own. */
-const LATE_SHELF = /[\\/]kit[\\/]shelves[\\/](transport|war|zoo|dig|home)\.ts$/;
+const LATE_SHELF = /[\\/]kit[\\/]shelves[\\/](transport|war|zoo|dig[A-Za-z]*|home)\.ts$/;
 
 /** A worker's files that ask for the one it was started with. */
 export function asksForFirst(chunks: Iterable<Pick<Chunk, 'fileName' | 'isEntry' | 'imports'>>): string[] {

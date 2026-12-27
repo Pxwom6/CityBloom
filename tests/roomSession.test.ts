@@ -538,7 +538,7 @@ describe('sharing a city', () => {
     expect(says.find((m) => m.t === 'speed')).toEqual({ t: 'speed', speed: 0 });
     expect(says.findIndex((m) => m.t === 'speed')).toBeLessThan(says.findIndex((m) => m.t === 'snap'));
     // (Asked for, so it needed no new protocol; City Life, the builder, paints and a duck, friends down in the street,
-    // and the bug swarm's rules have raised it since.)
+    // and the bug swarm's rules have raised it since, and what came after.)
     expect(PROTOCOL_VERSION).toBe(18);
   });
 });

@@ -75,6 +75,8 @@ export function streetTests(game: Game) {
           coins: job?.coins ?? 0,
         },
         ...{ goals: job?.goals.map((s) => ({ ...s })) ?? [], result: job?.result ?? null },
+        // (A friend's, whom they ride along with: that friend's page plays it.)
+        shared: !!j.shared,
         ...{ card: !!card && j.clock >= card.at, far: hud.far, arrow: hud.arrow, purse },
         way: goal && j.follow ? { left: j.follow.left, off: j.follow.off } : null,
         waiting: j.waiting.map((o) => ({ kind: o.kind, stop: { ...o.stop } })),
@@ -134,6 +136,8 @@ export function streetTests(game: Game) {
       const near = game.renderer.traffic.cars.filter((c) => Math.hypot(c.x - s.self.x, c.z - s.self.z) < 60);
       return {
         ...s.self,
+        // The place they have in a friend's car, and what that car is.
+        rides: s.guest && { seat: s.guest.seat, car: s.guest.car?.model ?? null },
         ...{ phase: s.phase, act: s.act, sign: s.sign?.name ?? null, gear: s.gear },
         ...{
           indoors: s.indoors.phase,
@@ -258,8 +262,10 @@ export function streetTests(game: Game) {
       const s = game.street;
       if (!s) return false;
       s.place.look(x, z);
-      // (What was on offer where they stood isn't here; what is, the street finds in a moment.)
+      // (What was on offer where they stood isn't here; what is, the street finds in a moment. And its button goes at
+      // once: a finger on one that is only left over was a finger on nothing.)
       s.offer = null;
+      game.drawNow();
       if (s.car) {
         const ok = s.car.body.put(s.place, x, z, up, heading);
         s.view.set({ ...s.car.body, speed: 0 }, true);

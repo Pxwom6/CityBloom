@@ -8,7 +8,8 @@ import type { StateWords } from './digs/find';
 
 export const FLAG_WORDS = {
   title: 'Something is down there',
-  text: 'Somebody’s spade went clonk. Nobody knows what it is. It isn’t a pipe.',
+  // (That a spade went clonk, and that it isn't a pipe, they have just been told: `clonk` in src/late/dig.ts.)
+  text: 'It is big, it is hard, and nobody knows what it is. There is one way to find out.',
   /** Under a zoned lot nobody has built on, and in the fields behind the houses (`DigSpot.on`). */
   on: {
     lot: 'You zoned this lot, and it is empty. A hole here takes its place.',

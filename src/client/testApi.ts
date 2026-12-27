@@ -679,6 +679,8 @@ export interface TestApi {
    */
   showUnits(extra: { kind: string; base: number }[]): number[];
   /** Planes and ships drawn last frame (M23), with their positions. */
+  /** The lamps of everything that moves, as drawn last frame: points of light, and their light on water and ground. */
+  getLights(): { points: number; pools: number };
   getPorts(): {
     counts: { planes: number; ships: number };
     shown: { kind: 'plane' | 'ship'; x: number; y: number; z: number }[];
@@ -1973,6 +1975,10 @@ export function installTestApi(game: Game): TestApi {
       w.forces = { ...w.forces, units };
       w.forcesVersion++;
       return ids;
+    },
+    getLights: () => {
+      const { count, pools } = game.renderer.vehicleLights;
+      return { points: count, pools: pools.count };
     },
     getPorts: () => ({
       counts: { ...game.renderer.ports.counts },

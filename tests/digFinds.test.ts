@@ -35,14 +35,14 @@ describe.each(DRAWN.map((f) => [f] as const))('%s', (find) => {
       for (let k = 0; k < FINDS[find].pieces[state - 1]!; k++) {
         const o = kind.dugAt(state, k);
         expect(o, `state ${state}, piece ${k}`).not.toBeNull();
-        expect(floorAt(state, o!.x, o!.z), `state ${state}, piece ${k}`).not.toBeNull();
+        expect(floorAt(state, o!.x, o!.z, find), `state ${state}, piece ${k}`).not.toBeNull();
         const [u, v] = kind.standBy(state, k);
-        expect(floorAt(state, u, v), `state ${state}, by piece ${k}`).not.toBeNull();
+        expect(floorAt(state, u, v, find), `state ${state}, by piece ${k}`).not.toBeNull();
         expect(Math.hypot(u - o!.x, v - o!.z), `state ${state}, by piece ${k}`).toBeLessThan(kind.near);
       }
     for (const state of STATES) {
       const [u, v] = kind.standBy(state, null);
-      expect(floorAt(state, u, v)).not.toBeNull();
+      expect(floorAt(state, u, v, find)).not.toBeNull();
     }
   });
 
@@ -76,7 +76,7 @@ describe.each(DRAWN.map((f) => [f] as const))('%s', (find) => {
   });
 
   it('has a hall in its scaffold: bones, and no more of them than a phone draws from afar', () => {
-    const [bare, hall] = [pitModel(5, () => undefined), pitModel(5, kind.bones)];
+    const [bare, hall] = [pitModel(5, () => undefined, find), pitModel(5, kind.bones, find)];
     expect(hall.pos.length).toBeGreaterThan(bare.pos.length);
     expect(hall.far!.pos.length / 9).toBeLessThan(2_600);
   });
@@ -169,27 +169,29 @@ describe('what friends’ hands do down there', () => {
     t.next(pose, LOOK, near, 0);
     t.next(pose, LOOK, near, 4000);
     t.did(3, 5000);
-    expect(t.next(pose, LOOK, near, 5010)).toMatchObject({ d: [1, 3] });
+    expect(t.next(pose, LOOK, near, 5010)).toMatchObject({ g: [1, 3] });
     for (let k = 0; k < 6; k++) t.did(10 + k, 5020 + k * 10);
     expect(t.next(pose, LOOK, near, 5100)).toBeNull();
-    expect(t.next(pose, LOOK, near, 5215)).toMatchObject({ d: [7, 12, 13, 14, 15] });
+    expect(t.next(pose, LOOK, near, 5215)).toMatchObject({ g: [7, 12, 13, 14, 15] });
     const later = t.next({ ...pose, x: 4 }, LOOK, near, 9000) as Place;
-    expect(later.d).toBeUndefined();
+    expect(later.g).toBeUndefined();
   });
 
   it('is believed only as a few small whole numbers, and only out of doors', () => {
     const s = [1, 2, 3, 4, 5, 6, 0];
-    expect(cleanStreet({ t: 'st', s, d: [9, 1, 63] })).toEqual({ t: 'st', s, d: [9, 1, 63] });
-    for (const d of [[9], [9, 64], [9, 0], [0, 1], [9, 'x'], 'x', {}, [9, 1, 2, 3, 4, 5], [2e6, 1], [9, NaN]])
-      expect(cleanStreet({ t: 'st', s, d }), JSON.stringify(d)).toEqual({ t: 'st', s });
+    expect(cleanStreet({ t: 'st', s, g: [9, 1, 63] })).toEqual({ t: 'st', s, g: [9, 1, 63] });
+    for (const g of [[9], [9, 64], [9, 0], [0, 1], [9, 'x'], 'x', {}, [9, 1, 2, 3, 4, 5], [2e6, 1], [9, NaN]])
+      expect(cleanStreet({ t: 'st', s, g }), JSON.stringify(g)).toEqual({ t: 'st', s });
+    // (`d` is how somebody drives a dodgem: not this.)
+    expect(cleanStreet({ t: 'st', s, d: [9, 1] })).toEqual({ t: 'st', s });
     const inside = [1, 2, 3, 4, 5, 6, 6];
-    expect(cleanStreet({ t: 'st', s: inside, d: [9, 1] })).toEqual({ t: 'st', s: inside });
+    expect(cleanStreet({ t: 'st', s: inside, g: [9, 1] })).toEqual({ t: 'st', s: inside });
   });
 
   it('is heard once each, not from before one came, and at most the last few', () => {
     const f = new Friend(2, '#d8433b');
-    const hear = (d?: number[]) => {
-      f.hear({ t: 'st', from: 2, s: [1, 0, 0, 0, 0, 0, 0], ...(d ? { d } : {}) } as Extract<StreetNews, { s: unknown }>, 100); // prettier-ignore
+    const hear = (g?: number[]) => {
+      f.hear({ t: 'st', from: 2, s: [1, 0, 0, 0, 0, 0, 0], ...(g ? { g } : {}) } as Extract<StreetNews, { s: unknown }>, 100); // prettier-ignore
       return f.done.splice(0);
     };
     // What they did before we came is over.

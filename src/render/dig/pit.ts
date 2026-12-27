@@ -5,7 +5,7 @@
  * x along the road, z away from it (the road is at −z), y up from the lawn, the lot's middle at 0, 0; metres.
  */
 import { Color } from 'three';
-import { DIG, PIT_STATES } from '../../data/dig';
+import { DIG, PIT_STATES, type FindId } from '../../data/dig';
 import { IN_FAR, ModelBuilder, modelRng, NEAR_ONLY, type ModelData } from '../assets/builder';
 
 /** A rectangle of the pit: how deep it is along its front edge (z0) and along its back one (z1). */
@@ -52,12 +52,40 @@ const CELLS: readonly (readonly Cell[])[] = [
   ],
 ];
 
-/** The rectangles of a state; the hall is built over the last one's. */
-export const cellsOf = (state: number): readonly Cell[] => CELLS[Math.min(state, PIT_STATES) - 1]!;
+/**
+ * And the tram's from the third on: as long as the others, and only as far toward the road as anybody needs who walks
+ * round it. In a wide one it is lost.
+ */
+const LONG: readonly (readonly Cell[])[] = [
+  ...CELLS.slice(0, 2),
+  [
+    { x0: -17, z0: -19.5, x1: -13.8, z1: 1, y0: RIM, y1: FLOORS[2] },
+    flat(-17, 1, -13.8, 16.5, FLOORS[2]),
+    flat(-13.8, 1, 17, 16.5, FLOORS[2]),
+    flat(-13.8, -0.4, 18.5, 1, -1.9),
+    flat(17, 1, 18.5, 18, -1.9),
+    flat(-17, 16.5, 17, 18, -1.9),
+  ],
+  [
+    { x0: -21, z0: -19.5, x1: -17.4, z1: 3, y0: RIM, y1: FLOORS[3] },
+    flat(-21, 3, -17.4, 16.7, FLOORS[3]),
+    flat(-17.4, 1.2, 19.7, 16.7, FLOORS[3]),
+    flat(-17.4, -0.4, 21.5, 1.2, -1.16),
+    flat(19.7, 1.2, 21.5, 18.5, -1.16),
+    flat(-21, 16.7, 19.7, 18.5, -1.16),
+  ],
+];
 
-/** How deep the pit is at a place of the lot; null: that is lawn. */
-export function floorAt(state: number, x: number, z: number): number | null {
-  for (const c of cellsOf(state))
+/** Has it a pit of its own shape in this state, or the one they all have? */
+export const longPit = (state: number, find?: FindId): boolean => find === 'tram' && state > 2;
+
+/** The rectangles of a state; the hall is built over the last one's. */
+export const cellsOf = (state: number, find?: FindId): readonly Cell[] =>
+  (longPit(state, find) ? LONG : CELLS)[Math.min(state, PIT_STATES) - 1]!;
+
+/** How deep the pit of a find is at a place of the lot; null: that is lawn. */
+export function floorAt(state: number, x: number, z: number, find?: FindId): number | null {
+  for (const c of cellsOf(state, find))
     if (x >= c.x0 && x <= c.x1 && z >= c.z0 && z <= c.z1)
       return c.y0 + ((c.y1 - c.y0) * (z - c.z0)) / (c.z1 - c.z0);
   return null;
@@ -86,6 +114,7 @@ export const EARTH = {
   stripe: C('#e2643f'),
   bucket: C('#3f8fc4'),
   yellow: C('#f0b93a'),
+  green: C('#1f7a55'),
   dark: C('#3a3f45'),
   lamp: C('#fff2c4'),
   hat: C('#d8362a'),
@@ -375,22 +404,50 @@ function light(b: ModelBuilder, x: number, z: number, y = 0): void {
 }
 
 /** Where the lamps stand in each state, on the lawn beside the hole. */
-export const LAMPS: readonly (readonly (readonly [number, number])[])[] = [
+const LAMPS: readonly (readonly (readonly [number, number])[])[] = [
   [[8.6, 17.4]],
   [[16.6, 0.2], [-12.4, 15.6]],
   [[20, -8.4], [20, 19], [-18.5, 19], [-11.9, -9.7]],
   [[22.6, -13], [22.6, 19.3], [-22.3, 19.3], [-15.4, -15.2]],
 ]; // prettier-ignore
+const LONG_LAMPS: typeof LAMPS = [
+  ...LAMPS.slice(0, 2),
+  [[20, -1.6], [20, 19], [-18.5, 19], [-11.9, -2]],
+  [[22.6, -1.6], [22.6, 19.3], [-22.3, 19.3], [-15.4, -2]],
+]; // prettier-ignore
+export const lampsOf = (state: number, find?: FindId): readonly (readonly [number, number])[] =>
+  (longPit(state, find) ? LONG_LAMPS : LAMPS)[Math.min(state, PIT_STATES) - 1]!;
+
+/** Where the tent stands with their sandwiches in it, from the third state on: before the pit, on the road's side. */
+export const tentAt = (state: number, find?: FindId): readonly [number, number] =>
+  longPit(state, find)
+    ? state > 3
+      ? [-4.5, -11.6]
+      : [-5.4, -8.6]
+    : state > 3
+      ? [2.5, -16.8]
+      : [-4.6, -13.6];
+
+/** Those who have come to wait for the 8:14, one behind the other, from the way down on: the first one's place (m). */
+export const queueAt = (state: number): readonly [number, number] => [
+  -14.4,
+  state > PIT_STATES ? -6.8 : -2.4,
+];
+const QUEUE_STEP = 1.35;
+export const queuer = (state: number, k: number): readonly [number, number] => {
+  const [u, v] = queueAt(state);
+  return [u + (k + (k > 3 ? 0.5 : 0)) * QUEUE_STEP, v + 0.18 * Math.sin(k * 2.3)];
+};
 
 /**
  * What sticks out of the walls: stones, all sorts, a root or two under the lawn, and a worm who lives there. Along the
  * back wall and both sides, where one looks; the front one is behind whoever comes down.
  */
-function odds(b: ModelBuilder, state: number): void {
+function odds(b: ModelBuilder, state: number, find?: FindId): void {
   const r = modelRng(500 + state);
-  const f = cellsOf(state)[state > 2 ? 2 : 1]!;
+  const f = cellsOf(state, find)[state > 2 ? 2 : 1]!;
   const ledge = state > 2 ? (state > 3 ? 1.8 : 1.5) : 0;
-  const top = state > 2 ? cellsOf(state)[3]!.y0 : 0;
+  const top = state > 2 ? cellsOf(state, find)[3]!.y0 : 0;
   /** A place on a wall: so far along it (0 to 1), how high, and out of it by so much. */
   const walls: ((t: number, out: number) => readonly [number, number])[] = [
     (t, o) => [f.x0 + 1 + (f.x1 - f.x0 - 2) * t, f.z1 - o],
@@ -520,15 +577,93 @@ export function beam(b: ModelBuilder, p: P, q: P, r: number, col: Color): void {
 }
 
 /** What stands about in a state, beside the hole. */
-function things(b: ModelBuilder, state: number): void {
-  const cells = cellsOf(state);
+/** What makes a small hole look like the beginning of something. */
+function begun(b: ModelBuilder, state: number): void {
+  b.detail(IN_FAR, () => {
+    // How far it is to go on, in chalk: whoever drew it was sure of it.
+    const next = cellsOf(state + 1).slice(1);
+    const [x0, x1] = [Math.min(...next.map((c) => c.x0)), Math.max(...next.map((c) => c.x1))];
+    const [z0, z1] = [Math.min(...next.map((c) => c.z0)), Math.max(...next.map((c) => c.z1))];
+    const free = (x: number, z: number) => [-0.5, 0.5].every((o) => floorAt(state, x + o, z) === null && floorAt(state, x, z + o) === null); // prettier-ignore
+    for (let x = x0; x < x1; x += 1.3)
+      for (const z of [z0, z1])
+        if (free(x + 0.4, z)) b.ground(x, x + 0.8, z - 0.09, z + 0.09, RIM + 0.01, EARTH.string);
+    for (let z = z0; z < z1; z += 1.3)
+      for (const x of [x0, x1])
+        if (free(x, z + 0.4)) b.ground(x - 0.09, x + 0.09, z, z + 0.8, RIM + 0.01, EARTH.string);
+    for (const x of [x0, x1])
+      for (const z of [z0, z1]) {
+        block(b, x, 0, z, 0.09, 1.1, 0.09, EARTH.pole);
+        b.box(x, x + 0.5, 0.75, 1.08, z - 0.02, z + 0.02, EARTH.red);
+      }
+    // Where everybody has walked to it from the road.
+    const { x0: r0, x1: r1, z0: way } = cellsOf(state)[0]!;
+    const mid = (r0 + r1) / 2;
+    for (let z = -DIG.d / 2, k = 0; z < way; z += 2.4, k++) {
+      const [w, off] = [0.75 + 0.2 * Math.sin(k * 2.1), 0.22 * Math.sin(k * 1.3)];
+      b.ground(mid + off - w, mid + off + w, z, Math.min(way, z + 2.4), RIM - 0.02, EARTH.rim);
+    }
+    const first = state === 1;
+    hut(b, first ? -7.6 : -3.6, first ? -4.2 : -13.6);
+    cart(b, first ? 4.2 : 0.6, first ? -7.6 : -9.6);
+  });
+  // A sandwich, in the hand of whoever has come to look (`show.ts`).
+  if (state === 1)
+    b.detail(NEAR_ONLY, () => {
+      b.box(7.42, 7.62, 1.06, 1.1, 12.2, 12.42, EARTH.string);
+      b.box(7.42, 7.62, 1.1, 1.13, 12.18, 12.44, EARTH.green);
+      b.box(7.42, 7.62, 1.13, 1.17, 12.2, 12.42, EARTH.string);
+    });
+}
+
+/** The watchman's hut, in stripes, and his kettle on the fire before it. Nobody has seen the watchman. */
+function hut(b: ModelBuilder, x: number, z: number): void {
+  const [w, h, n] = [0.95, 2.1, 5];
+  for (let k = 0; k < n; k++) {
+    const [y0, y1] = [(k / n) * h, ((k + 1) / n) * h];
+    b.box(x - w, x + w, y0, y1, z - w, z + w, k % 2 ? EARTH.tent : EARTH.stripe);
+  }
+  b.box(x - 0.5, x + 0.5, 0, 1.75, z - w - 0.03, z - w, EARTH.dark);
+  const top: P = [x, h + 0.75, z];
+  const at = (i: number): P => [x + [-1, 1, 1, -1][i % 4]! * (w + 0.18), h - 0.02, z + [-1, -1, 1, 1][i % 4]! * (w + 0.18)]; // prettier-ignore
+  for (let i = 0; i < 4; i++) {
+    const n: P = [[0, 0.8, -0.6], [0.6, 0.8, 0], [0, 0.8, 0.6], [-0.6, 0.8, 0]][i] as P; // prettier-ignore
+    face(b, [at(i), at(i + 1), top, top], n, i % 2 ? EARTH.tent : EARTH.stripe);
+  }
+  b.frustum(x + 0.4, z - 2.1, 0.3, 0.22, 0, 0.42, EARTH.steel, 7, false);
+  b.cylinder(x + 0.4, z - 2.1, 0.2, 0.42, 0.72, EARTH.bucket, 7);
+}
+
+/** A hand cart of planks for the way down, its shafts on the grass and a lantern on a stick. */
+function cart(b: ModelBuilder, x: number, z: number): void {
+  b.box(x - 1.4, x + 1.4, 0.72, 0.84, z - 0.7, z + 0.7, EARTH.red);
+  for (const s of [-1, 1]) {
+    b.box(x - 1.4, x + 1.4, 0.84, 1.08, z + s * 0.7 - 0.05, z + s * 0.7 + 0.05, EARTH.red);
+    beam(b, [x - 1.4, 0.74, z + s * 0.5], [x - 2.9, 0.12, z + s * 0.42], 0.04, EARTH.pole);
+    // Its wheels: eight flats, a hub.
+    const [cx, cy, zo] = [x + 0.25, 0.55, z + s * 0.86];
+    const at = (k: number): P => [cx + Math.cos((k * Math.PI) / 4) * 0.55, cy + Math.sin((k * Math.PI) / 4) * 0.55, zo]; // prettier-ignore
+    for (let k = 0; k < 8; k++)
+      for (const side of [-1, 1]) face(b, [[cx, cy, zo], at(k), at(k + 1), at(k + 1)], [0, 0, side], EARTH.dark); // prettier-ignore
+    b.box(cx - 0.12, cx + 0.12, cy - 0.12, cy + 0.12, zo - 0.05, zo + 0.05, EARTH.yellow);
+  }
+  for (let k = 0; k < 4; k++)
+    b.box(x - 1.7 + k * 0.12, x + 1.9 - k * 0.1, 0.86 + k * 0.1, 0.94 + k * 0.1, z - 0.5 + (k % 2) * 0.1, z + 0.36 + (k % 2) * 0.1, k % 2 ? EARTH.plank : EARTH.pole); // prettier-ignore
+  block(b, x + 1.3, 0.84, z - 0.55, 0.05, 1.3, 0.05, EARTH.pole);
+  b.box(x + 1.16, x + 1.44, 2, 2.34, z - 0.69, z - 0.41, EARTH.lamp);
+  b.box(x + 1.12, x + 1.48, 2.34, 2.42, z - 0.73, z - 0.37, EARTH.dark);
+}
+
+function things(b: ModelBuilder, state: number, find?: FindId): void {
+  const cells = cellsOf(state, find);
   const ramp = cells[0]!;
   const floor = cells[state > 2 ? 2 : 1]!;
   b.detail(NEAR_ONLY, () => {
     treads(b, ramp);
-    odds(b, state);
+    odds(b, state, find);
   });
-  const lamps = () => LAMPS[Math.min(state, PIT_STATES) - 1]!.forEach(([x, z]) => light(b, x, z));
+  if (state < 3) begun(b, state);
+  const lamps = () => lampsOf(state, find).forEach(([x, z]) => light(b, x, z));
   if (state === 1) {
     heap(b, 13.5, 11, 3.4, 4, 1.5, 11);
     b.detail(IN_FAR, () => {
@@ -552,10 +687,12 @@ function things(b: ModelBuilder, state: number): void {
     });
   } else {
     const last = state > 3;
-    if (last) heap(b, 15.6, -16.9, 6.2, 2.4, 1.9, 14);
+    const long = longPit(state, find);
+    if (long) heap(b, last ? 11.6 : 10.4, last ? -11.4 : -9.6, last ? 9.4 : 8.8, last ? 6 : 5, 3.4, 15);
+    else if (last) heap(b, 15.6, -16.9, 6.2, 2.4, 1.9, 14);
     else heap(b, 12.4, -14.2, 8.8, 4, 2.8, 15);
-    if (last) tent(b, 2.5, -16.8);
-    else tent(b, -4.6, -13.6);
+    tent(b, ...tentAt(state, find));
+    if (long) (last ? cases : tomatoes)(b, state);
     b.detail(IN_FAR, () => {
       lamps();
       // A ladder against the back wall, for whoever forgot his sandwiches.
@@ -575,7 +712,8 @@ function things(b: ModelBuilder, state: number): void {
           back - 0.09,
           EARTH.yellow,
         );
-      barrow(b, last ? 8.6 : 2, RIM, last ? -15.2 : -11.2);
+      if (long) barrow(b, last ? 1.6 : 0.6, RIM, last ? -6.4 : -4.8);
+      else barrow(b, last ? 8.6 : 2, RIM, last ? -15.2 : -11.2);
       bucket(b, floor.x1 - 0.7, floor.y0, floor.z0 + 0.8);
       bucket(b, floor.x1 - 1.3, floor.y0, floor.z0 + 0.6, false);
       bucket(b, floor.x0 + 1, floor.y0, floor.z1 - 0.8);
@@ -586,9 +724,46 @@ function things(b: ModelBuilder, state: number): void {
       b,
       { ...floor, x0: Math.max(floor.x0, -12) },
       state === 2 ? [-6, 2, 10] : every(-10, 14, 8),
-      state === 2 ? [6, 10.6] : every(state === 3 ? -2 : -10, 10.6, 4),
+      state === 2 ? [6, 10.6] : longPit(state, find) ? [5] : every(state === 3 ? -2 : -10, 10.6, 4),
     ),
   );
+}
+
+/** What those have brought who read of a greenhouse in the paper: tomatoes, in pots, to be put in it. */
+function tomatoes(b: ModelBuilder): void {
+  const [pot, leaf, ripe] = ['#b8623c', '#3f8f45', '#d8362a'].map((c) => new Color(c)) as [Color, Color, Color]; // prettier-ignore
+  b.detail(IN_FAR, () => {
+    for (const [k, [x, z]] of TOMATOES.entries()) {
+      const h = 0.75 + 0.2 * ((k * 5) % 3);
+      b.frustum(x, z, 0.17, 0.24, RIM, RIM + 0.38, pot, 7, false);
+      b.frustum(x, z, 0.3, 0.16, RIM + 0.36, RIM + 0.36 + h, leaf, 6);
+      b.detail(NEAR_ONLY, () => {
+        block(b, x, RIM + 0.36, z, 0.035, h + 0.3, 0.035, EARTH.pole);
+        for (let i = 0; i < 4; i++) {
+          const a = i * 1.7 + k;
+          block(b, x + Math.cos(a) * 0.27, RIM + 0.44 + i * 0.13, z + Math.sin(a) * 0.27, 0.12, 0.12, 0.12, ripe); // prettier-ignore
+        }
+      });
+    }
+  });
+}
+const TOMATOES: readonly (readonly [number, number])[] = [[-8.4, -2.2], [-7.7, -2.6], [-6.9, -2.2], [-3.9, -2.3], [-3.1, -2.6]]; // prettier-ignore
+
+/** And what those have beside them who wait for the 8:14: a case each, or nearly; one of them has had time to sit down. */
+function cases(b: ModelBuilder, state: number): void {
+  const COLS = ['#a8623a', '#2f7fc1', '#e2452c', '#3f9a56', '#8a5bb5'].map((c) => new Color(c));
+  b.detail(IN_FAR, () => {
+    [0, 1, 3, 4, 6].forEach((k, i) => {
+      const [x, z] = queuer(state, k);
+      const h = 0.44 + 0.1 * (i % 3);
+      block(b, x + 0.1, RIM, z - 0.55, 0.62, h, 0.24, COLS[i]!);
+      b.detail(NEAR_ONLY, () => {
+        block(b, x + 0.1, RIM + h, z - 0.55, 0.2, 0.06, 0.05, EARTH.dark);
+        for (const u of [-0.18, 0.18])
+          block(b, x + 0.1 + u, RIM, z - 0.55, 0.05, h + 0.01, 0.25, EARTH.yellow);
+      });
+    });
+  });
 }
 
 /** Daylight down there: a bit darker with every metre, and no more than that (the builder's own is for walls' feet). */
@@ -596,10 +771,10 @@ const daylight = (y: number) => 1 - 0.07 * Math.min(4, -y);
 const builders = (y: number) => 0.78 + 0.22 * Math.min(1, y / 3);
 
 /** The pit of a state as it is drawn: 1 to 4, and 5 with the hall going up over it, of which `bones` are the bones. */
-export function pitModel(state: number, bones: (b: ModelBuilder) => void): ModelData {
+export function pitModel(state: number, bones: (b: ModelBuilder) => void, find?: FindId): ModelData {
   const b = new ModelBuilder();
-  hole(b, cellsOf(state));
-  things(b, state);
+  hole(b, cellsOf(state, find));
+  things(b, state, find);
   if (state > PIT_STATES) {
     scaffold(b);
     bones(b);

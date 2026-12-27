@@ -1,16 +1,19 @@
 # PROGRESS
 
 ## The mayor's house (branch `mayors-house`, 27 December 2026): the first slice stands, to be looked at before more is made
-From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
+On `the-dig` (8406fbaf, all five finds, on `next-update-3`), for the update after it (docs/plans/mayors-house.md):
 - **At 2,000 residents the town gives its mayor a house**: free, one a city, a bit crooked. Two rooms, a slide out of the bedroom window
   ($8,000), a duck pond it ends in ($12,000), "have it put straight" ($500, then twice as much each time: it leans the other way), and
   thirty-three things from $100 to $8,000 to furnish it with by thumb. Rules in `src/sim/systems/home.ts` (`Civic.home`; commands `homeDo`,
   `homePut`, `homeSell`, `ringBell`, `slideDown`), figures in `src/data/home.ts` and `homeThings.ts`.
 - **Saves 37, protocol 18**; `STREET_PROTOCOL` stays 13. A city without the house hashes, saves and plays as before; none in challenges,
   matches and scenarios while they are played.
-- **Furnishing** by a drag or by taps; what was sold can be had back while one arranges (`homePut` with `back`, `Home.sold`). What is on stays on when things are moved (`src/inside/carried.ts`), the tray's pictures are one sheet
-  (`src/home/tray.webp`, taken by `node scripts/dev/homepictures.mjs`; a test says when they are out of date), and a clumsy finger, or two friends'
-  at once, is tried on a real city by `tests/homeThumb.test.ts` (`THUMB_ROUNDS=40` for more).
+- **Furnishing** by a drag or by taps; what was sold can be had back while one arranges (`homePut` with `back`, `Home.sold`). What is on stays
+  on when things are moved (`src/inside/carried.ts`). The tray's pictures are one sheet (`src/home/tray.webp`, taken by
+  `node scripts/dev/homepictures.mjs`; a test says when they are out of date), and a clumsy finger, or two friends' at once, is tried on a real
+  city by `tests/homeThumb.test.ts` (`THUMB_ROUNDS=40` for more).
+- **One thing at a time at 2,000 residents**: the present first, and the flag of the dig waits until its card is answered or the house stands, and a
+  month more (`HomeClient.first`, `DigClient.waits`, `tests/homeFirst.test.ts`).
 - **The shelf** in the front room fills by itself (the front page, the fair's wheel, a jar with the first disaster, a gnome): worked out from
   what the city remembers, no state of its own. **The bell** at the gate is heard by the whole city; a friend's first ring brings a duck in a hat.
 - **Drawn and said** by two late parts (`src/late/home.ts`, `furnish.ts`). `game.home` (`src/client/home.ts`) is what the page knows of it.
@@ -18,41 +21,86 @@ From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
 - Tests: `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts` (four of four in Chromium and
   in WebKit: by a finger both ways up, by keys on foot, two friends).
   `e2e/mayors-furnish.spec.ts` (corners, taps, a call, no money; two friends at once) passes in both as well.
-  **Still to run** (the iMac was wanted for a full round): the whole unit suite; the cross-browser test with its new section; `mayors-house.spec`
-  held sideways in Chromium again (its new check measured from the wrong edge); `mates-toys.spec` again (at "two hoops", R202-3, the words lay over
-  the action button once; mended on `next-update-3`, which is yet to come in here); `mayors-furnish.spec` with its new step ("Put it back");
-  and a trace of the tray's first opening, of which none has been taken yet.
+  **Still to run** (the iMac is wanted for a full round): the whole unit suite; the cross-browser test with its new section; `mayors-house.spec`
+  held sideways in Chromium again (its new check measured from the wrong edge); `mayors-furnish.spec` with its new step ("Put it back");
+  pictures of that button; and a trace of the tray's first opening, of which none has been taken yet. Since `the-dig` came in nothing has run in a
+  browser here, so the room's specs of both (`inside`, `mates-inside`, `lost-tap`, `the-dig`) are to go again as well.
+- **Joined with `the-dig`** (8406fbaf; 27 December, without a browser): types, lint and the named unit files of the house, the dig, the street, the
+  rooms, the builder, the lockstep, the war and the old saves, green but for one of the dig's own: `tests/kit.test.ts`,
+  `digship_hull` (piece and test are to the letter what they are on `the-dig`; the posts under her rail are closed below, where they stand in the
+  deck, and open above, and a cap on top instead should do). Learn's towns are at saves 37 (`npx tsx scripts/lessons.ts --resave`).
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
 
-## Something under the hill (branch `the-dig`, 27 December 2026): the first find stands, seen from the flag to the room
-From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):
+## Something under the hill (branch `the-dig`, 27 December 2026): five finds stand, each from the flag to the room
+On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
 - **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,
-  then a hall for $20,000. The first find is an army of garden gnomes, forty and a general. Rules in `src/sim/systems/dig.ts`
-  (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`), figures in `src/data/dig.ts`, words in `digWords.ts`.
+  then a hall for $20,000. Rules in `src/sim/systems/dig.ts` (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`),
+  figures in `src/data/dig.ts`, each find's words in `src/data/digs/`.
+- **What can be down there**, by the city's seed: forty gnomes and a general (rubbed free; they only move when nobody looks), a tram from 1911
+  (wound up with a winch; rung for, eaten in, and rocked by two until umbrellas fall out) and a dinosaur who was digging (knocked free, a note a
+  bit; its ribs are played, by two as a duet, and it works to music), a pirate ship (hauled free by a rope, pull by pull; her cannon fires one sock at a
+  time at whoever stands nearest, and two keys open a chest) and a giant's teapot (a thumb on its steam, and let go; two ropes lift its lid, and there are
+  moles in it). Each has a hall and a room; the plan lists the files a find is made of.
 - **Saves 36, protocol 17**; `STREET_PROTOCOL` stays 13. A city that doesn't dig hashes, saves and plays as before; none in challenges,
   matches and scenarios while they are played.
 - **Drawn** by a late part (`src/render/dig/`, `src/late/dig.ts`): the pit is cut out of the lawn and one walks down into it. **Down there**
-  (`src/street/dig/`) a finger rubs the earth off, and the gnomes only move while nobody looks (`Lens`: a part of the street that has the
-  view and the hands to itself). **The hall** is a recipe with a room behind its door, and three pieces for the builder.
+  (`src/street/dig/`) a `Lens` has the view and the hands to itself. After dark the lamps light walls, floor, find and whoever is down there.
 - **Every city gets a flag**: free land by a road, else an empty zoned lot, else a field behind the houses with a path to it
   (`src/render/dig/path.ts`). `npx tsx scripts/dev/digspots.ts <saves> [--zoned]` says where it stands in saved cities, and how long that takes.
-- **On a phone** the army is 2,000 to 3,600 triangles in one or two draw calls from middle distance on, 5,600 to 7,200 near, and at most 8,900
-  for somebody who stands in it (docs/plans/the-dig.md has the table).
-- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg` from the map, `down-there.jpg` on foot, on a phone both ways up).
-- Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` (four of four in
-  Chromium and in WebKit: by a finger both ways up, by mouse and keys, two friends).
-  **Still to run**: the whole suite, and the cross-browser test with its new section. The other four finds aren't begun.
+- For tests and pictures any find can be had: `{ type: 'cheat', cheat: 'dig', find, state, free }`.
+- **Played by a finger from the flag to the hall** (gnomes, tram, bones; sideways, 1×): two and a half minutes of play and three of waiting for the hall. The
+  notice opens the flag's card, whoever comes up finds the pit's card open, an empty hole is dug on from down there (`Bent.further`, `digOn`), and
+  nothing is said twice. The digger's third hole couldn't be finished by hand (bits of its crust lay outside the picture): mended, `tests/digBones.test.ts`.
+- **What a tap by the flag means**: `DigClient.hit` (`tests/digFlag.test.ts`); a pit and its hall are pointed at by what stands there (`src/render/tops.ts`).
+- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`; the last two show the tram's old pit and the old
+  view of the ribs). Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` and, two players, `e2e/the-dig-two.spec.ts`:
+  all pass in Chromium; in WebKit all but "beside the flag", which aimed between two pixels.
+- **What waits for browsers** is a list at the end of the plan: all the dig's specs in both browsers, pictures, loudness, the whole suite,
+  `npm run xbrowser`.
+- **Joined with `next-update-3`** (c3b36848): what hands do down there is `g` in the street's word (`d` is how a dodgem is driven). **Joined with
+  `the-dig-2`** (ad055732): the ship and the teapot, with `the-ship.jpg` and `the-teapot.jpg`, `tests/digShip`, `tests/digTeapot`, `e2e/the-dig-ship`
+  and `e2e/the-dig-teapot`. Before that all fifteen browser tests of the dig had passed in Chromium, thirteen in one go and two after a mend or a second
+  try; the ship's and the teapot's never ran in WebKit.
+- **Checked on the joined branch, without a browser** (27 December, two workers): types, lint, and 100 named unit files of the dig, the street, the
+  rooms, the park, matches, the builder and the lockstep, all green; the five halls, budgets, code list and fixtures made anew came out as they were (603 pieces, 24 at the end).
+- **Run whole on the iMac, 27 December, 14:28**: the unit suite, 14,010 of 14,022 (1 skipped, 11 failed). Nine of the eleven were real and are mended, each run
+  again and green (stand-in games in tests that knew of no dig, Learn's towns at saves 35, what is for two must start by a step); `tests/park/haunted` and
+  `tests/park/teacups` only ran out of time on a full machine and pass alone. The suite hasn't been run whole since. The cross-browser test is green in
+  Chromium and WebKit; Firefox's engine isn't on the iMac (`xbrowser.yml` has it).
 
-## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
-From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):
-- **The travelling fair's present**: a city's first theme park costs $5,000 for the gate instead of $12,000, and its first
-  helter-skelter nothing; once in a city's life (`SimState.fair`, `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`). From 1,000
-  residents to the first ride: one to two months instead of five to sixteen (`scripts/dev/firstride.ts`, four towns).
-- Every card of the park's row says its price; whoever goes down second comes out beside a friend who is on foot (`walkDown`).
-- **Protocol 16** (shared with `two-in-a-car`): a rule of the sim. Saves stay at 35, `STREET_PROTOCOL` at 13.
-- Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are at the end of the plan.
-- Still to run, on a quiet machine: `tests/park/haunted`, `tests/park/teacups` and `tests/war/atomWorld`, which ran out of time (60
-  and 120 s) in the whole unit suite beside other work; nothing in them was changed here.
+## Two in one car, the dodgems, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): joined
+For the update after the one below, with its tip (feaecea3) in it. In it so far:
+- **`two-in-a-car`** (1249df3d): hop in beside a friend who drives, with a horn of your own and the pizzas to throw; a hose each at
+  a fire (docs/plans/two-in-a-car.md).
+- **`read-next-3`** (261af99d), the room, matches and saving on a phone, read: a quick match's city is kept while it is played, so a
+  phone that goes into a pocket no longer loses the match (`match0` to `match3` in `src/client/saves.ts`); whoever rides along is
+  back in their seat after a line that dropped for a moment.
+- **`night-lights`** (c08306fa): planes, ships, ferries, boats, trains and the forces' aircraft have their lamps at night.
+- **`first-ride`** (82006607; docs/plans/first-ride.md): the travelling fair leaves a city's first theme park its pitch and its old
+  helter-skelter: the gate costs $5,000 instead of $12,000 and the first ride nothing, once in a city's life (`SimState.fair`,
+  `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`), so a town of a thousand has its first ride in one to two months instead of five
+  to sixteen. Every card of the park's row says its price. Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are
+  at the end of the plan.
+- **`dodgems`** (abb84ecc; docs/plans/theme-park.md, "The dodgems"): driven with a thumb: a bump takes the top hat off somebody, nose
+  to nose swaps the piles, and a hen picks the winner. Every page reckons all nine cars by itself from which way each thumb pushed.
+  Now every ride of the park can be ridden; and a coaster has no leg where another ride stands under it.
+- **`lost-tap`** (6ac194eb; docs/plans/lost-tap.md): no tap in a room is lost without a word: a finger on a toy is the toy's and not a
+  chair's or a friend's behind it, a tap beside a resting thumb counts, what was under the finger as it came down is what is meant, and
+  what can't be says why. Two friends who come in at a door together stand still beside each other (`src/street/mates/apart.ts`).
+- **Where they meet**: whoever goes down second comes out beside a friend on foot (`Mates.near`), but not beside one who races, hides,
+  drives or sits in somebody's car.
+- **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
+  how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
+- **Mended in joining**: what is thrown in a room no longer flies under the words said of it for a frame (`src/inside/stir.ts`); the test
+  of toys for two taps on both pages at once, and the half second between them is gone (docs/plans/lost-tap.md).
+- **Checked** (27 December 2026, on the iMac): on 48d8ac73, with all the parts in, the whole unit suite (14,041), the same city in Node,
+  Chromium and WebKit (`npm run xbrowser` without Firefox), and in Chromium and in WebKit `lost-tap`, `inside`, `inside-words`,
+  `mates-inside`, `step-inside`, `street-mates`, `two-in-a-car` and `park-dodgems`. On the mends after it: types, lint and format, all
+  tests of the rooms (4,201), `mates-toys` and `inside-words` in both. On c4afbec6, before the last of `lost-tap`: every file of the park
+  and `first-ride` in both (40 tests each). On 0eed49de, before the dodgems: peer to peer in WebKit `m30-rooms`, `m43-match` with two and
+  four players and the phone pair of `m43-phone`.
+- **Still to come**: the full round: the browser suite, the playthroughs, WebKit, and the balance runs (the first ride changed the city's
+  rules).
 
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:
@@ -79,7 +127,16 @@ For the update after the one below, from `main` as it is live (569dfea2). Its pa
   saves stay at 35. Weekly challenges are as they were: no week has a park, and `setWalk` is refused while one is played.
 - **Where they meet**: switched off, "Step inside" takes players out of the haunted house as out of a room (`e2e/walk-switch.spec.ts`),
   and the tutorial's last card offers a ride only where there is one to be had. A phone that takes away a finger that draws, or the
-  graphics while the first shaders are asked for, leaves neither the map stuck nor the city shut (`e2e/stopped-city.spec.ts`).
+  graphics while they are asked for (`src/render/chip.ts`) or the first shaders are, leaves neither the map stuck nor the city shut
+  (`e2e/stopped-city.spec.ts`). A room between two browsers goes on for the others when one page is gone (`src/net/link.ts`).
+- **Checked** (27 December 2026, all on the iMac; each file counted by its last run): the whole unit suite (13,837 passed, 1 skipped; two
+  of them ran out of time beside the browsers and passed apart), the cross-browser test in Chromium and WebKit, 165 browser files in
+  Chromium and the playthroughs, 52 files in WebKit. Six balance cities and the bench's end as on the release. The first download is
+  1,622 KB (1,616 there). Street, a room and a ride: 59 to 60 pictures a second on both, in both engines.
+- **What fails there and isn't the game's:** in Chromium on the iMac, tests that join two browsers directly (its firewall doesn't let that
+  browser through: all six files pass in WebKit); in WebKit, 12 tests of `menu-tidy`, `menu-settings`, `menu-challenge` and
+  `owner-phone`, as on the release.
+- **Not run:** `soak`, Firefox on the Macs, and anything on a real phone.
 
 ## To try on the phone: ten things only a real one can show (26 December 2026)
 Everything else has been played by finger in Safari's engine (`docs/plans/iphone-round.md`). On your iPhone, held sideways:

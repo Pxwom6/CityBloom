@@ -32,6 +32,10 @@ const FIRST_OF_THEIR_KIND: Readonly<Record<string, string>> = {
   zookeeper: 'plaza',
   zoosnacks: 'plaza',
   dighall: 'conservatory',
+  digtram: 'conservatory',
+  digbones: 'conservatory',
+  digship: 'conservatory',
+  digteapot: 'conservatory',
   mayorhouse: 'park_small',
 };
 

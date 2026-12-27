@@ -187,6 +187,7 @@ describe('the card on how rooms work', () => {
       Object.assign(g, {
         settings: { roomIntro: false, tips: true },
         roomIntro: false,
+        city: { id: 'c-1', opened: '2026-12-27T00:00:00.000Z' },
         roomModels: { attach: () => undefined },
         life: { paper: {} },
         here: {},
@@ -284,6 +285,8 @@ describe('a scenario that ends in a shared city', () => {
       net: { session },
       watchingRun: null,
       health: { again: () => undefined },
+      dig: { heard: () => {} },
+      home: { heard: () => {} },
     });
     const over = () =>
       (g as unknown as { onEvents(list: object[]): void }).onEvents([

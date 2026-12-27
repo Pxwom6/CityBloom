@@ -5,6 +5,7 @@ import { HOME_PART } from '../home/parts';
 import type { Ride } from '../home/ride';
 import { buildingYaw } from '../render/buildings';
 import type { CivicData, FrameDiff } from '../sim/protocol';
+import { TICKS_PER_HOUR } from '../sim/time';
 import { isOpen } from './opensAt';
 import { myColour } from './profile';
 import { parkMay } from './roomForPark';
@@ -18,6 +19,8 @@ import { parkMay } from './roomForPark';
 const TOLD = { key: 'citybloom.mayorhouse', most: 60 };
 /** How long "Somebody is at the door" stays to be pressed (ms). */
 const RINGS = 20_000;
+/** Once the present has been seen to, it is quiet for so long (game hours: a month) before anything else is told. */
+const QUIET = 24;
 /** A friend's splash is heard from so far off (m). */
 const HEARD = 170;
 
@@ -30,11 +33,16 @@ export class HomeClient {
   private fresh = false;
   /** They left the bedroom by the slide: the street puts them on it instead of before the door. */
   private slides = false;
+  /** The present is about to be told of: its words are on their way. */
+  private coming = false;
+  /** When it was last seen to: answered, or put down (tick). */
+  private seen = -Infinity;
 
   constructor(private readonly game: Game) {
     game.world.on('stats', () => this.look());
     game.world.onCivics(() => this.look());
     game.renderer.home.colourOf = (id) => this.colourOf(id);
+    game.dig.waits = () => this.first;
   }
 
   get house(): CivicData | null {
@@ -47,6 +55,20 @@ export class HomeClient {
     return !this.house && parkMay(this.game);
   }
 
+  /**
+   * It is the present's turn. The flag over something under the hill goes up at as many residents, and it is the one that
+   * waits: a present is answered in a moment, and a dig goes on for months. Nor does it break in on whoever is in a room.
+   * (Where no cards are wanted there is a line to read of each, and neither waits for the other.)
+   */
+  get first(): boolean {
+    const { game } = this;
+    if (this.coming || this.offered || game.screen === 'inside') return true;
+    const { activeId, place } = game.tools;
+    if (activeId === 'place' && place.armed && place.def === 'mayorhouse') return true;
+    const since = game.world.stats.tick - this.seen;
+    return since >= 0 && since < QUIET * TICKS_PER_HOUR;
+  }
+
   private look(): void {
     const { game } = this;
     const { house } = this;
@@ -54,6 +76,7 @@ export class HomeClient {
       void HOME_PART.load();
       if (this.fresh) {
         this.fresh = false;
+        this.seen = game.world.stats.tick;
         game.tools.use('select');
         game.select({ kind: 'civic', id: house.id });
       }
@@ -62,7 +85,9 @@ export class HomeClient {
     }
     if (this.offered || game.mode !== 'play' || game.readOnly || !this.due) return;
     if (!isOpen(game.world, HOME.from) || this.known()) return;
-    void HOME_PART.load().then((part) => {
+    if (this.coming) return;
+    this.coming = game.settings.tips;
+    const told = HOME_PART.load().then((part) => {
       if (this.house || this.offered || this.known(true)) return;
       // (Whoever wants no cards by themselves is told, and finds it among the parks.)
       this.offered = game.settings.tips;
@@ -70,6 +95,7 @@ export class HomeClient {
       game.audio?.play('good');
       game.notify();
     });
+    void told.finally(() => (this.coming = false));
   }
 
   /** Has this device told of it in this city? `now`: it is about to. */
@@ -90,6 +116,7 @@ export class HomeClient {
   /** The card has been answered. */
   done(): void {
     this.offered = false;
+    this.seen = this.game.world.stats.tick;
     this.game.notify();
   }
 

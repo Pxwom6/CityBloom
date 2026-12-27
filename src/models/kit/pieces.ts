@@ -4,6 +4,8 @@ import * as roofs from './roofs';
 import { shelve } from './shelve';
 import * as civic from './shelves/civic';
 import * as dig from './shelves/dig';
+import * as digShip from './shelves/digShip';
+import * as digTeapot from './shelves/digTeapot';
 import * as home from './shelves/home';
 import * as factories from './shelves/factories';
 import * as flats from './shelves/flats';
@@ -45,6 +47,8 @@ export const PIECES = shelve([
   war,
   zoo,
   dig,
+  digShip,
+  digTeapot,
   home,
 ]);
 

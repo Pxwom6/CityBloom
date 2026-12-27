@@ -33,15 +33,19 @@ function bent(state: number, view: keyof typeof VIEWS, free = 0) {
   army.group.position.set(AT.x, AT.y, AT.z);
   army.group.rotation.y = AT.yaw;
   army.group.updateMatrixWorld(true);
-  const sent: { piece: number }[] = [];
+  const sent: { type?: string; piece: number }[] = [];
   const street = {
     lens: null,
+    say: vi.fn(),
+    setDown: vi.fn(),
     sounds: { play: vi.fn() },
     game: {
+      world: { stats: { treasury: 9_000 }, options: { sandbox: false } },
       lessMotion: false,
       drawNow: vi.fn(),
       dispatch: (c: { piece: number }) => {
         sent.push(c);
+        if (c.piece === undefined) return Promise.resolve({ ok: true });
         pit.dig!.free |= 1 << c.piece;
         army.set(pit.dig!.free);
         return Promise.resolve({ ok: true });
@@ -158,6 +162,44 @@ describe('a brush in the hand', () => {
     other.wait(1);
     expect(other.street.lens).toBeNull();
     expect(street.lens).not.toBeNull();
+  });
+
+  it('has the next hole to order from down there, a moment after the last word, when the city can pay for it', async () => {
+    const { lens, sent, wait, street, pit } = bent(1, 'sideways', 3);
+    expect(lens.hint).toBe(WORDS.doing.how);
+    wait(0.8);
+    lens.held = true;
+    wait(6);
+    expect(lens.over).toBe(true);
+    expect(pit.dig!.free).toBe(7);
+    // (Not under the thumb that pressed "Next" for the last word.)
+    lens.next();
+    expect(lens.further).toBeNull();
+    wait(0.8);
+    expect(lens.further).toBe(DIG.costs[1]);
+    street.game.world.stats.treasury = 7_999;
+    expect(lens.further).toBeNull();
+    street.game.world.options.sandbox = true;
+    expect(lens.further).toBe(DIG.costs[1]);
+    await lens.digOn();
+    expect(sent.at(-1)).toEqual({ type: 'digOn', civic: 7 });
+    expect(street.say).toHaveBeenCalledWith(WORDS.states[1]!.digging);
+    // The next hole is there: they stand before what is in it, and have their hands free.
+    expect(street.setDown).not.toHaveBeenCalled();
+    Object.assign(pit.dig!, { state: 2, free: 0 });
+    const { effects } = lens as unknown as { effects: { find: Army } };
+    effects.find = new Army(2, 0, COST);
+    wait(0.8);
+    expect(street.setDown.mock.calls).toEqual([[standBy(pit)]]);
+    expect(street.lens).toBeNull();
+    // Whoever has done it once is told no more how it is done.
+    const again = new Brushing(street as unknown as StreetHost, (lens as unknown as { effects: DigEffects }).effects, () => null); // prettier-ignore
+    expect(again.hint).toBeNull();
+    // From the last hole one goes up: there is a hall to be had, and all of it to be looked at first.
+    const last = bent(4, 'sideways', (1 << FINDS.gnomes.pieces[3]!) - 1);
+    last.lens.next();
+    last.wait(1);
+    expect([last.lens.over, last.lens.further]).toEqual([true, null]);
   });
 
   it('begins where the others have left off, and whoever goes down stands before it', () => {

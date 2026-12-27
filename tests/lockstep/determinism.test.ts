@@ -2,6 +2,7 @@ import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
+import { DRAWN, FINDS, type FindId } from '../../src/data/dig';
 import { PAINTS } from '../../src/data/paints';
 import { SCENARIO } from '../../src/data/scenarios';
 import type { Home } from '../../src/sim/systems/home';
@@ -106,8 +107,14 @@ describe('the cross-browser determinism script', () => {
     // (With every lot wanted for something it stands on one of them, or behind.)
     expect(zoned).toHaveLength(3);
     for (const l of zoned) expect(l).toMatch(/"on":"(lot|field)"\}$/);
-    expect(lines.filter((l) => / dig .*"state":2/.test(l))).toHaveLength(3);
-    expect(lines.at(-2)).toMatch(/ dighall \{"find":"gnomes","state":5,"free":0\}/);
+    const dug = lines.slice(0, -1 - DRAWN.length);
+    expect(dug.filter((l) => / dig .*"state":2/.test(l))).toHaveLength(3);
+    const [, hall, find] = / (\w+) \{"find":"(\w+)","state":5,"free":0\}/.exec(dug.at(-1)!)!;
+    expect(hall).toBe(FINDS[find as FindId].hall);
+    // Whatever else can be under there: another city for each of them.
+    const others = lines.slice(-1 - DRAWN.length, -1);
+    DRAWN.forEach((f, k) => expect(others[k]).toMatch(new RegExp(` dig \\{"find":"${f}","state":2,`)));
+    expect(new Set(others.map((l) => l.split(' ').at(-1))).size).toBe(DRAWN.length);
     const [loaded, kept] = lines.at(-1)!.split(' ');
     expect(loaded).toBe(kept);
   });

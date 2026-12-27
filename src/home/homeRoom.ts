@@ -28,7 +28,7 @@ export interface HomeStage {
   /** The room is another now: what is drawn, walked on and tapped. `was`: what of it was there before. */
   redo(opened: Opened, was: Carried): void;
   /** The player's hands and feet rest. */
-  rest(): void;
+  settle(): void;
   play(sound: RoomSound, note?: number): void;
   /** A toy is touched: on or off, for everybody in the room. */
   press(toy: number): void;
@@ -148,7 +148,7 @@ export class HomeRoom implements FurnishRoom {
   begin(): void {
     const { view } = this;
     this.arranging = true;
-    this.stage.rest();
+    this.stage.settle();
     view.setPose({ yaw: 0.2, tilt: 0.86, near: 1 });
     // (The room is what is looked at, not whoever walked about in it.)
     view.follow(0, 0);

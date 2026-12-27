@@ -55,7 +55,7 @@ class FlatView {
     if (was) this.go.carry(go, was);
     this.made++;
   }
-  floorAt(x: number, y: number): [number, number] | null {
+  flatAt(x: number, y: number): [number, number] | null {
     // (Over the horizon.)
     return y < 4 ? null : [(SIZE.w / 2 - x) / PX, (SIZE.h / 2 - y) / PX];
   }
@@ -176,7 +176,7 @@ class Page {
     const stage: HomeStage = {
       view: this.view as unknown as RoomView,
       redo: (opened: Opened, was: Carried) => this.view.show(opened.built, was.toys),
-      rest: () => undefined,
+      settle: () => undefined,
       play: () => undefined,
       press: (toy) => void this.view.go.press(toy),
       refit: () => undefined,

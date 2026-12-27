@@ -49,6 +49,8 @@ const OPEN_AIR: Record<string, number> = {
   works: 10,
   skyneedle: 5,
   oilwell: 1,
+  // (Under a hard hat too: a ring of glass, and the lamp on the front.)
+  digbones: 12,
   // The zoo's enclosures: animals and what they live among, a lantern at two corners, and here and there a house.
   zoo_penguin: 2,
   zoo_kangaroo: 5,

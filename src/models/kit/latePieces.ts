@@ -59,6 +59,8 @@ const LATER: Readonly<Record<string, () => Promise<object>>> = {
   war: () => import('./shelves/war'),
   zoo: () => import('./shelves/zoo'),
   dig: () => import('./shelves/dig'),
+  digship: () => import('./shelves/digShip'),
+  digteapot: () => import('./shelves/digTeapot'),
   home: () => import('./shelves/home'),
 };
 

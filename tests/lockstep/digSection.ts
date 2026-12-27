@@ -3,6 +3,7 @@
  * of them dug: pieces brushed free by hand and by the diggers, a state undone, a save that plays on to the same city,
  * and the hall over it.
  */
+import { DRAWN } from '../../src/data/dig';
 import type { Command, CommandResult } from '../../src/sim/commands';
 import { checkInvariants } from '../../src/sim/invariants';
 import { Sim } from '../../src/sim/sim';
@@ -62,6 +63,12 @@ export function runDigSection(note: (cmd: Command, r: CommandResult) => CommandR
   const back = Sim.fromSave(JSON.parse(JSON.stringify(sim.save('Dig', true))) as ReturnType<Sim['save']>);
   for (const s of [back, sim]) s.advance(30 * TICKS_PER_HOUR);
   say();
-  out.push(`${back.hash()} ${sim.hash()}`);
+  const same = `${back.hash()} ${sim.hash()}`;
+  // And each of the finds there can be, half way out.
+  for (const find of DRAWN) {
+    go({ type: 'cheat', cheat: 'dig', find, state: 2, free: 1 });
+    say();
+  }
+  out.push(same);
   return out;
 }

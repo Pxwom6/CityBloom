@@ -108,10 +108,11 @@ type TouchKind = 'touchStart' | 'touchMove' | 'touchEnd';
 type Finger = Pt & { id: number };
 
 /**
- * Touches as the page gets them, `points` the fingers on the screen after each: through Chrome's input
- * pipeline (CDP), or, in WebKit, which has no such door, as the same pointer and touch events made in the
- * page (nothing scrolls by those; a plain tap is `page.touchscreen`'s in either). `at`: when it was made (ms), for
- * what goes by how long a press lasts: on a busy computer the messages of a tap come half a second apart.
+ * Touches as the page gets them, `points` the fingers on the screen after each (of a `touchEnd`: those that are
+ * lifted, or, with none named, all): through Chrome's input pipeline (CDP), or, in WebKit, which has no such door, as
+ * the same pointer and touch events made in the page (nothing scrolls by those; a plain tap is `page.touchscreen`'s in
+ * either). `at`: when it was made (ms), for what goes by how long a press lasts: on a busy computer the messages of a
+ * tap come half a second apart.
  */
 export async function touches(
   page: Page,

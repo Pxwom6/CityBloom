@@ -56,7 +56,7 @@ function hat(role: Role, roll: () => number): Toy {
 const SHIRT: Partial<Record<Role, string>> = { cook: '#e07b39', crew: '#b8352c', robber: '#f4f4f0' };
 const TROUSERS: Partial<Record<Role, string>> = { cook: '#4a4f58', crew: '#7d2620', robber: '#3a4150' };
 
-const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
+const fresh = (): Limbs => ({ armL: 0, armR: 0, out: 0, outL: 0, legL: 0, legR: 0, bob: 0, lean: 0 });
 
 /** One of them, in five pieces: a body and what swings from it. */
 export class Someone {

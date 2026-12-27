@@ -220,6 +220,30 @@ describe('a connection between two browsers', () => {
     expect(lost).toHaveLength(1);
     expect(pc.closed).toBeGreaterThan(0);
   });
+
+  it('ends where a message can’t be sent any more, and whoever tells everybody goes on to the next', async () => {
+    const pc = { connectionState: 'connected', close: () => undefined, addEventListener: () => undefined };
+    const made = (send: (t: string) => void) =>
+      dataChannelLink(
+        { readyState: 'open', send, close: () => undefined } as unknown as RTCDataChannel,
+        pc as unknown as RTCPeerConnection,
+      );
+    const heard: string[] = [];
+    // (Safari's own words, when Kit's page has just gone and the channel says it is open.)
+    const kit = made(() => {
+      throw new Error('Error sending string through RTCDataChannel.');
+    });
+    const sam = made((t) => heard.push(t));
+    const lost: string[] = [];
+    kit.onclose = () => lost.push('kit');
+    sam.onclose = () => lost.push('sam');
+    for (const link of [kit, sam]) link.send('a road');
+    expect(heard).toEqual(['a road']);
+    expect(lost, 'not in the middle of telling them').toEqual([]);
+    kit.send('and another');
+    await Promise.resolve();
+    expect(lost).toEqual(['kit']);
+  });
 });
 
 describe('a room in a player’s browser', () => {

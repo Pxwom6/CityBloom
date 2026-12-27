@@ -64,6 +64,8 @@ const why = (sim: Sim, cmd: Command, by = 0): string => {
   if (!r.ok) expect(checksum(sim)).toBe(before);
   return r.ok ? 'done' : r.reason;
 };
+/** So many hours a piece of the first hole takes the diggers. */
+const EACH = Math.ceil(DIG.hours / FINDS[findOf('clonk')].pieces[0]);
 /** Where the flag is, as the page would order it. */
 const clonk = (sim: Sim): Command => {
   const { cost: _, on: __, ...at } = digSpot(sim)!;
@@ -216,7 +218,7 @@ describe('the flag', () => {
       expect(sim.dispatch({ type: 'digOn', civic: pit(sim).id }).ok).toBe(true);
     }
     hours(sim, DIG.hours + 1);
-    expect(pit(sim).def).toBe('dighall');
+    expect(pit(sim).def).toBe(FINDS[findOf('clonk')].hall);
     expect(pit(sim).access).not.toBeNull();
   });
 
@@ -272,7 +274,13 @@ describe('a dig', () => {
     expect(why(sim, { type: 'digOn', civic: c.id })).toMatch(/going up already/);
     hours(sim, DIG.hours + 1);
     const hall = pit(sim);
-    expect(hall).toMatchObject({ id: c.id, def: 'dighall', x: c.x, z: c.z, dig: { state: 5, free: 0 } });
+    expect(hall).toMatchObject({
+      id: c.id,
+      def: FINDS[findOf('clonk')].hall,
+      x: c.x,
+      z: c.z,
+      dig: { state: 5, free: 0 },
+    });
     expect(hall.dig.next).toBeUndefined();
     expect(why(sim, { type: 'digOn', civic: c.id })).toMatch(/all dug up/);
     checkInvariants(sim);
@@ -338,7 +346,7 @@ describe('a dig', () => {
     expect(pit(sim).dig.free).toBe(0);
     expect(why(sim, { type: 'digBrush', civic: c.id, piece: 0 })).toMatch(/dry out and be mended/);
     c.damage = 0;
-    hours(sim, 12);
+    hours(sim, EACH + 3);
     expect(pit(sim).dig.free).toBeGreaterThan(0);
   });
 });
@@ -414,9 +422,9 @@ describe('taken back', () => {
     must(sim, { type: 'undo' });
     hours(sim, 3);
     expect(pit(sim).dig.free).toBe(0);
-    hours(sim, 9);
-    // (The diggers begin with the last of the three.)
-    expect(pit(sim).dig.free).toBe(4);
+    hours(sim, EACH);
+    // (The diggers begin with the last of them, and there is time for that one only.)
+    expect(pit(sim).dig.free).toBe(1 << (FINDS[findOf('clonk')].pieces[0] - 1));
   });
 });
 
@@ -486,15 +494,15 @@ describe('saved', () => {
         { state: 3, free: 1 },
       ],
       [
-        { find: 'gnomes', state: 9, free: -4, next: 1e12 },
+        { find: findOf('clonk'), state: 9, free: -4, next: 1e12 },
         { state: 1, free: 0 },
       ],
       [
-        { find: 'gnomes', state: 2, free: 2 ** 30 + 5, next: 'soon' },
+        { find: findOf('clonk'), state: 2, free: 2 ** 30 + 5, next: 'soon' },
         { state: 2, free: 5 },
       ],
       [
-        { find: 'gnomes', state: 5, free: 3 },
+        { find: findOf('clonk'), state: 5, free: 3 },
         { state: 5, free: 0 },
       ],
     ];

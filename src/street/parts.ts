@@ -26,6 +26,12 @@ export interface StreetPart {
   frame?(dt: number): void;
   /** Several times a second: something to do here, for the button over the thumb; null when there is nothing. */
   offer?(): Offer | null;
+  /** The same for somebody who sits beside a friend (`StreetHost.guest`), who is offered nothing else from there. */
+  aboard?(): Offer | null;
+  /** What a friend who rides along with the player must know of this, in whole numbers (`StreetPlace.j`); null: nothing. */
+  tells?(): number[] | null;
+  /** The friend whose car the player sits in says that of theirs; null: they are along with nobody any more. */
+  hears?(of: readonly number[] | null): void;
   /** Instead of `frame`, while they are in a room and the street waits: what goes on by itself falls silent. */
   indoors?(dt: number): void;
   /** Something happened to the player: a step, a horn, a bump (`StreetEvent`; `how` is how hard, or how many). */
@@ -65,6 +71,21 @@ export interface Offer {
   go(): void;
 }
 
+/** A friend's car, for as long as the player sits in it (`mates/along.ts`): where it is and what they do there. */
+export interface Lift {
+  /** As this page shows it; null: it has gone from under them. */
+  readonly car: OwnCar | null;
+  /** Which of its places is theirs (`OwnCar.places`). */
+  readonly seat: number;
+  /** A moment on. Where the car is now, and how fast; null: there is no riding with them any more, and why has been said. */
+  ride(dt: number): Readonly<{ x: number; y: number; z: number; heading: number; speed: number }> | null;
+  /** Their own horn, and a wave. */
+  toot(): void;
+  wave(): void;
+  /** They have got out. */
+  over(): void;
+}
+
 /** What a part is given of the street. */
 export interface StreetHost {
   readonly game: Game;
@@ -76,6 +97,8 @@ export interface StreetHost {
   readonly place: CityPlace;
   /** The car they are in; null on foot. */
   readonly car: OwnCar | null;
+  /** The friend's car they sit in, who drives it; null: in nobody's. (`car` is null then.) */
+  readonly guest: Lift | null;
   /** Are they on its brake, still rolling forward? */
   readonly braking: boolean;
   /** That car is in the air just now, on its way over something or round: nothing to offer until it is down. */
@@ -94,10 +117,14 @@ export interface StreetHost {
   sound(): Bus | null;
   /** A few words over the view for a moment ("Delivered!"). */
   say(words: string): void;
+  /** On foot: put down there, turned that way, with the view behind them (a hole got bigger under them). */
+  setDown(at: { x: number; z: number; facing: number }): void;
   /** Through one of a building's doors (`place.doors`), on foot; a knock, where nobody can go in. */
   enter(b: NearBuilding, door: number): void;
   /** Why nobody can go in at a building just now, in a few words, or null: come in. */
   shut(b: NearBuilding): string | null;
+  /** They stand by lamps after dark: how much those light them (0: as the night has them; on foot only). */
+  lamplight(on: number): void;
   /** What a building is called. */
   nameOf(b: NearBuilding): string;
   /** The design it wears, if it wears one. */

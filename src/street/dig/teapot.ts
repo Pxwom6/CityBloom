@@ -1,5 +1,9 @@
 import type { FindDoing } from './find';
-import { gnomes } from './gnomes';
+import { TeapotPlay } from './teapotPlay';
+import { Steaming } from './teapotSteam';
 
-/** Not made yet (`FINDS.teapot.drawn`): until then nobody meets it. */
-export const teapot: FindDoing = gnomes;
+/** The giant's teapot, from down there: a thumb on its steam; and then a lid to lift, and a cup to pour. */
+export const teapot: FindDoing = {
+  free: (street, effects, view) => new Steaming(street, effects, view),
+  play: (street, effects) => new TeapotPlay(street, effects),
+};

@@ -2,7 +2,7 @@ import { Box3, BufferAttribute, BufferGeometry, Color } from 'three';
 import { describe, expect, it } from 'vitest';
 import { DrawnGround } from '../src/client/drawnGround';
 import type { ClientWorld } from '../src/client/world';
-import { DIG, FINDS, PIT_STATES } from '../src/data/dig';
+import { DIG, FINDS, PIT_STATES, type FindId } from '../src/data/dig';
 import { HEIGHT_RES } from '../src/data/world';
 import { SURF_CAR } from '../src/render/assets/builder';
 import { buildingYaw } from '../src/render/buildings';
@@ -23,9 +23,13 @@ import {
 } from '../src/render/dig/gnomes';
 import { gnomes } from '../src/render/dig/gnomeFind';
 import { cutLawn, Hole, toCity, toLot } from '../src/render/dig/hole';
+import { Lamplight } from '../src/render/dig/lamplight';
 import { pathTo } from '../src/render/dig/path';
 import { cellsOf, DEEPEST, FLOORS, floorAt, pitModel, RIM } from '../src/render/dig/pit';
+import { aside } from '../src/render/dig/show';
 import { Soup } from '../src/render/dig/soup';
+import { TramShow } from '../src/render/dig/tram';
+import { CAR } from '../src/render/dig/tramShape';
 import type { CivicData } from '../src/sim/protocol';
 import type { Place } from '../src/street/place';
 import { Standing } from '../src/street/place';
@@ -41,15 +45,17 @@ import { Walker } from '../src/street/walker';
 
 const STATES = [1, 2, 3, 4] as const;
 const SHADE = new Color('#888888');
-const pitOf = (state: number) => pitModel(state, gnomes.bones);
+const pitOf = (state: number, find?: FindId) => pitModel(state, gnomes.bones, find);
+/** The pit they all have, and the tram's: how much bigger each hole is than the one before. */
+const SHAPES = [['gnomes', 1.4], ['tram', 1.2]] as const; // prettier-ignore
 const SEAT = { x: 812, y: 14, z: 640, yaw: 2.3 };
 
 /** A pit in a flat field, as somebody on foot has it (`CityPlace`): under the land is nowhere. */
-function placeOf(state: number): Place {
-  const standing = new Standing(solidOf(pitOf(state)), { x: 0, y: 0, z: 0, yaw: 0 });
+function placeOf(state: number, find?: FindId): Place {
+  const standing = new Standing(solidOf(pitOf(state, find)), { x: 0, y: 0, z: 0, yaw: 0 });
   return {
     floor: (x, z, up) => {
-      const y = floorAt(state, x, z);
+      const y = floorAt(state, x, z, find);
       const ground = y === null ? 0 : y - 0.03;
       const best = Math.max(ground <= up ? ground : -Infinity, standing.floor(x, z, up));
       return best < ground - 0.02 && ground > up ? null : best;
@@ -60,42 +66,45 @@ function placeOf(state: number): Place {
 }
 
 describe('the hole', () => {
-  it('is deeper and wider each time, on its own lot, and one walks in from the road', () => {
-    let was = 0;
-    for (const s of STATES) {
-      const cells = cellsOf(s);
-      for (const c of cells) {
-        expect(Math.max(-c.x0, c.x1), `${s}`).toBeLessThan(DIG.w / 2 - 1);
-        expect(Math.max(-c.z0, c.z1), `${s}`).toBeLessThan(DIG.d / 2);
-        expect(c.x1 - c.x0).toBeGreaterThan(1);
+  it.each(SHAPES)(
+    'is deeper and wider each time, on its own lot, and one walks in from the road (%s)',
+    (find, more) => {
+      let was = 0;
+      for (const s of STATES) {
+        const cells = cellsOf(s, find);
+        for (const c of cells) {
+          expect(Math.max(-c.x0, c.x1), `${s}`).toBeLessThan(DIG.w / 2 - 1);
+          expect(Math.max(-c.z0, c.z1), `${s}`).toBeLessThan(DIG.d / 2);
+          expect(c.x1 - c.x0).toBeGreaterThan(1);
+        }
+        const size = cells.reduce((a, c) => a + (c.x1 - c.x0) * (c.z1 - c.z0), 0);
+        expect(size).toBeGreaterThan(was * more);
+        was = size;
+        // The way down begins level with the lawn and ends on the floor.
+        expect([cells[0]!.y0, cells[0]!.y1]).toEqual([RIM, FLOORS[s - 1]]);
+        expect(floorAt(s, 0, -DIG.d / 2 + 0.01, find)).toBeNull();
+        // No two of its rectangles lie over each other.
+        cells.forEach((a, i) =>
+          cells.slice(i + 1).forEach((b) => {
+            const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+            const d = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
+            expect(w > 1e-6 && d > 1e-6, `state ${s}`).toBe(false);
+          }),
+        );
       }
-      const size = cells.reduce((a, c) => a + (c.x1 - c.x0) * (c.z1 - c.z0), 0);
-      expect(size).toBeGreaterThan(was * 1.4);
-      was = size;
-      // The way down begins level with the lawn and ends on the floor.
-      expect([cells[0]!.y0, cells[0]!.y1]).toEqual([RIM, FLOORS[s - 1]]);
-      expect(floorAt(s, 0, -DIG.d / 2 + 0.01)).toBeNull();
-      // No two of its rectangles lie over each other.
-      cells.forEach((a, i) =>
-        cells.slice(i + 1).forEach((b) => {
-          const w = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
-          const d = Math.min(a.z1, b.z1) - Math.max(a.z0, b.z0);
-          expect(w > 1e-6 && d > 1e-6, `state ${s}`).toBe(false);
-        }),
-      );
-    }
-    // (The hall goes up over the last one.)
-    expect(cellsOf(5)).toBe(cellsOf(PIT_STATES));
-  });
+      // (The hall goes up over the last one.)
+      expect(cellsOf(5, find)).toBe(cellsOf(PIT_STATES, find));
+    },
+  );
 
-  it('buries nobody who is down there as it is dug on, wherever they stand', () => {
+  it.each(SHAPES)('buries nobody who is down there as it is dug on, wherever they stand (%s)', (find) => {
     const w = new Walker();
     const lost: string[] = [];
     for (const s of [1, 2, 3]) {
-      const [now, next] = [placeOf(s), placeOf(s + 1)];
+      const [now, next] = [placeOf(s, find), placeOf(s + 1, find)];
       for (let x = -20.5; x < 21; x += 1.5)
         for (let z = -19.25; z < 19; z += 1.5) {
-          if (floorAt(s, x, z) === null || !w.put(now, x, z, 1)) continue;
+          if (floorAt(s, x, z, find) === null || !w.put(now, x, z, 1)) continue;
           for (let k = 0; k < 40; k++) w.step(next, { x: 0, z: 0, jump: false }, 1 / 30);
           const under = next.floor(w.x, w.z, w.y + 0.3);
           const far = Math.hypot(w.x - x, w.z - z);
@@ -107,8 +116,7 @@ describe('the hole', () => {
   });
 
   it('is made of faces that look into it, and costs a phone little from afar', () => {
-    for (const s of [...STATES, 5]) {
-      const m = pitOf(s);
+    for (const m of [...[...STATES, 5].map((s) => pitOf(s)), ...[3, 4, 5].map((s) => pitOf(s, 'tram'))]) {
       for (const v of [m, m.far!, m.sky!]) {
         for (let t = 0; t < v.pos.length; t += 9) {
           const p = Array.from(v.pos.slice(t, t + 9));
@@ -129,6 +137,52 @@ describe('the hole', () => {
       expect(m.pos.length / 9).toBeLessThan(3_600);
       expect(m.sky!.pos.length / 9).toBeLessThan(1_100);
     }
+  });
+
+  it('has nobody standing between somebody bent over a piece and the piece, nor in a wall because of it', () => {
+    const line = { eye: { x: 0, z: 14 }, at: { x: 1, z: 10 } };
+    for (const s of STATES)
+      for (let u = -3; u <= 7; u += 0.5)
+        for (let v = 8.6; v < 17; v += 0.4) {
+          if (floorAt(s, u, v) === null) continue;
+          const to = aside(line, u, v, s);
+          if (!to) continue;
+          expect(floorAt(s, ...to)).toBe(floorAt(s, u, v));
+          // How far off the line it is, anywhere along it but at the very piece (behind that anybody may stand).
+          for (let k = 0; k <= 0.9; k += 0.1) {
+            const off = Math.hypot(line.at.x * k - to[0], line.eye.z + (line.at.z - line.eye.z) * k - to[1]);
+            expect(off, `${s}: ${u}, ${v}`).toBeGreaterThan(0.55);
+          }
+        }
+    // Whoever isn't in the way stays where they are.
+    expect(aside(line, 5, 12, 4)).toEqual([5, 12]);
+    expect(aside(line, 0, 16, 4)).toEqual([0, 16]);
+  });
+
+  it('is lit by its lamps after dark, below the lawn and nowhere else, and not at all by day', () => {
+    const light = new Lamplight();
+    light.update(1);
+    expect(light.mesh.visible).toBe(false);
+    for (const s of STATES) {
+      light.shine(pitOf(s).far!, [[3, 12]]);
+      light.update(1);
+      expect(light.mesh.visible, `state ${s}`).toBe(true);
+      const pos = light.mesh.geometry.getAttribute('position') as BufferAttribute;
+      expect(pos.count).toBeGreaterThan(30);
+      let [low, high] = [Infinity, -Infinity];
+      for (let k = 0; k < pos.count; k++) {
+        low = Math.min(low, pos.getY(k));
+        high = Math.max(high, pos.getY(k));
+      }
+      expect(high).toBeLessThanOrEqual(RIM + 0.011);
+      expect(low).toBeLessThan(FLOORS[s - 1]! + 0.1);
+      light.update(0);
+      expect(light.mesh.visible).toBe(false);
+    }
+    light.shine(null, []);
+    light.update(1);
+    expect(light.mesh.visible).toBe(false);
+    light.dispose();
   });
 
   it('is walked down into from the road, along the whole front rank, and out again', () => {
@@ -235,6 +289,47 @@ describe('nobody is shut in it', () => {
     }
     expect(shut).toEqual([]);
   });
+
+  it('nor in the tram’s, with the tram in it, still in the earth or up on its rails', () => {
+    const shut: string[] = [];
+    for (const [s, free] of [
+      [3, 0],
+      [4, 0],
+      [4, 15],
+    ] as const) {
+      const show = new TramShow(s, free, 'phone');
+      const [pit, car] = [placeOf(s, 'tram'), new Standing(show.solid!, { x: 0, y: DEEPEST, z: 0, yaw: 0 })];
+      const place: Place = {
+        floor: (x, z, up) => {
+          const [a, b] = [pit.floor(x, z, up), car.floor(x, z, up)];
+          return a === null ? null : Math.max(a, b);
+        },
+        walls: (...o) => (pit.walls(...o), car.walls(...o)),
+        posts: (x, z, r, lo, hi, each) => {
+          for (const p of show.posts())
+            if (p.y1 > lo && p.y0 < hi && Math.hypot(p.x - x, p.z - z) < p.r + r) each(p);
+        },
+      };
+      const earth = new Standing(solidOf(pitOf(s, 'tram')), { x: 0, y: 0, z: 0, yaw: 0 });
+      let n = 0;
+      for (let x = -20; x <= 20; x += 2.6)
+        for (let z = -18; z <= 18; z += 2.6) {
+          const floor = floorAt(s, x, z, 'tram');
+          const w = new Walker();
+          if (floor === null || !w.put(place, x, z, floor + 0.6)) continue;
+          // (Nobody can be within its cars: they are shut.)
+          const half = free ? CAR.saloon : CAR.half;
+          const within = (c: { x: number; z: number }) => Math.abs(w.x - c.x) < half && Math.abs(w.z - c.z) < CAR.wide; // prettier-ignore
+          if (show.places().some(within)) continue;
+          n++;
+          const search = new ShutIn(place, [{ standing: earth }], { x: w.x, y: w.y, z: w.z });
+          if (!search.look(Infinity)) shut.push(`state ${s}, free ${free}: ${w.x.toFixed(1)}, ${w.y.toFixed(1)}, ${w.z.toFixed(1)}`); // prettier-ignore
+        }
+      expect(n).toBeGreaterThan(50);
+      show.dispose();
+    }
+    expect(shut).toEqual([]);
+  });
 });
 
 describe('the lawn', () => {
@@ -273,16 +368,16 @@ describe('the lawn', () => {
   const size = (t: readonly (readonly [number, number])[]) =>
     ((t[1]![0] - t[0]![0]) * (t[2]![1] - t[0]![1]) - (t[1]![1] - t[0]![1]) * (t[2]![0] - t[0]![0])) / 2;
 
-  it('is cut along the pit and nowhere else, whichever way it lies', () => {
+  it.each(SHAPES)('is cut along the pit and nowhere else, whichever way it lies (%s)', (find) => {
     for (const s of STATES)
       for (const yaw of [0, 0.7, 2.3, -Math.PI / 2, Math.PI]) {
-        const hole = new Hole({ ...SEAT, yaw }, s);
+        const hole = new Hole({ ...SEAT, yaw }, s, find);
         const whole = lawn();
         const all = triangles(whole).reduce((a, t) => a + size(t), 0);
         const was = whole.getIndex()!.count / 3;
         const cut = cutLawn(whole, [hole]);
         const left = triangles(cut);
-        const gone = cellsOf(s).reduce((a, c) => a + (c.x1 - c.x0) * (c.z1 - c.z0), 0);
+        const gone = cellsOf(s, find).reduce((a, c) => a + (c.x1 - c.x0) * (c.z1 - c.z0), 0);
         const now = left.reduce((a, t) => a + size(t), 0);
         // (The same way round as before, every one of them.)
         for (const t of left) expect(Math.sign(size(t))).toBe(Math.sign(all));

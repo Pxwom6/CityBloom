@@ -14,6 +14,8 @@ import { isOpen } from './opensAt';
 
 /** Asked again after so many game hours: with a flag standing (somebody may build there), and without. */
 const AGAIN = { flag: 4, none: 24 };
+/** So near the flag a pointer is right on it, and so near it means it if there is nothing else there (px). */
+const REACH = { finger: { on: 7, near: 40 }, mouse: { on: 4, near: 20 } } as const;
 /** The cities whose first clonk was told of on this device, the newest last; no more than this many are kept. */
 const TOLD = { key: 'citybloom.clonk', most: 60 };
 
@@ -21,6 +23,8 @@ export class DigClient {
   spot: DigSpot | null = null;
   private due = 0;
   private asking = false;
+  /** Is something else being told of just now? One thing at a time: the flag goes up after it (`HomeClient.first`). */
+  waits: () => boolean = () => false;
 
   constructor(private readonly game: Game) {
     game.world.on('stats', () => this.look());
@@ -48,6 +52,7 @@ export class DigClient {
       return this.stand(null);
     }
     if (game.mode !== 'play' || game.readOnly || !isOpen(world, DIG.from)) return this.stand(null);
+    if (!this.spot && this.waits()) return;
     const { tick } = world.stats;
     // (Somebody has built where it stands: another place, now.)
     const taken = !!this.spot && this.built(this.spot);
@@ -60,6 +65,7 @@ export class DigClient {
         if (at) this.due = tick + AGAIN.flag * TICKS_PER_HOUR;
         // (What is said of it comes with its part: no flag before there are words for it.)
         if (at) await DIG_PART.load();
+        if (!this.spot && this.waits()) return void (this.due = 0);
         this.stand(this.pit ? null : at);
       })
       .catch(() => undefined)
@@ -110,12 +116,49 @@ export class DigClient {
     return true;
   }
 
-  /** Is the flag under a pointer on the screen? */
+  /** The map has been taken to this place ("Show me"): if it is the flag's or the pit's, its card is what one came for. */
+  shown(at: { x: number; z: number }): void {
+    const { game, spot, pit } = this;
+    const is = (o: { x: number; z: number } | null) => o?.x === at.x && o.z === at.z;
+    if (is(spot)) game.select({ kind: 'dig', id: 0 });
+    else if (pit?.def === 'dig' && is(pit)) game.select({ kind: 'civic', id: pit.id });
+  }
+
+  /** The player is back on the map from here: out of the pit, there is its card, with what comes next on it. */
+  cameUp(from: { x: number; z: number }): void {
+    const { game, pit } = this;
+    if (pit?.def !== 'dig' || game.selected || game.screen || game.modal || game.viewing) return;
+    if (Math.hypot(pit.x - from.x, pit.z - from.z) < DIG.w / 2) game.select({ kind: 'civic', id: pit.id });
+  }
+
+  /**
+   * Is the flag what somebody means who points here? Right on its pole or its cloth it is, unless a house stands before it;
+   * a little beside it only if there is nothing else there. (With a wide reach all round, a factory next to one couldn't be
+   * tapped at all.)
+   */
   hit(x: number, y: number, touch: boolean): boolean {
-    const { canvas, dig } = this.game.renderer;
+    const { renderer } = this.game;
+    const { canvas, dig } = renderer;
     if (!this.spot || !dig.effects) return false;
     const r = canvas.getBoundingClientRect();
-    return dig.effects.flagAt(x - r.left, y - r.top, r.width, r.height, touch ? 36 : 20);
+    const reach = REACH[touch ? 'finger' : 'mouse'];
+    const off = dig.effects.flagOff(x - r.left, y - r.top, r.width, r.height);
+    if (!off || off.px > reach.near) return false;
+    const there = renderer.pick(x, y);
+    return !there || (off.px <= reach.on && !this.before(there, off.far));
+  }
+
+  /** Does what is there hide the flag, which is so far from the eye? */
+  private before(there: { kind: string; id: number }, far: number): boolean {
+    const { world, renderer } = this.game;
+    const o =
+      there.kind === 'building'
+        ? world.buildings.get(there.id)
+        : there.kind === 'civic'
+          ? world.civics.get(there.id)
+          : null;
+    const { x, z } = renderer.camera.position;
+    return !!o && Math.hypot(o.x - x, o.z - z) < far;
   }
 
   /** What the sim says has happened to it. */

@@ -6,6 +6,7 @@ import type { Game } from '../game';
 import { myLook } from '../look/look';
 import { Person } from '../look/person';
 import { SKINS } from '../look/wardrobe';
+import { bare } from './rides/floor';
 import type { CameraController } from '../render/camera';
 import { byLamps, flashed } from '../render/parkTrain';
 import { STAND_IN } from '../sim/ahead';
@@ -84,6 +85,8 @@ export class ParkSeat implements Sat {
   speed = 0;
   /** The player wants their hands in the air. */
   handsUp = false;
+  /** Where their thumb pushes (`Ridden.steers`). */
+  thumb: { x: number; y: number } | null = null;
   /** Seconds they had them there, on this round. */
   brave = 0;
   photo: SeatPhoto | null = null;
@@ -101,8 +104,11 @@ export class ParkSeat implements Sat {
   /** Themselves as the camera by the track sees them, dressed when there is time for it. */
   private get me(): Person {
     if (this.self) return this.self;
-    const me = (this.self = seated(this.wears, this.shirt));
-    me.group.visible = false;
+    const { steers } = this.on;
+    const me = (this.self = seated(steers ? bare(this.wears) : this.wears, this.shirt));
+    // (On what they drive themselves they are seen all the time, as everybody else is.)
+    if (steers) this.on.pose(me, this, false);
+    else me.group.visible = false;
     this.root.add(me.group);
     return me;
   }
@@ -171,6 +177,8 @@ export class ParkSeat implements Sat {
       (this.one = oneForAll(t)),
     );
     this.together.beats = !!on.beats;
+    this.together.drive = on.drives ?? null;
+    on.dresses?.(mine, shirt);
     this.board();
 
     const c = r.controller;
@@ -197,7 +205,8 @@ export class ParkSeat implements Sat {
     const by = !this.told && mates.here && stationsOf(world).find((s) => s.id === this.id);
     if (!by) return;
     this.told = true;
-    mates.here!.sit({ ...beside(by), y: world.park!.things.get(this.id)!.y }, this.together);
+    const at = { ...beside(by), y: world.park!.things.get(this.id)!.y };
+    mates.here!.sit(at, this.together, this.on.steers ? (id) => this.named(id) : undefined);
   }
   private told = false;
 
@@ -310,7 +319,7 @@ export class ParkSeat implements Sat {
     this.clock += dt;
     this.busy = this.warm();
     // (Their hands come once there is time for them: nobody sees them on the way there.)
-    this.hands.group.visible = !this.busy || !this.glide;
+    this.hands.group.visible = !on.steers && (!this.busy || !this.glide);
     const { together } = this;
     if (this.phase !== 'out') {
       this.board();
@@ -443,7 +452,9 @@ export class ParkSeat implements Sat {
   /** Everybody on it just now, and what they did with their hands since it left. */
   private aboard() {
     const { sitters: all, t, clock: time, together } = this;
-    const { at: left, told, seat: mine } = together;
+    const { at, told, seat: mine } = together;
+    // (Whoever only sits there while friends have it going sees their round.)
+    const left = this.on.steers && this.phase !== 'on' ? together.now() - t * 1000 : at;
     return { all, t, time, mine, left, told };
   }
   /** All of it where the clock says. */
@@ -547,6 +558,14 @@ export class ParkSeat implements Sat {
     scene.traverse((o) => o instanceof Mesh && o.layers.disable(TRIES.layer));
   }
 
+  /** Where the name of a friend goes who drives about in front of them; null: nowhere just now. */
+  private named(id: number): Vector3 | null {
+    // (The game is over: a name would lie before the hen.)
+    if (this.on.rests?.(this.t)) return null;
+    const m = this.riding && this.together.here().find((o) => o.id === id);
+    return m ? this.root.localToWorld(this.on.carrier.over(m.seat, new Vector3())) : null;
+  }
+
   /** Which half of a photo that is two in one is taken just now. */
   private nth: 0 | 1 = 0;
 
@@ -572,9 +591,9 @@ export class ParkSeat implements Sat {
     this.nth = 0;
     flashed.value = 0;
     this.posing = false;
-    this.hands.group.visible = true;
+    this.hands.group.visible = !on.steers;
     if (legs) legs.group.visible = true;
-    me.group.visible = false;
+    me.group.visible = !!on.steers;
     if (on.stage) this.place(0);
     this.flash = performance.now();
     this.sounds.play('snap');

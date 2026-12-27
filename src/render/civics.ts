@@ -12,6 +12,7 @@ import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View 
 import type { Dept } from '../data/economy';
 import { TICKS_PER_HOUR } from '../sim/time';
 import { civicRuns, Surroundings } from './running';
+import { Tops } from './tops';
 
 const NONE = new Float32Array();
 /** Nothing at all. */
@@ -29,6 +30,8 @@ const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
 export class CivicRenderer {
   readonly group = new Group();
   readonly heights = new Map<number, number>();
+  /** Of a dig and its hall: how high each bit of the lot stands (`topAt`). */
+  private readonly tops = new Map<number, Tops>();
   readonly chunks: LodChunks;
   /** What each civic's model depends on; unchanged means no rebuild. */
   private looks = new Map<number, string>();
@@ -131,6 +134,7 @@ export class CivicRenderer {
     const c = this.world.civics.get(id);
     if (!c) {
       this.heights.delete(id);
+      this.tops.delete(id);
       this.looks.delete(id);
       this.waiting.delete(id);
       this.turn(id, null, null);
@@ -146,9 +150,24 @@ export class CivicRenderer {
     const model = this.model(c);
     this.turn(id, c, model);
     this.heights.set(id, model.height);
+    const def = CIVIC.get(c.def);
+    if (def?.dig) this.tops.set(id, new Tops(model, def.w, def.d));
     if (model.waiting) this.waiting.add(id);
     else this.waiting.delete(id);
     this.chunks.set(id, c);
+  }
+
+  /**
+   * How high it stands over a place of its lot, for whoever points at it: a dig and its hall have a lawn round them, with
+   * the neighbours' houses right behind it.
+   */
+  topAt(c: CivicData, x: number, z: number): number {
+    const tops = this.tops.get(c.id);
+    if (!tops) return this.heights.get(c.id) ?? 8;
+    const yaw = buildingYaw(c);
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const [dx, dz] = [x - c.x, z - c.z];
+    return tops.at(dx * cos - dz * sin, dx * sin + dz * cos);
   }
 
   /** Rows of its own for what turns on a site, where it stands now; or its old ones given back. */

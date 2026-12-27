@@ -157,6 +157,10 @@ bell through a region.
 - *Out by the window*: on foot one goes down the slide oneself, with the camera behind; from the map somebody small does it, and the camera goes near enough to see it.
 - *It is offered once on each device and city*, by a card with "Choose where" and "Later". After "Later" it is in the Build menu among the parks, and leaves it once it stands.
   Whoever has tips off gets a line instead of the card.
+- *The present first, then the flag* of something under the hill (`the-dig.md`), for both begin at 2,000 residents. The present is what one gets for having come so far, costs nothing
+  and is answered in a moment; the dig costs $5,000 a hole and goes on for months, so the present would have come into the middle of it. The flag waits as long as the card is
+  there, while the house is in hand, and a month (three minutes at 1×) after "Later" or after the house stands; nor does it go up while somebody is in a room. A flag that stands
+  already stays. With tips off there is only a line of each, and neither waits.
 - *What is on stays on*, whoever moves it or anything else. (Until then the room was made anew with every toy as it is at first: at every purchase, move, turn and sale of
   either player, and at opening and closing the tray.) Each toy is found again by whose it is (`src/inside/carried.ts`), and goes on in the middle of what it was doing.
 - *Whoever sits on a chair that is moved goes with it*, and gets up if it is sold. It is funnier than being stood beside it.
@@ -176,7 +180,7 @@ bell through a region.
 | | |
 | --- | --- |
 | Rules | `src/sim/systems/home.ts`, figures `src/data/home.ts`, the things `homeThings.ts`, words `homeWords.ts` |
-| Outside | recipes `src/models/recipes/mayorhouse*.ts` made by `src/home/house.ts`, the plot's places `src/home/plot.ts`, three pieces for the builder in `src/models/kit/shelves/home.ts`, prompts `docs/models/PROMPTS-8.md` |
+| Outside | recipes `src/models/recipes/mayorhouse*.ts` made by `src/home/house.ts`, the plot's places `src/home/plot.ts`, two pieces for the builder in `src/models/kit/shelves/home.ts`, prompts `docs/models/PROMPTS-8.md` |
 | What moves | `src/render/homeShow.ts` and its late part `src/render/home/` (ducks, rider, splash, dust); the way down `src/home/ride.ts` |
 | Rooms | `src/models/recipes/inside/town/mayorhouse*.ts`, `_home.ts`; `src/home/homeRoom.ts` is the room while somebody is in it |
 | Furnishing | `src/home/arrange.ts` (the thumb), `settle.ts` (where a thing fits), `tray.webp` with `trayPlaces.ts` (its pictures; taken by `scripts/dev/homepictures.mjs`), `src/ui/home/Furnish.tsx`; a room that is made again round its people: `src/inside/carried.ts` |

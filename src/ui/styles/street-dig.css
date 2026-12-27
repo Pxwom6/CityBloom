@@ -30,15 +30,24 @@
   box-shadow: var(--shadow-md);
 }
 .brush-pips i {
-  /* A small red hat, or a lump of earth. */
+  /* A lump of earth; and what it is once it is out: a small red hat, a hard one, or a lamp that is lit. */
   width: 15px;
   height: 17px;
   background: #a8764c;
   clip-path: ellipse(50% 42% at 50% 60%);
 }
 .brush-pips i[data-on] {
+  background: #e9a92a;
+  clip-path: circle(46%);
+}
+.brush-pips[data-find='gnomes'] i[data-on] {
   background: #d8362a;
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* (A hard hat, seen from the side.) */
+.brush-pips[data-find='bones'] i[data-on] {
+  background: #f0b91e;
+  clip-path: path('M0 14.5h15v-2h-1.4a6.2 7 0 0 0 -12.2 0h-1.4z');
 }
 .brush-said {
   padding: 0.45rem 1.2rem;
@@ -77,6 +86,17 @@
   transform: translateX(-50%);
   display: flex;
   gap: var(--space-3);
+}
+/* The next hole, from down there: what it costs stands beside it, as on the card. */
+.brush-on {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+.brush-on svg {
+  width: 1.3rem;
+  height: 1.3rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .brush-said {

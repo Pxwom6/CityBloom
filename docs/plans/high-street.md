@@ -49,6 +49,11 @@ boulevard on the ground, joined to the highway, with three shops on it. Every "n
 | A fire station, clinic, depot, landfill, port or base with its gate on it | "The fire station needs this road." |
 | The first piece in from the highway | "Everybody drives in here." |
 
+**A dead end will do**, and its card says: "It is a dead end: the last bit stays empty, so a fire engine can turn round." The last 15 m of it have nothing on them, and an
+engine drives as far as there and turns (`leadsNowhere` in `highWays.ts`, `HIGH.turn`, `onward` in `vehicles.ts`). *Refusing it was tried first: of 23 saved towns with 1,000 residents or more
+2 then had a street that would do; this way 17 have one. And "join its far end to a road first" is much to ask of somebody who only wants a table in the sun.*
+It is worked out afresh with the roads: joined to another road later its end fills up, and the other way about.
+
 **Who goes where, once it is closed.**
 
 - **Cars** go round. Whoever lives, works or shops there leaves the car at the nearest corner one can also drive home from, and
@@ -162,6 +167,16 @@ the one button there is for that; nothing has a menu. One walks off, or jumps, a
   sounds on the next beat here, however late its word came.
 - **A bench**, for two. **Noon**: three strikes, a creak, and then the goose.
 
+**Two who press in the same moment** both took one place, for each page knows of the other a moment late: two people in one chair, each with a cake of their own, or both
+alone behind one counter for good. Whoever came into the room later moves over to the next place there by itself (`MakesWay` in `play.ts`), at a stall, a table, a bench and in the band.
+
+**Under an awning** the camera had cloth in the upper half of its picture. What hangs 1.7 to 3.4 m over the player and between them and the camera fades in dots, as a car does that
+draws up there (`seeUnder` in `src/street/seeThrough.ts`); not from behind a counter.
+
+**Its noises** were measured beside the street's own (`streetCheck.ts`: loudest fifth of a second as an ear weighs it) and brought to where those lie, -25 to -36 dB (`HIGH_TRIM`). Applause
+had been 17 dB too quiet to be heard and a bite 10, the till and the triangle were the loudest things about, and of the drum a phone's speaker played next to nothing. The clock
+strikes loudest, -20. Nobody has heard them yet; these are numbers.
+
 Friends' pages are told with the codes the dig uses (`Hands.did`, 1 to 63) and one word more of what they are doing (`sit`, which
 rooms had already): no new protocol. Of a stall's customers nothing is sent but which thing went to which: both pages work them out
 from who the two are. A word lost on its way puts nobody out for more than a customer.
@@ -187,13 +202,23 @@ park, dig and High Street alike (`Townsfolk`, `src/street/people.ts`):
 
 | | Each | On a phone | On a good computer |
 | --- | --- | --- | --- |
-| Round, with a face that has eyes, hands and a neck | 1,680 triangles (was 2,224) | the nearest 6, within 9 m | the nearest 60, within 40 m |
+| Round, with a face that has eyes, hands and a neck | 1,680 triangles (was 2,224) | the nearest 6 to the camera of those in the picture, within 12 m | the nearest 60, within 40 m |
 | The same body, plainer (`src/street/plain.ts`): as tall and as wide, square eyes, it walks, sits and waves | 328 | everybody else who is handed over: 40 within 26 m | whoever is left |
 | The city's boxes | 40 to 70 | from there on | from there on |
 
 By the dog, 33 people: 73,400 triangles before, 18,900 now. At the most, 40 of them: 89,000 before, 21,300 now. Everybody else in the street up to 85 m off costs a
-seventh as well, in the whole of "Step inside". For one draw call more. **Counted, not yet seen: its shader hasn't run in a browser**
-(the same sums, done by hand and drawn without one, stand beside the round body and match it).
+seventh as well, in the whole of "Step inside". For one draw call more. Seen in Chromium and in WebKit, by day and by night: from 4 m on one has to look for the
+difference (pointed hands, square eyes).
+
+**Pictures a second**, on a phone's screen and quality (874 by 402, three dots to each, no shadows), on the iMac's graphics with no cap, one after another in the same town, twice over:
+
+| | With it | Without it |
+| --- | --- | --- |
+| From the map, 60 m away | 436 and 437 a second; 585,500 triangles, 67 calls | 439 and 442; 576,500, 60 |
+| From the map, 200 m | 419 and 417; 564,600, 69 | 426 and 425; 557,800, 65 |
+| On foot by the band | 60 and 60 (the walk's own cap), 2.6 and 2.5 ms of the game's work a frame; 584,900 to 586,400, 103 | 60 and 60, 2.0 and 2.0 ms; 553,800, 89 |
+
+So 7,000 to 9,000 triangles more from the map, and 32,000 on foot, two thirds of them people. That is a big graphics card; a phone has yet to say what it makes of it.
 
 A meal, a splash and the ring are a call each while they are there. The first download gets some words and a button; the looks come with the first High Street,
 and what there is to do there with the first walk.
@@ -219,6 +244,14 @@ and go down for an engine.
 1. The rules, measured. Done.
 2. What the page knows, how it looks, its card. Done.
 3. On foot. Done.
-4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. Done, but that what came through by day was a dustcart, and by night a police car with its blue light: a fire engine there has yet to be seen in a browser. Without one it comes through in `tests/highStreetEngine.test.ts`, to a house on each piece, on a wide street and a narrow one: at first it ran over strollers.
-5. One crowd, goods with a shape, an engine that runs nobody over, a browser test (`e2e/high-street.spec.ts`). Written; the last hasn't run.
+4. A look at all of it on a phone held sideways, with a fire engine coming through, by day and by night, and two friends at one stall; then what it costs, measured. Done.
+5. One crowd, goods with a shape, an engine that runs nobody over, a browser test (`e2e/high-street.spec.ts`, in Chromium and WebKit). Done.
 6. What the town gains. Weighed (above): small, so the figures in `HIGH.gain` stay.
+
+## Later, if anybody misses it
+
+- A real phone, in the hand: how smooth it is there, and how it sounds.
+- At noon the clock is out of the picture from right under it.
+- A bench beside a stall: the button offers the stall.
+- The posts of an awning that has faded end in the air at 1.7 m.
+- From above, a dead end's empty bit could say what it is for (a painted circle).

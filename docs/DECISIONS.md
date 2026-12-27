@@ -4729,8 +4729,14 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *The plainer body has the round one's outline and square eyes*, not a box's: the change from one to the other at 9 m should be hard to see, and a face without eyes isn't funny.
 - *Seven would be one too many*: whoever is one of the six stays one until two others are nearer, so two people who overtake each other don't flicker.
 - *Whoever meets an engine steps away from it*, not to the nearer kerb: at the kerb of a wide street is the engine's own lane, and that is where they went.
-- *Nobody turns round on the High Street*: engines and dustcarts drive on to the next corner, and turn only in a street that leads nowhere. Eight metres of engine across a street of
-  tables hit a stall and up to three people. The way home gets a little longer.
+- *Nobody turns round on the High Street*: engines and dustcarts drive on to the next corner. Eight metres of engine across a street of tables hit a stall and up to three people. The way
+  home gets a little longer.
+- *A dead end can be the High Street, and keeps its last 15 m empty for an engine to turn in*, not refused: refusing was simpler and took the only street that nearly would do from
+  most small towns.
+- *Of two friends on one place the one who came into the room later moves over*, by itself: both pages know who that is without a word between them, and a question would be longer than the matter.
+- *Who is near is asked of the camera, and only of those in the picture*: with the player's back to a crowd the plain ones stood right before the lens.
+- *An awning over the camera fades*, the camera doesn't duck: it would bob at every stall one walks past.
+- *Its noises are as loud as the street's others, as measured*, but for the clock: it is one's own, and strikes once a day.
 - *What lies on a stall is what its buttons sell, in their order*: one looks down and has what the customer means under one's thumb.
 - *It shines a little by itself*: an awning's shade is honest and hides everything one is there for.
 - *Behind a counter the friends' number goes*: it lay over what the customer says, and the friend stands beside one.

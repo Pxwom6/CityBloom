@@ -17,7 +17,10 @@ From `the-dig` (606b0d1f), for the update after it (docs/plans/mayors-house.md):
 - Pictures: `docs/screenshots/mayors-house/` (`the-house.jpg`, `inside.jpg`, `down-the-slide.jpg`).
 - Tests: `tests/home.test.ts`, `tests/homeRooms.test.ts`, `tests/lockstep/homeSection.ts`, `e2e/mayors-house.spec.ts` (four of four in Chromium and
   in WebKit: by a finger both ways up, by keys on foot, two friends).
-  **Still to run**: the whole suite, and the cross-browser test with its new section.
+  `e2e/mayors-furnish.spec.ts` (corners, taps, a call, no money; two friends at once) passes in both as well.
+  **Still to run** (the iMac was wanted for a full round): the whole unit suite; the cross-browser test with its new section; `mayors-house.spec`
+  held sideways in Chromium again (its new check measured from the wrong edge); `mates-toys.spec` again (at "two hoops", R202-3, the words lay over
+  the action button once); a trace of the tray's first opening.
 - **To try on the phone**: furnish a room with one thumb for five minutes. Is it fun? Nobody has held it yet; everything after it depends on that.
 
 ## Something under the hill (branch `the-dig`, 27 December 2026): the first find stands, seen from the flag to the room

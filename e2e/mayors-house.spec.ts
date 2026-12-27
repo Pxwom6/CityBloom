@@ -91,11 +91,12 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect
         .poll(async () => {
           const box = (await tray.boundingBox())!;
-          const upright = box.y > 200;
-          const { mid } = (await room(page))!;
-          return Math.abs(mid.x - (upright ? page.viewportSize()!.width : box.x) / 2);
+          const left = (await page.getByTestId('furnish-done').boundingBox())!.x;
+          // (Upright the tray lies along the foot: the room has the whole width.)
+          const right = box.y > 200 ? page.viewportSize()!.width - left : box.x;
+          return Math.abs((await room(page))!.mid.x - (left + right) / 2);
         })
-        .toBeLessThan(45);
+        .toBeLessThan(30);
       const was = await kept(page);
       await page.getByTestId('furnish-lamp').tap();
       await expect.poll(() => kept(page)).toEqual([...was, 'lamp'].sort());

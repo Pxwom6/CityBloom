@@ -188,4 +188,7 @@ richest in it that it may have (a test does that).
 
 **Weak points**
 - Nobody has held the furnishing with a real thumb (see "The trial").
+- The tray's first opening still loses a moment (once 250 ms and once 83 on the iMac, 67 another time), though no picture is drawn, no shader is linked and none of our scripts takes
+  over 6 ms: it is the browser's own work on the tray, and what exactly a trace has yet to say. Buying and putting cost no frame.
+- What is sold is sold, for half: a thing dropped on the tray by mistake can't be had back.
 - Two friends who pull at one thing at the same moment: it stands where the later one put it, and the other sees it go there.

@@ -89,6 +89,9 @@ class FlatView {
   turn = () => undefined;
   liftShade = () => undefined;
   setPose = () => undefined;
+  /** What the camera looks at: whoever walks about, until things are put about. */
+  at: [number, number] = [2, 2];
+  follow = (x: number, z: number) => void (this.at = [x, z]);
   resize = () => undefined;
 }
 
@@ -409,6 +412,7 @@ describe('one thing at a time', () => {
 
   it('a tap where it goes: what is in hand goes there, a second tap on it turns it, and one past the walls lets it be', async () => {
     const { c, p } = alone();
+    expect(p.view.at).toEqual([0, 0]);
     p.hand.bring(HOME_KIND.get('beanbag')!, null);
     await run(c, 1.5);
     const n = things(c, 0).at(-1)!.n;

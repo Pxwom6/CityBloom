@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeSave, encodeSave } from '../src/client/saves';
+import { ClientWorld } from '../src/client/world';
 import { HIGH } from '../src/data/highStreet';
 import { ZONE_R } from '../src/data/zones';
 import type { Command, CommandOk } from '../src/sim/commands';
@@ -165,6 +166,28 @@ describe('which street can be the High Street', () => {
     expect(stretchAt(sim, pieceAt(sim, 216, 0))).not.toHaveProperty('no');
     must(sim, { type: 'setOneWay', seg: pieceAt(sim, 240, -160), dir: 1 });
     expect(stretchAt(sim, pieceAt(sim, 216, 0))).toMatchObject({ no: /no other way round/ });
+  });
+
+  it('a dead end as well, and says that an engine turns round at the end of it', () => {
+    const sim = open();
+    const last = avenue(sim).at(-1)!;
+    const { here } = highChoices(sim, last);
+    expect(here).toMatchObject({ nowhere: true });
+    expect(highChoices(sim, spot(sim)).here).toMatchObject({ nowhere: false });
+    must(sim, { type: 'highStreet', step: 1, seg: last });
+    must(sim, { type: 'highStreet', step: 2 });
+    const { nowhere } = sim.graph().high!;
+    const { b } = sim.net.segment(last);
+    const end = sim.net.segmentsAt(b).length === 1;
+    expect([...nowhere]).toEqual([[last, [!end, end]]]);
+    // The page knows it too, by itself.
+    const world = new ClientWorld(sim.snapshot());
+    expect(world.leadsNowhere(last)).toEqual([!end, end]);
+    // Joined to another road it leads somewhere.
+    const p = sim.net.node(end ? b : sim.net.segment(last).a);
+    const c = connectPoint(sim);
+    road(sim, [{ x: p.x, z: p.z }, { x: p.x, z: c.z - 160 }, { x: c.x + 384, z: c.z - 160 }]); // prettier-ignore
+    expect(sim.graph().high!.nowhere.size).toBe(0);
   });
 
   it('nor a busy one, when the way round is too narrow for its cars: it says which road to widen', () => {

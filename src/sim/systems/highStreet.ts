@@ -11,7 +11,7 @@ import { BState } from '../world/buildings';
 import type { RoadSegment } from '../world/network';
 import { stemOf } from '../world/streetNames';
 import { Dijkstra } from './graph';
-import { corners, highPieces, noWayRound } from './highWays';
+import { corners, highPieces, leadsNowhere, noWayRound } from './highWays';
 import { challengeDef } from './scenario';
 import { congestedEdgeCosts, segCapacity } from './traffic';
 
@@ -182,7 +182,7 @@ export interface HighChoice {
 /** What the page asks (`highStreets`): what of the street somebody points at, and which others would do, the liveliest first. */
 export interface HighChoices {
   /** The street at `seg`, if one was asked about; `no` says why it won't do. */
-  here: (HighChoice & { long: number }) | NoStretch | null;
+  here: (HighChoice & { long: number; nowhere: boolean }) | NoStretch | null;
   others: HighChoice[];
 }
 
@@ -249,7 +249,11 @@ export function highChoices(sim: Sim, seg?: number): HighChoices {
     const st = stretchAt(sim, seg);
     if ('no' in st) here = st;
     else if (st.shops < HIGH.shops) here = { no: fewShops(st.shops) };
-    else here = { ...choice(st, seg), long: st.long };
+    else {
+      const { net, state } = sim;
+      const nowhere = leadsNowhere(net, sim.fullGraph(), st.segs, state.highway.connect).size > 0;
+      here = { ...choice(st, seg), long: st.long, nowhere };
+    }
   }
   return { here, others };
 }

@@ -177,7 +177,7 @@ export function despawnVehicle(sim: Sim, v: Vehicle): void {
 
 /**
  * The way on from where it stands. Between the tables of the High Street nobody turns round: it drives on the way it faces,
- * to the next corner, and turns only where that leads nowhere.
+ * to the next corner. Where that leads nowhere it turns at the end, where there is room for it (`HIGH.turn`).
  */
 function onward(
   sim: Sim,
@@ -187,7 +187,13 @@ function onward(
 ): Leg[] | null {
   const leg = v.legs[Math.min(v.leg, v.legs.length - 1)];
   const faces = leg?.seg === at.seg && sim.graph().high?.shut.has(at.seg) ? Math.sign(leg.s1 - leg.s0) : 0;
-  return (faces ? route(sim, at, to, v.kind, faces as 1 | -1) : null) ?? route(sim, at, to, v.kind);
+  if (!faces) return route(sim, at, to, v.kind);
+  const on = route(sim, at, to, v.kind, faces as 1 | -1);
+  if (on) return on;
+  const { turn } = HIGH;
+  const s = faces > 0 ? Math.max(at.s, sim.net.curve(at.seg).length - turn.at) : Math.min(at.s, turn.at);
+  const back = route(sim, { seg: at.seg, s }, to, v.kind);
+  return back && s !== at.s ? [{ seg: at.seg, s0: at.s, s1: s }, ...back] : back;
 }
 
 /** Send a vehicle on from where it is to a new destination (phase 'out'); false if there's no route. */

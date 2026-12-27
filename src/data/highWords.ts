@@ -46,6 +46,8 @@ export const HIGH_WORDS = {
   title: 'High Street',
   /** On the card of a street that would do. */
   pick: 'A street to stroll along, one step at a time. Flags first; from the second step on the cars go round.',
+  /** (Of one that leads nowhere.) */
+  nowhere: 'It is a dead end: the last bit stays empty, so a fire engine can turn round.',
   all: 'That is all of it. The clock strikes at noon.',
   /** What the town has of it. */
   brings: (visitors: number, shops: string) =>

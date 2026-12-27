@@ -21,6 +21,8 @@ export interface HighWays {
   needed: boolean;
   /** From each of its ends and crossings (by node id), the nearest corner a car can stand at. */
   corner: ReadonlyMap<number, Corner>;
+  /** Those of the closed pieces an engine can only turn round in. */
+  nowhere: Nowhere;
 }
 interface Corner {
   /** As the graph has it. */
@@ -102,13 +104,46 @@ export function noWayRound(net: Roads, g: RoadGraph, shut: ReadonlySet<number>):
   return null;
 }
 
+/** Of a piece of road: does it lead nowhere at its start, and at its end? */
+export type Nowhere = ReadonlyMap<number, readonly [boolean, boolean]>;
+const LEADS: Nowhere = new Map();
+
+/**
+ * Which of these pieces lead nowhere, at which end: from there the way to the highway is back through the piece itself. An
+ * engine that comes in at one end of a piece drives out at the other (`onward`, vehicles.ts), for it can't turn round
+ * between the tables; at such an end it can, and room for that stays free (`HIGH.turn`).
+ */
+export function leadsNowhere(
+  net: Roads,
+  g: RoadGraph,
+  pieces: Iterable<number>,
+  hub: number | undefined,
+): Nowhere {
+  const home = hub === undefined ? undefined : g.index.get(hub);
+  const out = new Map<number, readonly [boolean, boolean]>();
+  if (home === undefined) return out;
+  const back = (id: number, node: number): boolean => {
+    const u = g.index.get(node);
+    if (u === undefined || reached(g, u, [home], new Set([id])).size) return false;
+    return !!reached(g, u, [home], NONE).size;
+  };
+  for (const id of [...pieces].sort((a, b) => a - b)) {
+    const seg = net.st.segments.get(id);
+    if (!seg) continue;
+    const ends = [back(id, seg.a), back(id, seg.b)] as const;
+    if (ends[0] || ends[1]) out.set(id, ends);
+  }
+  return out;
+}
+
 /** The High Street in a graph being made, or null where none is closed. */
 export function highWays(net: Roads, g: RoadGraph, hub?: number): HighWays | null {
   const shut = new Set<number>();
   for (const s of net.st.segments.values()) if (s.high === 2) shut.add(s.id);
   if (!shut.size) return null;
   const ends = corners(net, g, shut);
-  if (!ends.length || noWayRound(net, g, shut)) return { shut: NONE, needed: true, corner: new Map() };
+  if (!ends.length || noWayRound(net, g, shut))
+    return { shut: NONE, needed: true, corner: new Map(), nowhere: LEADS };
   // Where a car can come to and get home from. (One-way streets: some corners can be driven to and never left.)
   const home = hub === undefined ? undefined : g.index.get(hub);
   const come = home === undefined ? null : reached(g, home, ends, shut);
@@ -150,7 +185,7 @@ export function highWays(net: Roads, g: RoadGraph, hub?: number): HighWays | nul
     const off = Math.min(HIGH.park, long / 2);
     corner.set(id, { ...w, seg, s: road.a === g.ids[w.node] ? off : long - off });
   }
-  return { shut, needed: false, corner };
+  return { shut, needed: false, corner, nowhere: leadsNowhere(net, g, shut, hub) };
 }
 
 /** What cars pay for each edge: a closed street can't be had. */

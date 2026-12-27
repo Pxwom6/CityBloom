@@ -273,7 +273,7 @@ export class HighEffects {
     if (step)
       for (const s of world.netState.segments.values())
         if (s.high)
-          key += `|${s.id},${s.a},${s.b},${s.high},${shut.has(s.id)},${this.parts.trims.get(s.id)?.join()},${s.type},${world.net.segmentsAt(s.a).length},${world.net.segmentsAt(s.b).length}`;
+          key += `|${s.id},${s.a},${s.b},${s.high},${shut.has(s.id)},${world.leadsNowhere(s.id).join()},${this.parts.trims.get(s.id)?.join()},${s.type},${world.net.segmentsAt(s.a).length},${world.net.segmentsAt(s.b).length}`;
     if (key === this.key) return;
     this.key = key;
     this.takeDown();

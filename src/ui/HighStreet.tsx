@@ -56,6 +56,11 @@ function Pick({ game, seg }: { game: Game; seg: number }) {
           <p class="sub" data-testid="high-facts">
             {plural(here.shops, 'shop')} · {Math.round(here.long)} m, the yellow stretch
           </p>
+          {here.nowhere && (
+            <p class="sub" data-testid="high-nowhere">
+              {HIGH_WORDS.nowhere}
+            </p>
+          )}
           <Step game={game} step={1} seg={seg} />
         </>
       ) : (

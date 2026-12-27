@@ -88,9 +88,13 @@ export function piecesOf(world: ClientWorld, trims: ReadonlyMap<number, [number,
       const arms = net.segmentsAt(node);
       return arms.length > 1 && arms.every((s) => !!netState.segments.get(s)?.high);
     };
-    const mouths: [boolean, boolean] = [!goesOn(seg.a), !goesOn(seg.b)];
-    const from = Math.max(0.5, a) + (mouths[0] ? FIRST : 0.5);
-    const to = curve.length - Math.max(0.5, b) - (mouths[1] ? FIRST : 0.5);
+    const lone = (node: number) => net.segmentsAt(node).length < 2;
+    const mouths: [boolean, boolean] = [!goesOn(seg.a) && !lone(seg.a), !goesOn(seg.b) && !lone(seg.b)];
+    // (Where it leads nowhere an engine turns round: nothing stands there.)
+    const [turnsA, turnsB] = world.leadsNowhere(seg.id);
+    const gap = (mouth: boolean, turns: boolean) => (turns ? HIGH.turn.room : mouth ? FIRST : 0.5);
+    const from = Math.max(0.5, a) + gap(mouths[0], turnsA);
+    const to = curve.length - Math.max(0.5, b) - gap(mouths[1], turnsB);
     const [half, walk] = [type.width / 2, type.sidewalk];
     out.push({ seg: seg.id, curve, half, walk, s: 0, side: 1, from, to: Math.max(from, to), mouths });
   }

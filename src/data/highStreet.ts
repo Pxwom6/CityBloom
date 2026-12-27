@@ -33,6 +33,8 @@ export const HIGH = {
   bus: 60,
   /** Whoever lives, works or shops there leaves the car round the corner, so far from it (m). */
   park: 14,
+  /** Where it leads nowhere, so much of its end stays free (m), and so far from its end an engine turns round. */
+  turn: { room: 15, at: 5 },
   /** What the town has of it, once all of it is there (`src/sim/systems/highGains.ts`); of fewer steps less (`share`). */
   gain: {
     /** By steps paid for. */

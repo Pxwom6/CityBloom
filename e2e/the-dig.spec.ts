@@ -181,7 +181,7 @@ test.describe('the others', () => {
       const g = window.__game!;
       const p = g.getDig().pit!;
       const [c, s] = [Math.cos(p.yaw), Math.sin(p.yaw)];
-      const [u, v] = [-7.2, 10.5];
+      const [u, v] = [-11.4, 9.6];
       g.street.put(p.x + u * c + v * s, p.z - u * s + v * c, 0, p.y - 3.4);
     });
     await expect(act).toHaveText(/Push|Ring|Bite/, { timeout: 30_000 });

@@ -28,7 +28,7 @@ const COST: Record<
 };
 
 /** A stroke of a brush for a note, so quick (a second), and how far the arms go (radians): the big one's, and the small ones'. */
-const STROKE = { quick: 3.2, big: 0.2, small: 0.42 };
+const STROKE = { quick: 2, big: 0.2, small: 0.42, owed: 6 };
 /** They hop so high when two play together (m), for so long (s). */
 const HOP = { high: 0.13, long: 0.32 };
 
@@ -256,7 +256,8 @@ export class BonesShow implements FindShow {
     if (!o) return;
     o.v = 1.5;
     if (!this.ready) return;
-    this.owed = Math.min(3, this.owed + 1);
+    // (They go on for a moment after the last one: whoever gets up to look sees them at it.)
+    this.owed = Math.min(STROKE.owed, this.owed + 1.6);
     if (together) this.hop = 1;
   }
 
@@ -293,7 +294,7 @@ export class BonesShow implements FindShow {
   /** To and fro with the brushes, a stroke a note, one after the other; and up in the air when two play together. */
   private work(dt: number): void {
     if (this.owed <= 0 && this.hop <= 0) return;
-    const by = Math.min(this.owed, dt * STROKE.quick * (1 + this.owed * 0.6));
+    const by = Math.min(this.owed, dt * STROKE.quick * (1 + this.owed * 0.2));
     this.owed -= by;
     this.strokes += by;
     this.arms.forEach((a, k) => {

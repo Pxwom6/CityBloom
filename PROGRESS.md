@@ -1,23 +1,22 @@
 # PROGRESS
 
-## Something under the hill (branch `the-dig`, 27 December 2026): the first find stands, seen from the flag to the room
+## Something under the hill (branch `the-dig`, 27 December 2026): three finds stand, each from the flag to the room
 From `first-ride` (82006607), for the update after `next-update-3` (docs/plans/the-dig.md):
 - **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,
-  then a hall for $20,000. The first find is an army of garden gnomes, forty and a general. Rules in `src/sim/systems/dig.ts`
-  (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`), figures in `src/data/dig.ts`, words in `digWords.ts`.
+  then a hall for $20,000. Rules in `src/sim/systems/dig.ts` (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`),
+  figures in `src/data/dig.ts`, each find's words in `src/data/digs/`.
+- **What can be down there**, by the city's seed: forty gnomes and a general (rubbed free; they only move when nobody looks), a tram from 1911
+  (wound up with a winch; rung for, eaten in, and rocked by two until umbrellas fall out) and a dinosaur who was digging (knocked free, a note a
+  bit; its ribs are played, by two as a duet, and it works to music). Each has a hall and a room. **The pirate ship and the giant's teapot are on
+  `the-dig-2`**; the plan lists the files a find is made of. A find that isn't drawn yet (`FINDS[…].drawn`) is given to nobody.
 - **Saves 36, protocol 17**; `STREET_PROTOCOL` stays 13. A city that doesn't dig hashes, saves and plays as before; none in challenges,
   matches and scenarios while they are played.
 - **Drawn** by a late part (`src/render/dig/`, `src/late/dig.ts`): the pit is cut out of the lawn and one walks down into it. **Down there**
-  (`src/street/dig/`) a finger rubs the earth off, and the gnomes only move while nobody looks (`Lens`: a part of the street that has the
-  view and the hands to itself). **The hall** is a recipe with a room behind its door, and three pieces for the builder.
+  (`src/street/dig/`) a `Lens` has the view and the hands to itself. After dark the lamps light walls, floor, find and whoever is down there.
 - **Every city gets a flag**: free land by a road, else an empty zoned lot, else a field behind the houses with a path to it
   (`src/render/dig/path.ts`). `npx tsx scripts/dev/digspots.ts <saves> [--zoned]` says where it stands in saved cities, and how long that takes.
-- **On a phone** the army is 2,000 to 3,600 triangles in one or two draw calls from middle distance on, 5,600 to 7,200 near, and at most 8,900
-  for somebody who stands in it (docs/plans/the-dig.md has the table).
-- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg` from the map, `down-there.jpg` on foot, on a phone both ways up).
-- Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` (four of four in
-  Chromium and in WebKit: by a finger both ways up, by mouse and keys, two friends).
-  **Still to run**: the whole suite, and the cross-browser test with its new section. The other four finds aren't begun.
+- For tests and pictures any find can be had: `{ type: 'cheat', cheat: 'dig', find, state, free }`.
+- Pictures: `docs/screenshots/the-dig/`. Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts`.
 
 ## A first ride for a town of a thousand (branch `first-ride`, 27 December 2026): ready to join
 From `next-update-2` (806b3744), for the update after it (docs/plans/first-ride.md):

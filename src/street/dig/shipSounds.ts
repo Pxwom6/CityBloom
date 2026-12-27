@@ -8,8 +8,8 @@ export const SHIP_SOUNDS = {
     const f = k.about(150 + 130 * k.how, 0.08);
     for (let i = 0; i < 5; i++) {
       const at = i * 0.045 * k.about(1, 0.25);
-      k.tone(at, { f: line(0, f * (1 + i * 0.05), 0.03, f * 0.7), type: 'triangle', gain: 0.16, d: 0.04 });
-      k.puff(at, { f: 1300 + 900 * k.how, q: 5, gain: 0.12, d: 0.02 });
+      k.tone(at, { f: line(0, f * (1 + i * 0.05), 0.03, f * 0.7), type: 'triangle', gain: 0.32, d: 0.04 });
+      k.puff(at, { f: 1300 + 900 * k.how, q: 5, gain: 0.24, d: 0.02 });
     }
   },
   /** It hangs on, and then it doesn't. */
@@ -23,8 +23,8 @@ export const SHIP_SOUNDS = {
     for (let i = 0; i < 9; i++) {
       const at = i * 0.1 * k.about(1, 0.15);
       const f = 78 + i * 9;
-      k.tone(at, { f: line(0, f, 0.09, f * 1.25), type: 'sawtooth', gain: 0.13, d: 0.12, lp: 700 });
-      k.puff(at, { colour: 'brown', f: 260 + i * 40, q: 1, gain: 0.3, d: 0.1 });
+      k.tone(at, { f: line(0, f, 0.09, f * 1.25), type: 'sawtooth', gain: 0.34, d: 0.12, lp: 700 });
+      k.puff(at, { colour: 'brown', f: 260 + i * 40, q: 1, gain: 0.7, d: 0.1 });
     }
   },
   cork(k: Kit) {
@@ -55,7 +55,7 @@ export const SHIP_SOUNDS = {
     k.tone(0, { f: line(0, 260, 0.06, 150), gain: 0.35, d: 0.08 });
   },
   wheel(k: Kit) {
-    for (let i = 0; i < 9; i++) k.tone(i * (0.09 + i * 0.012), { f: 520 - i * 14, type: 'triangle', gain: 0.16, d: 0.03 }); // prettier-ignore
+    for (let i = 0; i < 9; i++) k.tone(i * (0.09 + i * 0.012), { f: 520 - i * 14, type: 'triangle', gain: 0.42, d: 0.03 }); // prettier-ignore
   },
 } satisfies Record<string, (k: Kit) => void>;
 

@@ -19,18 +19,29 @@ import { drawn, streets, type Drawn } from './streets';
  * whatever stands in its way is out of it by the time it comes: bollards, tables, the fountain, and everybody on foot.
  */
 
-let file: Uint8Array;
-beforeAll(() => {
+/** The town with its avenue for a High Street, and with a street half as wide. */
+const files = {} as Record<Width, Uint8Array>;
+type Width = 'avenue' | 'street';
+function town(road: Width): Uint8Array {
   const sim = highTown();
   sim.testMode = true;
   sim.state.options.sandbox = true;
+  const pieces = avenue(sim);
+  if (road !== 'avenue')
+    for (const seg of pieces.slice(1)) {
+      const r = sim.dispatch({ type: 'upgradeRoad', seg, road });
+      if (!r.ok) throw new Error(r.reason);
+    }
   for (let step = 1; step <= HIGH_STEPS; step++) {
-    const r = sim.dispatch({ type: 'highStreet', step, ...(step === 1 ? { seg: avenue(sim)[1]! } : {}) });
+    const r = sim.dispatch({ type: 'highStreet', step, ...(step === 1 ? { seg: pieces[1]! } : {}) });
     if (!r.ok) throw new Error(r.reason);
   }
   // Noon, when there are most people about.
   while (Math.floor(hourOfDay(sim.tick)) !== 12) sim.advance(TICKS_PER_HOUR / 4);
-  file = encodeSave(sim.save());
+  return encodeSave(sim.save());
+}
+beforeAll(() => {
+  for (const road of ['avenue', 'street'] as const) files[road] = town(road);
 }, 120_000);
 afterEach(endCloseBy);
 
@@ -41,8 +52,8 @@ const clearOf = (e: Drawn, o: { x: number; z: number }): number => {
 };
 
 /** A house in this piece of the street burns: what everybody who looks on sees, frame by frame. */
-function burn(speed: 1 | 3, piece: number) {
-  const sim = Sim.fromSave(decodeSave(file));
+function burn(road: Width, speed: 1 | 3, piece: number) {
+  const sim = Sim.fromSave(decodeSave(files[road]));
   sim.testMode = true;
   const closed = sim.graph().high!.shut;
   // The house on it for which it has to come furthest down the street.
@@ -125,11 +136,16 @@ function burn(speed: 1 | 3, piece: number) {
   return { sim, house, fx, frame, seen, hit };
 }
 
-describe.each([1, 3] as const)('a fire on the High Street, at %i×', (speed) => {
+describe.each([
+  ['avenue', 1],
+  ['avenue', 3],
+  ['street', 1],
+  ['street', 3],
+] as const)('a fire on the High Street, %s, at %i×', (road, speed) => {
   it.each([0, 1, 2])(
     'on piece %i of it: its engine comes down the street and home again, and nothing and nobody is ever in its way',
     (piece) => {
-      const { sim, house, fx, frame, seen, hit } = burn(speed, piece);
+      const { sim, house, fx, frame, seen, hit } = burn(road, speed, piece);
       expect(house.far).toBeGreaterThan(20);
       for (let i = 0; i < 20; i++) frame();
       const plan = fx.plan!;
@@ -141,7 +157,7 @@ describe.each([1, 3] as const)('a fire on the High Street, at %i×', (speed) => 
       // (Until it is out, and nobody has been on the street for a while.)
       for (let i = 0; i < 12_000 && away < 200; i++)
         away = frame() || sim.state.burning.includes(house.b.id) ? 0 : away + 1;
-      console.log(`${speed}×, ${piece} (${house.far.toFixed(0)} m): ${seen.along.toFixed(0)} m on the street in ${seen.frames} frames, ${seen.hopped.size} of ${plan.tables.length} tables hopped, the fountain down for ${seen.sank}, up to ${seen.people} people near; ${[...hit].map((h) => h.join(': ')).join('; ')}`); // prettier-ignore
+      console.log(`${road} ${speed}×, ${piece} (${house.far.toFixed(0)} m): ${seen.along.toFixed(0)} m on the street in ${seen.frames} frames, ${seen.hopped.size} of ${plan.tables.length} tables hopped, the fountain down for ${seen.sank}, up to ${seen.people} people near; ${[...hit].map((h) => h.join(': ')).join('; ')}`); // prettier-ignore
       expect(sim.state.burning).not.toContain(house.b.id);
       expect(sim.state.buildings.get(house.b.id)!.state).toBe(BState.Active);
       // (It is seen between the junctions, and goes home by whichever way is nearer.)

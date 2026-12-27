@@ -68,12 +68,17 @@ export class BulldozeTool implements Tool {
   private describe(t: Target, refund: number, buildings: number): string {
     const money = refund > 0 ? ` · refund $${refund.toLocaleString('en-US')}` : '';
     if (t.kind === 'segment')
-      return `Bulldoze road${money}${buildings ? ` · demolishes ${buildings} building${buildings > 1 ? 's' : ''}` : ''}`;
+      return `Bulldoze ${this.strolls(t) ? 'a piece of your High Street' : 'road'}${money}${buildings ? ` · demolishes ${buildings} building${buildings > 1 ? 's' : ''}` : ''}`;
     if (t.kind === 'stop') return `Remove ${this.stopName(t.id)}${money}`;
     if (t.kind === 'park') return `Take away ${this.nameOf(t)}${money}`;
     if (t.kind === 'civic')
       return `Bulldoze ${CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building'}${money}${this.cutsOff(t.id) ? ' · cuts off the place its boats go to' : ''}`;
     return 'Bulldoze building';
+  }
+
+  /** A piece of the High Street: what was paid for goes with it. */
+  private strolls(t: Target): boolean {
+    return t.kind === 'segment' && !!this.game.world.netState.segments.get(t.id)?.high;
   }
 
   /** (A bus stop may stand right beside a tram stop.) */
@@ -119,7 +124,8 @@ export class BulldozeTool implements Tool {
   }
 
   pointerMove(p: ToolPointer): void {
-    // The finger moved on: a question about what it was on goes.
+    // The finger moved on: a question about what it was on goes. (A mouse is on its way to the answer.)
+    if (p.type === 'mouse' && this.asked && this.game.question === this.asked) return;
     this.dropQuestion();
     const t = this.pick(p);
     const key = t ? `${t.kind}:${t.id}` : null;
@@ -153,8 +159,11 @@ export class BulldozeTool implements Tool {
   pointerDown(p: ToolPointer): void {
     // (The second click of a double click is on whatever stood behind what the first one cleared.)
     if (p.button !== 0 || p.again) return;
+    this.dropQuestion();
     const t = this.pick(p);
-    if (t) this.clear(t);
+    // (Five steps of it were paid for: a mouse is asked, too.)
+    if (t && this.strolls(t)) this.tap(p);
+    else if (t) this.clear(t);
   }
 
   private clear(t: Target): void {
@@ -194,7 +203,7 @@ export class BulldozeTool implements Tool {
   /** What a question calls the thing a tap is on. */
   private nameOf(t: Target): string {
     if (t.kind === 'park') return this.game.tools.park.hands?.about(t.id)?.name ?? 'this';
-    if (t.kind === 'segment') return 'this road';
+    if (t.kind === 'segment') return this.strolls(t) ? 'this piece of your High Street' : 'this road';
     if (t.kind === 'stop') return `this ${this.stopName(t.id)}`;
     if (t.kind === 'civic')
       return `the ${nameInSentence(CIVIC.get(this.game.world.civics.get(t.id)?.def ?? '')?.name ?? 'building')}`;

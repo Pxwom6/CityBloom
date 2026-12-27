@@ -177,6 +177,7 @@ export const chain = piece({
         kind: 'once',
         secs: 7,
         sound: 'creak',
+        tread: true,
         then: [['scratch', 0.5, -7], ['scratch', 1.3, -7], ['scratch', 1.8, 0], ['scratch', 2.6, 0], ['giggle', 3.6, 7]], // prettier-ignore
         says: [
           'Gently, gently. Another hundred years and it’s done.',
@@ -185,6 +186,8 @@ export const chain = piece({
         ],
       },
       () => {
+        m.part('teal', (t) => disc(t, cx, 0.02, cz - 0.75, 0.33, 20), { crease: 0, casts: false, pad: true });
+        m.part('snow', (t) => ring(t, cx, 0.026, cz - 0.75, 0.25, 0.29, 20), { crease: 0, casts: false });
         m.move({ k: 'spin', axis: [0, 0, 1], at: [cx, 0.98, cz - 0.16], rate: 0.8 }, () => {
           m.part('gunmetal', (t) => {
             pipe(t, [v(cx, 0.98, cz + 0.05), v(cx, 0.98, cz - 0.2)], 0.045, 9);

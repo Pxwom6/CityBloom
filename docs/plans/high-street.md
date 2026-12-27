@@ -73,7 +73,7 @@ round, and then it closes by itself. *A rule that forbade each of those would ha
 town has none. A road built across, or a piece gone from the middle, leaves two halves of it, each with corners of its own. Two friends who press at the same moment pay once ("That is
 paid for already"), and a step can't be undone from under the next one that a friend has paid for. Big projects is the permission.
 None in challenges, in scenarios while they are played, in matches or on a map. Saves 38, protocol 19 (37 and 18 are the
-mayor's house's: whichever goes out first renumbers the other); a town without one saves, hashes and plays as before.
+mayor's house's); a town without one saves, hashes and plays as before.
 
 ## What it does to a town, measured
 

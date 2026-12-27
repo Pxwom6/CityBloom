@@ -62,10 +62,10 @@ test('the mayor on the High Street: the bell, in by the door, out by the slide, 
     .poll(() => page.evaluate(() => window.__game!.getHighStreet().drawn?.stalls ?? 0), { timeout: 60_000 })
     .toBeGreaterThan(0);
   const { id, x, z } = (await page.evaluate(() => window.__game!.getHome())).house!;
-  await page.evaluate(
-    ({ x, z }) => window.__game!.setCamera({ x, z, distance: 95, yaw: 0.5, tilt: 0.75 }),
-    { x, z },
-  );
+  await page.evaluate(({ x, z }) => window.__game!.setCamera({ x, z, distance: 95, yaw: 0.5, tilt: 0.75 }), {
+    x,
+    z,
+  });
   await page.evaluate(() => window.__game!.waitFrames(6));
   await shot(page, 'house-on-high-map');
 

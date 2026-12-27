@@ -1,5 +1,19 @@
 # PROGRESS
 
+## The mayor's house and the High Street on the dig (branch `next-update-5`, 28 December 2026): joined, the full round still to come
+From `next-update-4` (a61131a3): `mayors-house` (b8fc4f94), then `high-street` (0695d2a3). Saves 38, protocol 19; the next two sections have what is in them.
+- **One thing at a time** in a town big enough for all three: the present, a month after its answer the dig's flag, a month after that the High Street
+  (`QUIET` in `src/client/toldOnce.ts`; `HomeClient.first`, `DigClient.first`, `HighClient.waits`; `tests/homeFirst.test.ts`). Where tips are off nobody waits.
+- **The mayor on the High Street** (`tests/houseOnHigh.test.ts`, `e2e/house-on-high.spec.ts`): whichever came first, both stand, are undone and saved each by
+  itself. A bench could stand right before the gate, where whoever answers the bell comes out: it stands 3 m further along now (`mayorsGate` in
+  `src/render/high/plan.ts`).
+- An old save goes up by 36, 37 and 38 in turn and is the same city. Learn's towns are at 38. The builder's lists grew by the house's alone.
+- **Run on the iMac on the join** (be2ea290, 28 December; only papers and the shape of one test since): types, lint; the whole unit suite, 590 files, 14,693
+  passed, 1 skipped, none failed; the live tests (28); the cross-browser test, 10 of 10 in Chromium and WebKit, two for Firefox's engine skipped. In
+  browsers, all at the first go: the house's two specs, the High Street's, the dig's four and the two together, 26 tests in Chromium and 26 in WebKit;
+  `step-inside`, `inside`, `mates-inside` and `mates-toys` in Chromium.
+- **What waits**: the full round, and the owner's word on whether furnishing by thumb is fun.
+
 ## The High Street (branch `high-street`, 28 December 2026): done, and tested through the page in Chromium and WebKit; a real phone is still to come
 On `next-update-4` (a61131a3), for the update after the mayor's house (docs/plans/high-street.md, with what a closed street does to a town):
 - **One street a town, five steps** (`highStreet {step, seg?}`, step 0 gives it back): from the second on it is closed to cars. Which street, prices

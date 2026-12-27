@@ -4709,6 +4709,8 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *A sale can be had back while one arranges, for what it fetched*: nothing is lost for good by a slip of the thumb. The house remembers its last eight sales, so every friend's city agrees.
 - *The present comes before the dig's flag, and the flag a month after it*: both begin at 2,000 residents. A present is free and answered in a moment; a dig costs $5,000 and goes on for months.
 - *`slideDown` is a command that changes nothing*: it is how friends who look from the map get to see who comes down.
+- *The High Street is told of last, a month after the flag*: an old city that opens with all three waiting would have three things said at once, and read none.
+- *A bench of the High Street stands aside from the mayor's gate*: whoever hears the bell and goes down comes out right there, and stood in it.
 
 ## The High Street (docs/plans/high-street.md)
 

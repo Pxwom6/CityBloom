@@ -560,7 +560,7 @@ export class Game {
   /** Contextual tip on screen, if any. */
   tip: Tip | null = null;
   /** When the last one went (ms). */
-  private tipGone = -Infinity;
+  tipGone = -Infinity;
   readonly tools: ToolManager;
   readonly overlay: OverlayController;
   /** Districts on the map while the district tool or panel is open (M21). */
@@ -4259,10 +4259,13 @@ export class Game {
     if (taught || this.tutorial.card()) return void (this.tipGone = performance.now());
     const hidden = !!this.screen || !!this.panel;
     const soon = performance.now() - this.tipGone < TIP_REST;
-    const tip = this.pickTip(this, this.tip, hidden, new Set(this.settings.seenTips), soon);
+    const seen = new Set(this.settings.seenTips);
+    const tip = this.pickTip(this, this.tip, hidden, seen, soon, this.home.alone());
     if (tip === this.tip) return;
     if (this.tip) this.tipGone = performance.now();
     this.tip = tip;
+    // (On a phone the present goes as a tip comes, and comes back as it goes: in one go, never both.)
+    if (this.home.offered) this.drawNow();
     if (tip && !this.settings.seenTips.includes(tip.id))
       this.updateSettings({ seenTips: [...this.settings.seenTips, tip.id] });
     else this.notify();

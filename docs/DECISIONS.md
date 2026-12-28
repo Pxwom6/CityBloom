@@ -4783,7 +4783,9 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *What is said once waits for whoever is down in the street or on a ride*, as it did for whoever is in a room: no notice shows there.
 - *A mesh that has colours has them from the start* (`withColours` in `src/render/geom.ts`): with the first `setColorAt`, in a frame that draws no shadows, three.js never hears of them.
 - *The mayor's card says where the house will be after "Later"*, on the card itself: a notice after the press went under the next card.
-- *Tips wait while the present is being offered*: two cards with two buttons each, and two notices, were a phone's whole screen.
+- *On a phone the present steps aside for a tip; anywhere else both are there*: two cards with two buttons each, and two notices, were a phone's whole screen. At first tips waited
+  until the present was answered, and whoever left its card standing was never told that the power was nearly used up, that a loan would help or that a friend had come. Now it has the
+  first 12 seconds to itself each time it comes up, so that nothing changes under a finger (an urgent tip doesn't wait), and it is back, still offered, once the tip is gone (`HomeClient.shows`, `alone`).
 - *In a room the bell is a line, not the card*: whoever is furnishing keeps their hands free, and finds the card on the map when they come out.
 - *A paid step of the High Street comes up out of the street, one thing after another, and nothing lies over it*: it cost $20,000 and one saw a shop's back wall and a card. The view goes along the street
   itself (`alongStreet`), where no building can stand before it; the card folds away, and afterwards a small one has a picture to take and what comes next. No new model and nothing saved: the same

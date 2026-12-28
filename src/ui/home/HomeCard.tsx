@@ -140,8 +140,7 @@ export function HomeCards() {
         </div>
       </div>
     );
-  // (Whoever joins a friend is told first how a room works: on a phone the two cards were the whole screen.)
-  if (!home.offered || (game.roomIntro && game.net)) return null;
+  if (!home.shows) return null;
   return (
     <div class="battle-bar home-card panel" data-testid="home-gift">
       <div class="home-card-head" role="status">

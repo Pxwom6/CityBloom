@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DigClient } from '../src/client/dig';
 import { HighClient } from '../src/client/high';
 import { HomeClient } from '../src/client/home';
+import { TIPS, type Tip, pickTip } from '../src/client/tutorial';
 import { CIVIC } from '../src/data/civic';
 import { DIG } from '../src/data/dig';
 import { HIGH } from '../src/data/highStreet';
@@ -251,5 +252,103 @@ describe('one thing at a time at 2,000 residents', () => {
     again.world.stats.peak = HOME.from;
     await again.go(1);
     expect(again.notices).toEqual(['dig']);
+  });
+});
+
+describe('the present’s card and a tip', () => {
+  const tip = (id: string) => TIPS.find((t) => t.id === id)!;
+  const ID = { plain: 'nearLimit', urgent: 'raidComing' };
+  /** A town whose present has just been told of, on a phone or not; and its tips, looked through once at `ms`. */
+  async function told(phone: boolean) {
+    vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined });
+    vi.stubGlobal('document', { getElementById: () => ({ dataset: phone ? { phone: '' } : {} }) });
+    const { home, game, world, go } = page({ tips: true });
+    Object.assign(game, { tip: null, tipGone: -Infinity, roomIntro: null, net: null });
+    const g = game as unknown as Game & { tip: Tip | null; tipGone: number };
+    const now: string[] = [];
+    for (const id of Object.values(ID)) vi.spyOn(tip(id), 'when').mockImplementation(() => now.includes(id));
+    const seen = new Set(TIPS.map((t) => t.id).filter((id) => !Object.values(ID).includes(id)));
+    const look = (ms: number) => {
+      g.tip = pickTip(g, g.tip, false, seen, false, home.alone(ms));
+      return { tip: g.tip?.id ?? null, present: home.shows };
+    };
+    /** The tip's own button. */
+    const gone = (ms: number) => {
+      seen.add(g.tip!.id);
+      g.tip = null;
+      g.tipGone = ms;
+    };
+    world.stats.peak = HOME.from;
+    return { home, g, now, look, gone, comes: () => go(1) };
+  }
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('are both there where there is room, and neither waits', async () => {
+    const { home, now, look, comes } = await told(false);
+    await comes();
+    expect(look(0)).toEqual({ tip: null, present: true });
+    now.push(ID.plain);
+    expect(look(100)).toEqual({ tip: ID.plain, present: true });
+    expect(home.offered).toBe(true);
+  });
+
+  it('on a phone the present has its first twelve seconds to itself, and then steps aside for the tip', async () => {
+    const { home, now, look, gone, comes } = await told(true);
+    await comes();
+    now.push(ID.plain);
+    expect(look(1_000)).toEqual({ tip: null, present: true });
+    expect(look(12_900)).toEqual({ tip: null, present: true });
+    expect(look(13_000)).toEqual({ tip: ID.plain, present: false });
+    // However long it is read: the present is still offered, and is back once the tip is gone.
+    expect(look(90_000)).toEqual({ tip: ID.plain, present: false });
+    expect(home.offered).toBe(true);
+    gone(90_100);
+    expect(look(90_100)).toEqual({ tip: null, present: true });
+  });
+
+  it('and as long again when it is back, so that no card changes for another under a finger', async () => {
+    const { now, look, gone, comes } = await told(true);
+    await comes();
+    look(0);
+    now.push(ID.urgent);
+    expect(look(20_000).tip).toBe(ID.urgent);
+    now.push(ID.plain);
+    gone(30_000);
+    expect(look(30_000)).toEqual({ tip: null, present: true });
+    expect(look(41_900)).toEqual({ tip: null, present: true });
+    expect(look(42_000)).toEqual({ tip: ID.plain, present: false });
+  });
+
+  it('an urgent tip doesn’t wait', async () => {
+    const { home, now, look, comes } = await told(true);
+    await comes();
+    now.push(ID.plain, ID.urgent);
+    expect(look(0)).toEqual({ tip: ID.urgent, present: false });
+    expect(home.offered).toBe(true);
+  });
+
+  it('a present that comes while a tip is up waits for that to go', async () => {
+    const { home, now, look, gone, comes } = await told(true);
+    now.push(ID.plain);
+    expect(look(0)).toEqual({ tip: ID.plain, present: false });
+    await comes();
+    expect(home.offered).toBe(true);
+    expect(look(5_000)).toEqual({ tip: ID.plain, present: false });
+    gone(6_000);
+    expect(look(6_000)).toEqual({ tip: null, present: true });
+  });
+
+  it('nor is it there beside the card on how a friend’s room works, or down in the street', async () => {
+    const { home, g, comes } = await told(false);
+    await comes();
+    Object.assign(g, { roomIntro: true, net: {} });
+    expect(home.shows).toBe(false);
+    Object.assign(g, { roomIntro: null });
+    expect(home.shows).toBe(true);
+    Object.assign(g, { street: {} });
+    expect(home.shows).toBe(false);
   });
 });

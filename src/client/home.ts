@@ -20,6 +20,8 @@ import { onPhone } from './wayDown';
 
 /** The cities whose present has been told of on this device, the newest last; no more than this many are kept. */
 const TOLD = { key: 'citybloom.mayorhouse', most: 60 };
+/** On a phone the present's card has the screen to itself for so long each time it comes up (ms): nothing changes under a finger. */
+const ALONE = 12_000;
 /** How long "Somebody is at the door" stays to be pressed (ms). */
 const RINGS = 20_000;
 /** A friend's splash is heard from so far off (m). */
@@ -42,6 +44,8 @@ export class HomeClient {
   private coming = false;
   /** When it was last seen to: answered, or put down (tick). Then it is quiet for a while (`QUIET`). */
   private seen = -Infinity;
+  /** Since when the present's card has been on show (ms). */
+  private since: number | null = null;
 
   constructor(private readonly game: Game) {
     game.world.on('stats', () => this.look());
@@ -73,6 +77,25 @@ export class HomeClient {
     if (activeId === 'place' && place.armed && place.def === 'mayorhouse') return true;
     const since = game.world.stats.tick - this.seen;
     return since >= 0 && since < QUIET * TICKS_PER_HOUR;
+  }
+
+  /**
+   * Is the present's card on show? A phone has room for one card, and there it is the present that steps aside for a tip:
+   * it will still be there, and a tip is about now (the power is nearly used up, a friend has come). Whoever left the
+   * card standing was told nothing any more. Nor does it come beside the card on how a friend's room works.
+   */
+  get shows(): boolean {
+    const { game } = this;
+    if (!this.offered || game.street || game.seat || (game.roomIntro && game.net)) return false;
+    return !(game.tip && onPhone());
+  }
+
+  /** Has it a phone's screen to itself? Asked each time a tip might come: all but the urgent ones wait for that long. */
+  alone(now = performance.now()): boolean {
+    if (!this.shows) this.since = null;
+    else this.since ??= now;
+    // (A tip that came and went between two of these askings had the card off the screen, too.)
+    return this.since !== null && now - Math.max(this.since, this.game.tipGone) < ALONE && onPhone();
   }
 
   private look(): void {

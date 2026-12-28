@@ -193,10 +193,10 @@ describe('its tips and the tutorial’s card', () => {
     expect(due(game({ net: net(false) }))).toBeNull();
   });
 
-  it('waits while the mayor’s house is being offered: two cards with two buttons each were a whole phone', () => {
-    const over = { goal: { distance: 250 } };
-    expect(due(game({ ...over, home: { offered: true } }))).toBeNull();
-    expect(due(game({ ...over, home: { offered: false } }))).toBe('stepDown');
+  it('wait while the mayor’s house has a phone to itself, and no longer: not until it is answered', () => {
+    const g = game({ goal: { distance: 250 }, home: { offered: true } });
+    expect(pickTip(g, null, false, others, false, true)).toBeNull();
+    expect(pickTip(g, null, false, others, false, false)?.id).toBe('stepDown');
   });
 
   it('go by themselves once it is done: the building let go of, the street walked', () => {

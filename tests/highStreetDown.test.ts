@@ -1,4 +1,4 @@
-import { Group } from 'three';
+import { Group, PerspectiveCamera } from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { HANDS } from '../relay/street';
 import { dice } from '../src/audio/streetCheck';
@@ -9,6 +9,7 @@ import { HIGH_STEPS } from '../src/data/highStreet';
 import { DOWN_WORDS, MEALS, NOON_WORDS, SUNDAE } from '../src/data/highWords';
 import { CLOCK_THINGS } from '../src/render/high/clockThings';
 import { closeBy } from '../src/render/crowd';
+import { SHELF } from '../src/render/high/goods';
 import { BASIN, piecesOf, planHigh, type HighPlan } from '../src/render/high/plan';
 import type { HighEffects } from '../src/render/high/show';
 import { Around } from '../src/street/body';
@@ -189,6 +190,40 @@ describe('behind the counter', () => {
     expect(p.street.lens).toBeNull();
     stalls.frame(0.05, p.here());
     expect(p.fx.served.size).toBe(0);
+    closeBy.list.length = 0;
+  });
+
+  it('the friend beside one is drawn at the end of the counter, with all four goods in sight', () => {
+    for (const first of [true, false]) {
+      const [a, b] = [page(3), page(7)];
+      const [sa, sb] = [counter(a).it, counter(b).it];
+      sa.offer(a.here())!.go();
+      sa.frame(0.05, a.here());
+      sb.offer(b.here([seenAs(3, a)]))!.go();
+      sb.frame(0.05, b.here([seenAs(3, a)]));
+      const [me, mate] = first ? [a, b] : [b, a];
+      const lens = me.street.lens as Serving;
+      const cam = new PerspectiveCamera(60, 2, 0.1, 100);
+      for (let k = 0; k < 20; k++) lens.aim(cam, 0.05);
+      const at = mate.street.stay!;
+      const to = lens.past(at.x, at.z);
+      const { stall } = lens;
+      /** How far from the line between the lens and each of the goods (m). */
+      const off = (p: { x: number; z: number }) =>
+        [0, 1, 2, 3].map((i) => {
+          const g = by(stall, SHELF.from + i * SHELF.step, SHELF.z);
+          const [dx, dz] = [g.x - cam.position.x, g.z - cam.position.z];
+          return Math.abs((p.x - cam.position.x) * dz - (p.z - cam.position.z) * dx) / Math.hypot(dx, dz);
+        });
+      // (Somebody is 0.6 m wide, and the thing itself a few hands.)
+      expect(Math.min(...off(at))).toBeLessThan(0.3);
+      expect(Math.min(...off(to))).toBeGreaterThan(0.42);
+      // Whoever only goes by is where they are; and so is the friend, once one has had enough of it.
+      const other = by(stall, 3, 2);
+      expect(lens.past(other.x, other.z)).toEqual(other);
+      lens.leave();
+      expect(lens.past(at.x, at.z)).toEqual({ x: at.x, z: at.z });
+    }
     closeBy.list.length = 0;
   });
 

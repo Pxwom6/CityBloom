@@ -16,6 +16,8 @@ import { highSound } from './sounds';
 
 /** Where the two of them stand behind it (m along and across it); how near one has to come to be asked. */
 const SLOT = { u: 0.55, w: 0.25 };
+/** Where the friend is drawn meanwhile: at the end of the counter, or a quarter of the goods was behind their back. */
+const ASIDE = 1.25;
 const NEAR = 2.6;
 /** The view from behind them, and what it looks at. */
 const EYE = { u: 0.3, y: 1.62, w: 1.75 };
@@ -210,6 +212,12 @@ export class Serving implements Lens {
     this.leaving = true;
     if (this.sold) this.street.say(WORDS.done(this.sold, this.slips));
     this.street.game.drawNow();
+  }
+
+  past(x: number, z: number): { x: number; z: number } {
+    const side = this.slot ? -1 : 1;
+    const { x: u, z: w } = by(this.stall, side * SLOT.u, SLOT.w);
+    return this.leaving || Math.hypot(x - u, z - w) > 0.45 ? { x, z } : by(this.stall, side * ASIDE, SLOT.w);
   }
 
   aim(cam: PerspectiveCamera, dt: number): void {

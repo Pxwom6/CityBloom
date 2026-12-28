@@ -28,6 +28,7 @@ export const WORDS = {
   down: 'Go to the door',
   noAnswer: 'Nobody is in. You’re out here.',
   rang: 'Ding-dong!',
+  rung: 'Ding-dong! Everybody here has heard it.',
 } as const;
 
 /** It leans the other way now; said once it is done. */

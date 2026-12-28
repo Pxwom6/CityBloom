@@ -3,6 +3,7 @@ import { HOME } from '../data/home';
 import type { Game } from '../game';
 import { HOME_PART } from '../home/parts';
 import type { Ride } from '../home/ride';
+import type * as HomeLate from '../late/home';
 import { buildingYaw } from '../render/buildings';
 import type { CivicData, FrameDiff } from '../sim/protocol';
 import { TICKS_PER_HOUR } from '../sim/time';
@@ -151,7 +152,7 @@ export class HomeClient {
         const info = e.info ?? {};
         if (e.kind === 'homeDone')
           return this.game.notice(`home:${info.work}`, part.done(info), 'ok', at, false);
-        this.rung(Number(info.by) || 0, info.first === 1, at, part.rings);
+        this.rung(Number(info.by) || 0, info.first === 1, at, part);
       });
     }
   }
@@ -160,16 +161,23 @@ export class HomeClient {
     by: number,
     duck: boolean,
     at: { x: number; z: number } | undefined,
-    words: (name: string | null, duck: boolean) => string,
+    { rings, WORDS }: Pick<typeof HomeLate, 'rings' | 'WORDS'>,
   ): void {
     const { game } = this;
     const { net } = game;
     const mine = !net || by === net.session.you;
     game.audio?.play('doorbell');
-    if (mine) return;
+    // (Down at the gate it says so by itself: `src/street/home/part.ts`.)
+    if (mine) {
+      const heard = net?.session.players.some((p) => p.online && p.id !== by);
+      if (net && !game.street) game.toast(heard ? WORDS.rung : WORDS.noAnswer, 'info');
+      return;
+    }
     const name = net.session.players.find((p) => p.id === by)?.name ?? 'Somebody';
-    const text = words(name, duck);
+    const text = rings(name, duck);
     game.notice('homeBell', text, 'info', at, false);
+    // (The card is on the map: whoever was at home, in a room of the house, heard a ding and saw nothing.)
+    if (game.screen === 'inside') game.toast(text, 'info', 6000);
     game.street?.say(text);
     this.bell = { by, name, duck, at: performance.now() };
     game.notify();

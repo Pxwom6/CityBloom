@@ -4767,10 +4767,17 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
   are back it is worth what flags are worth, or the way round would be nobody's business.
 
+## The update trap (28 December 2026)
+- *The file that lists the late parts changes its name with every build* (`builtFrom` in `scripts/vite-late.ts`): the list was written into it
+  after it had its name, so two versions had one name for two files, and the copy kept for offline play gave the old one out. Whoever had played
+  the live game would have had the menu of the next one and no city. Found by playing, not by a test: none went from one real version to the next.
+- *The version goes along in every address the game goes to* (`goTo`, `&v=`), *and the service worker hands the page out with `no-cache`*: Safari
+  keeps the page under its whole address for the ten minutes GitHub Pages allows, and Continue, right after Reload, gave the page of the version
+  before. The first half already helps on the way out of a version that has the fault, the second from then on.
+- *An update is tried on the live game before a pull request is called ready* (`scripts/dev/updatetrial.mjs`), in both engines, ten minutes on and at
+  once.
+
 ## Somebody else's eyes on the three updates (28 December 2026, `fresh-eyes`)
-- *The file that lists the late parts gets a mark of what the build was made from* (`builtFrom` in `scripts/vite-late.ts`): its list is written in after the names are given, so its
-  name never changed, and the copy kept for offline play passed for the new version's. No city opened for a returning player. A list in `index.html` would do as well, but the rooms' list
-  is too long for the first download, and that one had the same fault coming.
 - *What is said once waits for whoever is down in the street or on a ride*, as it did for whoever is in a room: no notice shows there.
 - *A mesh that has colours has them from the start* (`withColours` in `src/render/geom.ts`): with the first `setColorAt`, in a frame that draws no shadows, three.js never hears of them.
 - *The mayor's card says where the house will be after "Later"*, on the card itself: a notice after the press went under the next card.

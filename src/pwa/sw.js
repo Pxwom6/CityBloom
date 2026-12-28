@@ -97,6 +97,16 @@ async function keepNow(name) {
       await cache.add(url).catch(() => undefined);
 }
 
+/**
+ * The page itself, for the browser to ask for each time. It came from GitHub Pages with ten minutes to be kept, and
+ * Safari, which keeps it beside this worker, gave it out again under the same address after a new version had come.
+ */
+function askAgain(page) {
+  const headers = new Headers(page.headers);
+  headers.set('cache-control', 'no-cache');
+  return new Response(page.body, { status: page.status, statusText: page.statusText, headers });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -108,7 +118,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
       const hit = await cache.match(key, { ignoreSearch: true });
-      if (hit) return hit;
+      if (hit) return req.mode === 'navigate' ? askAgain(hit) : hit;
       const res = await fetch(req);
       // An extra, first asked for now: kept for offline play from here on.
       const url = new URL(req.url);

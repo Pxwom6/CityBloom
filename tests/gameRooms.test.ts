@@ -207,6 +207,24 @@ describe('the card on how rooms work', () => {
   });
 });
 
+describe('the speed a friend’s city goes at', () => {
+  it('is what the buttons say from the start: a city that stands still is paused for whoever joins it', () => {
+    vi.stubGlobal('window', { addEventListener: () => undefined });
+    const { g } = game();
+    const told: number[] = [];
+    Object.assign(g, {
+      settings: { roomIntro: true, tips: true },
+      roomModels: { attach: () => undefined },
+      life: { paper: {} },
+    });
+    Object.assign(g.client, { setSpeed: (speed: number) => told.push(speed) });
+    const session = { isHost: false, players: [], state: 'joining', room: { speed: 0 } };
+    g.attachNet({ session, code: '7ROOMS', invite: '7ROOMS' } as never);
+    expect(g.speed).toBe(0);
+    expect(told).toEqual([0]);
+  });
+});
+
 describe('what was open for a friend or a room', () => {
   /** A game in a room with one friend, whose page draws frames without a picture. */
   function inRoom() {

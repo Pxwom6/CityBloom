@@ -2212,6 +2212,8 @@ export class Game {
       }
       this.notify();
     })(mp.session.onChange);
+    // (Now, too, and not only when next something changes: whoever joined a city that stood still was shown it running.)
+    if (mp.session.room) this.showRoomSpeed(mp.session.room.speed);
     this.shareLooks();
     this.notify();
   }

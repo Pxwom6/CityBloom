@@ -98,6 +98,22 @@ for (const orient of ['landscape', 'portrait'] as const) {
           return Math.abs((await room(page))!.mid.x - (left + right) / 2);
         })
         .toBeLessThan(30);
+      // The phone is turned with the tray out, and back again: the room has all of what is left each time. (Upright it was
+      // as big as a stamp, until the tray was put away.)
+      const turn = async () => {
+        const { width, height } = page.viewportSize()!;
+        await page.setViewportSize({ width: height, height: width });
+        await expect
+          .poll(async () => {
+            const [box, d] = [(await tray.boundingBox())!, (await page.getByTestId('furnish-done').boundingBox())!];
+            const { mid } = (await room(page))!;
+            const upright = width > height;
+            return Math.abs(upright ? mid.y - (d.y + d.height + box.y) / 2 : mid.x - (d.x + box.x) / 2);
+          })
+          .toBeLessThan(40);
+      };
+      await turn();
+      await turn();
       const was = await kept(page);
       // (Two quick taps, as many people do everything: one lamp, once paid for.)
       const purse = await money(page);

@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { decodeSave } from '../src/client/saves';
 import { TIPS } from '../src/client/tutorial';
 import { HOME } from '../src/data/home';
+import { HOME_KIND } from '../src/data/homeThings';
 import type { Command } from '../src/sim/commands';
 import { Sim } from '../src/sim/sim';
 import { homeSite } from '../tests/homeTown';
@@ -98,8 +99,19 @@ for (const orient of ['landscape', 'portrait'] as const) {
         })
         .toBeLessThan(30);
       const was = await kept(page);
-      await page.getByTestId('furnish-lamp').tap();
+      // (Two quick taps, as many people do everything: one lamp, once paid for.)
+      const purse = await money(page);
+      await page.getByTestId('furnish-lamp').evaluate((tile) => {
+        const { x, y, width, height } = tile.getBoundingClientRect();
+        const at = { clientX: x + width / 2, clientY: y + height / 2, bubbles: true, isPrimary: true };
+        for (let k = 0; k < 2; k++) {
+          for (const type of ['pointerdown', 'pointerup'])
+            tile.dispatchEvent(new PointerEvent(type, { ...at, pointerId: 77, pointerType: 'touch' }));
+          (tile as HTMLElement).click();
+        }
+      });
       await expect.poll(() => kept(page)).toEqual([...was, 'lamp'].sort());
+      expect(await money(page)).toBe(purse - HOME_KIND.get('lamp')!.cost);
       await expect.poll(async () => (await lamp(page))?.n ?? -1).toBeGreaterThan(0);
       const [x, y] = (await lamp(page))!.at;
       const from = (await lamp(page))!;

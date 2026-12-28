@@ -9,7 +9,7 @@ import type { CivicData } from '../sim/protocol';
 import type { Command } from '../sim/commands';
 import { dugOut, digPrice, piecesIn } from '../sim/systems/dig';
 import { clearAway } from './Inspector';
-import { formatMoney, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, intoSight, useGameUpdates, useOneOrder } from './hooks';
 import { IconDoor, IconSpade } from './icons';
 
 /**
@@ -133,7 +133,13 @@ function FillIn({ game, id }: { game: Game; id: number }) {
       </button>
     );
   return (
-    <footer class="confirm" data-testid="dig-fill-confirm" role="alertdialog" aria-label="Fill the hole in?">
+    <footer
+      class="confirm"
+      ref={intoSight}
+      data-testid="dig-fill-confirm"
+      role="alertdialog"
+      aria-label="Fill the hole in?"
+    >
       <p>Fill it in? Nobody buys a hole, so no money comes back. What is down there stays down there.</p>
       <div class="actions">
         <button class="btn" data-testid="dig-fill-no" onClick={() => setAsking(false)}>

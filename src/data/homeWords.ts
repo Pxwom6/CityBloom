@@ -7,6 +7,7 @@ export const WORDS = {
   giftText: 'It’s yours, and it’s free. You choose where.',
   choose: 'Choose where',
   later: 'Later',
+  waits: 'Whenever you like. Your house waits under Build, in Parks and plazas.',
   /** What each piece of work is called, and what it is. */
   work: {
     slide: { label: 'A slide', text: 'Out of the bedroom window, down into the garden.' },

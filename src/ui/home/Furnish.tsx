@@ -6,6 +6,7 @@ import { Arranger, type ArrangeHost } from '../../home/arrange';
 import sheet from '../../home/tray.webp?inline';
 import { pictureAt, sheetOf } from '../../home/trayPlaces';
 import type { Rect } from '../../inside/view';
+import { useGame } from '../hooks';
 
 /**
  * The screen a room is furnished on (docs/plans/mayors-house.md): the room's own picture, a tray of things beside it (at
@@ -183,6 +184,7 @@ function Tile(p: {
 }) {
   const from = useRef<{ id: number; x: number; y: number } | null>(null);
   const took = useRef(false);
+  const { presses } = useGame();
   const { kind, arranger, dear } = p;
   return (
     <li>
@@ -213,8 +215,8 @@ function Tile(p: {
         onPointerUp={() => (from.current = null)}
         onPointerCancel={() => (from.current = null)}
         onClick={() => {
-          // (Of what can't be had it says why.)
-          if (!took.current) arranger.bring(kind, null);
+          // (Of what can't be had it says why. The second of two quick taps on it is no second one bought.)
+          if (!took.current && !presses.again()) arranger.bring(kind, null);
         }}
       >
         <i style={pictureAt(kind.id)} />

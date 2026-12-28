@@ -44,6 +44,25 @@ describe('advisors', () => {
       expect(list[i]!.severity).toBeLessThanOrEqual(list[i - 1]!.severity);
   });
 
+  it('says "are" of wind turbines and septic tanks, that a flood or a raid has stopped', () => {
+    const sim = newSim();
+    buildTown(sim);
+    serveTown(sim);
+    sim.advance(TICKS_PER_MONTH);
+    for (const c of sim.state.civics.values())
+      if (CIVIC.get(c.def)?.output?.power) {
+        Object.assign(c, { def: 'wind', flooded: true });
+        sim.civicStatusChanged(c.id);
+      }
+    sim.advance(TICKS_PER_HOUR * 3);
+    for (const c of sim.state.civics.values()) if (c.def === 'wind') c.flooded = true;
+    const list = advise(sim);
+    expect(find(list, 'utilities', /without power/i)!.text).toMatch(/^The wind turbines are under water\. /);
+    expect(find(list, 'utilities', /out of action/i)!.text).toMatch(
+      /^The wind turbines are under water\. Their services are down/,
+    );
+  });
+
   it('a town whose power plant is under repair hears that, not "build a power plant" (phase 5 end)', () => {
     const sim = newSim();
     buildTown(sim);

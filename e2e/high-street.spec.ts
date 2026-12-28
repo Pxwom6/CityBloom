@@ -129,6 +129,8 @@ test.describe('by a finger', () => {
     // It asks before it goes.
     await page.getByTestId('high-back').scrollIntoViewIfNeeded();
     await page.getByTestId('high-back').tap();
+    // (It asks at the foot of the card, which on a phone was below what is to be seen of it.)
+    await expect(page.getByTestId('high-back-yes')).toBeInViewport({ ratio: 1 });
     await page.getByTestId('high-back-no').tap();
     expect((await high(page)).step).toBe(5);
     errs.check();

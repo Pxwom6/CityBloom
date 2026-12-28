@@ -120,6 +120,12 @@ export class HomeClient {
     this.game.notify();
   }
 
+  /** Not now: the card won't come again, so it says where the house is from here on. */
+  later(): void {
+    this.done();
+    void HOME_PART.load().then((part) => this.game.toast(part.WORDS.waits, 'info', 6000));
+  }
+
   /** The house in hand, to put where they like. */
   choosePlot(): void {
     const { game } = this;

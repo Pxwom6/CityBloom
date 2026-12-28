@@ -197,6 +197,8 @@ describe('its tips and the tutorial’s card', () => {
     const inside = STEP_TIPS.find((t) => t.id === 'goInside')!;
     expect(pickTip(game({ selected: { kind: 'building', id: 1 } }), inside, false, others)).toBe(inside);
     expect(pickTip(game(), inside, false, others)).toBeNull();
+    const gone = game({ selected: { kind: 'building', id: 1 }, screen: 'inside' });
+    expect(pickTip(gone, inside, true, others)).toBeNull();
     const down = STEP_TIPS.find((t) => t.id === 'stepDown')!;
     expect(pickTip(game({ settings: { streetCard: true } }), down, false, others)).toBeNull();
   });

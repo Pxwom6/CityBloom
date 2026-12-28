@@ -5,6 +5,7 @@ import { ROAD_TYPES, isRail } from '../data/roads';
 import type { Command, CommandResult } from '../sim/commands';
 import { pointInRect, rectsOverlap, type ORect, type Vec2 } from '../sim/geom';
 import type { OverlayMap } from '../sim/systems/overlays';
+import { several } from '../sim/words';
 import {
   backsOnWater,
   civicRect,
@@ -50,10 +51,10 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
 }
 
 /** The verb after a building's name: a power plant costs, wind turbines cost. */
-const costs = (name: string): string => (/[^s]s$/.test(name) ? 'cost' : 'costs');
+const costs = (name: string): string => (several(name) ? 'cost' : 'costs');
 /** And the whole of it: "costs $5,000", or, of what is a present (the mayor's house), "is free". */
 const priced = (name: string, n: number): string =>
-  n ? `${costs(name)} $${n.toLocaleString('en-US')}` : costs(name) === 'cost' ? 'are free' : 'is free';
+  n ? `${costs(name)} $${n.toLocaleString('en-US')}` : several(name) ? 'are free' : 'is free';
 
 /** What a building here would clear, for the hint and a finger's question: "" if nothing is in its way. */
 function replaces(res: Pick<CommandResult, 'info'> | undefined): string {
@@ -620,8 +621,8 @@ export class PlaceTool implements Tool {
       const def = CIVIC.get(defId)!;
       const money = (n: number) => '$' + n.toLocaleString('en-US');
       const cost = costs(this.nameOf());
-      const several = cmd.type !== 'moveBuilding' && cost === 'cost';
-      const goes = several ? replaces(r).replace('replaces', 'replace') : replaces(r);
+      const those = cmd.type !== 'moveBuilding' && cost === 'cost';
+      const goes = those ? replaces(r).replace('replaces', 'replace') : replaces(r);
       const clearing = goes && ` and ${goes}`;
       const stages = def.project?.stages;
       const bill =

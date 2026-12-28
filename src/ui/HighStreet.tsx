@@ -5,7 +5,7 @@ import { percent } from '../data/percent';
 import type { Game } from '../game';
 import type { HighChoices } from '../sim/systems/highStreet';
 import { plural } from '../sim/words';
-import { formatMoney, useAsked, useGameUpdates, useOneOrder } from './hooks';
+import { formatMoney, intoSight, useAsked, useGameUpdates, useOneOrder } from './hooks';
 import { STEP_ICONS } from './highIcons';
 import { IconLantern } from './icons';
 import { asSentence } from './warWords';
@@ -176,7 +176,13 @@ function GiveBack({ game, step }: { game: Game; step: number }) {
     );
   const paid = HIGH.costs.slice(0, step).reduce((a, b) => a + b, 0);
   return (
-    <footer class="confirm" data-testid="high-back-confirm" role="alertdialog" aria-label="Give it back?">
+    <footer
+      class="confirm"
+      ref={intoSight}
+      data-testid="high-back-confirm"
+      role="alertdialog"
+      aria-label="Give it back?"
+    >
       <p>
         Everything on it goes, and the cars come back.
         {game.world.options.sandbox

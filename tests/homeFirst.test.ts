@@ -63,6 +63,7 @@ function page(settings: { tips: boolean }, spot: DigSpot | null = SPOT) {
     select: vi.fn(),
     notice: (key: string) => notices.push(key),
     notify: vi.fn(),
+    toast: vi.fn(),
   };
   const dig = new DigClient(game as unknown as Game);
   const home = new HomeClient(Object.assign(game, { dig }) as unknown as Game);
@@ -120,6 +121,18 @@ describe('one thing at a time at 2,000 residents', () => {
     await go(2);
     expect(dig.spot).toBe(SPOT);
     expect(notices).toEqual(['mayorhouse', 'dig']);
+  });
+
+  it('“Later” says where the house is from then on: the card never comes a second time', async () => {
+    const { home, game, world, notices, go } = page({ tips: true });
+    world.stats.peak = HOME.from;
+    await go(1);
+    home.later();
+    await go(200);
+    expect(home.offered).toBe(false);
+    expect(notices.filter((n) => n === 'mayorhouse')).toHaveLength(1);
+    expect(game.toast).toHaveBeenCalledTimes(1);
+    expect(game.toast.mock.calls[0]![0]).toMatch(/under Build, in Parks and plazas/);
   });
 
   it('it waits while the house is in hand, a month after it stands, and for whoever is still in a room', async () => {

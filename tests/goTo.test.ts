@@ -13,6 +13,21 @@ it('the next page takes the place of the one it is left for', () => {
   vi.unstubAllGlobals();
 });
 
+it('the version goes along, so that the page of the one before is not taken for this one’s', () => {
+  const replace = vi.fn();
+  vi.stubGlobal('location', { replace });
+  goTo('/CityBloom/?load=auto', 'e58c0703aa11');
+  goTo('/CityBloom/?load=auto', '3cb61d3b22cc');
+  // (The menu's own address stays as it is.)
+  goTo('/CityBloom/', '3cb61d3b22cc');
+  expect(replace.mock.calls.flat()).toEqual([
+    '/CityBloom/?load=auto&v=e58c0703',
+    '/CityBloom/?load=auto&v=3cb61d3b',
+    '/CityBloom/',
+  ]);
+  vi.unstubAllGlobals();
+});
+
 it('nothing in the game goes from page to page another way', () => {
   const files = (dir: string): string[] =>
     readdirSync(dir).flatMap((f) => {

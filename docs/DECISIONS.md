@@ -4766,3 +4766,13 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *The street's name keeps out of its middle on the map*: there is the fountain.
 - *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
   are back it is worth what flags are worth, or the way round would be nobody's business.
+
+## The update trap (28 December 2026)
+- *The file that lists the late parts changes its name with every build* (`builtFrom` in `scripts/vite-late.ts`): the list was written into it
+  after it had its name, so two versions had one name for two files, and the copy kept for offline play gave the old one out. Whoever had played
+  the live game would have had the menu of the next one and no city. Found by playing, not by a test: none went from one real version to the next.
+- *The version goes along in every address the game goes to* (`goTo`, `&v=`), *and the service worker hands the page out with `no-cache`*: Safari
+  keeps the page under its whole address for the ten minutes GitHub Pages allows, and Continue, right after Reload, gave the page of the version
+  before. The first half already helps on the way out of a version that has the fault, the second from then on.
+- *An update is tried on the live game before a pull request is called ready* (`scripts/dev/updatetrial.mjs`), in both engines, ten minutes on and at
+  once.

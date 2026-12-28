@@ -4789,7 +4789,15 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   itself (`alongStreet`), where no building can stand before it; the card folds away, and afterwards a small one has a picture to take and what comes next. No new model and nothing saved: the same
   mesh, with a mark on what is new (`src/render/high/rise.ts`).
 - *A friend's step comes up as well, but takes nobody's view away.*
-- *The house is looked at from its garden's side after every step paid for it, beside its card*: from the height one builds at the slide was three dots.
+- *The house is looked at from its garden's side after every step paid for it, and on a phone its card folds away as the street's does*: sideways the house lay under the rail and a
+  tip, upright under the card's sheet. On a larger screen the card stays, with the house beside it.
+- *Whoever pays for the slide or the pond sees somebody go down it*: it is what it is for, and nobody had thought of trying it.
+- *People come to look at a new step at any hour* (a minute, then they go home): most towns are paused, half of them at dawn, and one took a picture of an empty street. Drawn only;
+  the street's own visitors are counted as before.
+- *The dog is looked at over its listeners' heads, from the side with no string of flags before it, and the clock at its face, not its feet.*
+- *Marks from high up, as the dig's flag is one*: from 670 m, where the game opens, a flag 2 m long is a pixel and a half, and the first tower hides the street. Balloons and a
+  flag keep their size in the picture; a ribbon in the colour of its lanterns is what one sees of the street by night. Larger flags on the strings and a larger house were not worth
+  it. None of it is there within 170 m.
 - *On a phone news waits while a card asks something* (`AfterCard`), the newest two for three quarters of a minute; "Fire!" never does.
 - *The mayor's rooms wear the usual paint in the pots their furniture has*, not the dice's: less than taking the pictures again, and both rooms match the one sheet of them.
 - *A lamp post doesn't fade before the camera*: only what hangs over the street does. A pole hides little; half a pole with a light over it looks broken.

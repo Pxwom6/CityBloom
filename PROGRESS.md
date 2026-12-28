@@ -8,12 +8,14 @@ On `next-update-5` (b40ec3c1). Played on an iPhone's screen in WebKit, sideways,
   tray buying two; the room as small as a stamp once the phone is turned upright with the tray out; a friend who joins a paused city shown it running; the bell unseen by a
   mayor who is at home; two friends in the dig given the same piece, each with the other's back before it; the rubber duck over its button; "costs $0" of a present; "wind turbines is", "Dodgems is"; a tip about going in after one has been in; the
   question at a card's foot out of sight.
-- **What one paid for, seen (written and tested without a browser, 28 December; the pictures and the browser files wait for the iMac):** a step of the High Street comes up
-  out of the street one thing after another, seen along the street and with no card over it; then a small card has "Take a picture" and "What's next?" (`src/render/high/rise.ts`,
-  `HighClient.tell`, `alongStreet` in `src/client/clearView.ts`, `HighCard`). The mayor's house is looked at from its garden's side after every step paid for it (`HomeClient.goNear`).
-  On a phone news waits while a card asks something (`AfterCard`). Furniture has its picture's colour, lamp posts stay whole before the camera, a friend at the same stall hides no
-  goods (`Lens.past`), and Undo says why it stops at the house.
-- **To be looked at, and then decided:** whether the house and the street are found from the height the game opens at (nothing about their size, light or flags is changed yet).
+- **What one paid for, seen (28 December; looked at on the owner's phone, both ways up, by day and by night):** a step of the High Street comes up out of the street one thing
+  after another, seen along the street and with no card over it, and people come to look, whatever the hour; the dog and the clock are looked at from near by
+  (`src/render/high/rise.ts`, `look.ts`, `HighClient.tell`). At the mayor's house the card folds away on a phone, the house is seen from its garden's side, and somebody tries the
+  slide (`HomeClient.paid`). A small card has "Take a picture" and "What's next?"; no tip and no news comes over it (`Game.justPaid`, `AfterCard`), and touching anything else puts
+  it away. From high up balloons and a warm ribbon mark the street and a flag the house (`src/render/farOff.ts`, `high/carpet.ts`: none within 170 m, none of the ribbon on a data
+  map). Furniture has its picture's colour, lamp posts stay whole before the camera, a friend at the same stall hides no goods (`Lens.past`), and Undo says why it stops at the
+  house.
+- **Known:** the picture stands still for about a third of a second as a step is paid (the roads are laid again; it was a quarter before), before anything moves.
 - The hall of the dig is ordered from the card alone: meant so (docs/DECISIONS.md).
 - Not played: two in one dodgem, "Give it back to the cars" to the end, and a real phone.
 

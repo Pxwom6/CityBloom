@@ -8,7 +8,7 @@ import { Sim } from '../src/sim/sim';
 import { homeSite } from '../tests/homeTown';
 import { closeContextsAfterEach, watchErrors } from './helpers';
 import { mayorTown } from './mayorTown';
-import { answerTap, fingers, insets, nothingCovered, ownersPhone } from './phone';
+import { answerTap, fingers, insets, nothingCovered, ownersPhone, type Orient } from './phone';
 import { net, player } from './rides';
 import { openTown } from './smallTown';
 import { settings } from './ui';
@@ -36,6 +36,7 @@ async function inside(page: Page, door: number): Promise<void> {
   await expect.poll(async () => (await room(page))?.door).toBe(door);
 }
 const lamp = async (page: Page) => (await room(page))!.things.find((t) => t.kind === 'lamp');
+const other = (o: Orient): Orient => (o === 'landscape' ? 'portrait' : 'landscape');
 /** What the city itself has in the house. */
 const kept = async (page: Page) => (await home(page)).house!.home.things.map((t) => t.kind).sort();
 
@@ -98,25 +99,29 @@ for (const orient of ['landscape', 'portrait'] as const) {
           return Math.abs((await room(page))!.mid.x - (left + right) / 2);
         })
         .toBeLessThan(30);
-      // The phone is turned with the tray out, and back again: the room has all of what is left each time. (Upright it was
-      // as big as a stamp, until the tray was put away.)
-      const turnPhone = async () => {
-        const { width, height } = page.viewportSize()!;
-        await page.setViewportSize({ width: height, height: width });
-        await expect
-          .poll(async () => {
-            const [box, d] = [
-              (await tray.boundingBox())!,
-              (await page.getByTestId('furnish-done').boundingBox())!,
-            ];
-            const { mid } = (await room(page))!;
-            const upright = width > height;
-            return Math.abs(upright ? mid.y - (d.y + d.height + box.y) / 2 : mid.x - (d.x + box.x) / 2);
-          })
-          .toBeLessThan(40);
-      };
-      await turnPhone();
-      await turnPhone();
+      // The phone is turned with the tray out, and back again: the room has all of what is left each time. (The margins of
+      // the new side come a moment after its shape. Then the room was as big as a stamp, until the tray was put away.)
+      for (const side of [other(orient), orient]) {
+        const { use, insets: margin } = ownersPhone(side);
+        await page.setViewportSize(use.viewport);
+        await page.evaluate(async (margin) => {
+          const frame = () => new Promise((r) => requestAnimationFrame(r));
+          await frame();
+          await frame();
+          const room = document.querySelector<HTMLElement>('.ins')!;
+          for (const [k, v] of Object.entries(margin))
+            room.style.setProperty(`--in-${k}`, `${Math.max(8, v)}px`);
+          await frame();
+          await frame();
+        }, margin);
+        const [box, d] = [
+          (await tray.boundingBox())!,
+          (await page.getByTestId('furnish-done').boundingBox())!,
+        ];
+        const { mid } = (await room(page))!;
+        const off = side === 'portrait' ? mid.y - (d.y + d.height + box.y) / 2 : mid.x - (d.x + box.x) / 2;
+        expect(Math.abs(off), side).toBeLessThan(40);
+      }
       const was = await kept(page);
       // (Two quick taps, as many people do everything: one lamp, once paid for.)
       const purse = await money(page);

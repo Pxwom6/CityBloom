@@ -127,9 +127,9 @@ test.describe('by a finger', () => {
     expect(d).toMatchObject({ shut: true, sunk: 0 });
     expect(Math.min(d!.poles, d!.tables, d!.bollards, d!.people, d!.listeners)).toBeGreaterThan(0);
     // It asks before it goes.
-    await page.getByTestId('high-back').scrollIntoViewIfNeeded();
+    await page.getByTestId('high-back').evaluate((b) => b.scrollIntoView({ block: 'end' }));
     await page.getByTestId('high-back').tap();
-    // (It asks at the foot of the card, which on a phone was below what is to be seen of it.)
+    // (It asks at the foot of the card, and is taller than the button was: on a phone its answers were out of sight.)
     await expect(page.getByTestId('high-back-yes')).toBeInViewport({ ratio: 1 });
     await page.getByTestId('high-back-no').tap();
     expect((await high(page)).step).toBe(5);

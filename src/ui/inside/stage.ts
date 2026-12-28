@@ -702,7 +702,9 @@ export class RoomStage {
   place(w: number, h: number, free: Rect): void {
     this.size = { w, h };
     this.free = free;
-    this.fit();
+    // (With the tray out the room has what that leaves, and `Furnish` sees to it. A phone that was turned has the margins
+    // of its new side a moment later, and the room went from there into what the buttons leave: as big as a stamp.)
+    if (!this.home?.arranging) this.fit();
   }
   private fit(): void {
     const { w, h } = this.size;

@@ -56,8 +56,7 @@ export function Furnish({ room: host }: { room: FurnishRoom }) {
     fit();
     const watch = new ResizeObserver(fit);
     watch.observe(el);
-    // (The phone is turned: the screen has its new shape a moment before the tray has gone from the side to the foot, and
-    // the room was given what was left between the two, a stamp's worth.)
+    // (And where only the phone's margins change, once it is turned: the pad is as large as it was.)
     watch.observe(tray.current!);
     const at = (e: PointerEvent): [number, number] => {
       const r = el.getBoundingClientRect();

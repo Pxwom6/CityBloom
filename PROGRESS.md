@@ -6,12 +6,12 @@ On `next-update-5` (b40ec3c1). Played on an iPhone's screen in WebKit, sideways,
   `src/client/later.ts` itself hadn't changed since. Mended in `scripts/vite-late.ts`; `tests/lateNames.test.ts`, and `e2e/m15-publish.spec.ts` compares its two builds.
 - Mended as well, each with a test: people near by in black on a phone; the clonk and the High Street's word lost on whoever was walking; two quick taps in the
   tray buying two; the room as small as a stamp once the phone is turned upright with the tray out; a friend who joins a paused city shown it running; the bell unseen by a
-  mayor who is at home; the rubber duck over its button; "costs $0" of a present; "wind turbines is", "Dodgems is"; a tip about going in after one has been in; the
+  mayor who is at home; two friends in the dig given the same piece, each with the other's back before it; the rubber duck over its button; "costs $0" of a present; "wind turbines is", "Dodgems is"; a tip about going in after one has been in; the
   question at a card's foot out of sight.
 - **Left for a decision:** from the map one sees next to nothing of what the house, the slide, the pond and the High Street's five steps cost (the camera comes nearer but not round, and
   a tall shop or the card is before it); a thing from the tray arrives in another colour than its picture; a lamp post before the camera fades above and leaves a stump; the dig's last step can't be
   ordered from down in the pit, as the others can; Undo says "that building has changed since" for good once the house has one chair.
-- Not played: the dig with a friend, and a real phone.
+- Not played: two in one dodgem, "Give it back to the cars" to the end, and a real phone.
 
 ## The mayor's house and the High Street on the dig (branch `next-update-5`, 28 December 2026): joined, and through the full round
 From `next-update-4` (a61131a3): `mayors-house` (b8fc4f94), then `high-street` (0695d2a3). Saves 38, protocol 19; the next two sections have what is in them.

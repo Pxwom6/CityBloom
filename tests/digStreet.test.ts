@@ -202,6 +202,66 @@ describe('a brush in the hand', () => {
     expect([last.lens.over, last.lens.further]).toEqual([true, null]);
   });
 
+  it('of two friends each has a piece of their own, and only the last of them is for both', () => {
+    // Both began with the same one, each with the other's back before it.
+    const all = { find: 'gnomes', state: 2 } as const;
+    const n = FINDS.gnomes.pieces[1]!;
+    const order = (nth: number) => {
+      const out: number[] = [];
+      for (let free = 0; out.length < n; free |= 1 << out.at(-1)!)
+        out.push(nextPiece({ ...all, free }, nth)!);
+      return out;
+    };
+    expect(order(0)).toEqual([...Array(n).keys()]);
+    expect(order(1)).toEqual([...Array(n).keys()].reverse());
+    let free = 0;
+    for (let left = n; left > 0; left -= 2) {
+      const [a, b] = [nextPiece({ ...all, free }, 0)!, nextPiece({ ...all, free }, 1)!];
+      expect(a === b).toBe(left === 1);
+      free |= (1 << a) | (1 << b);
+    }
+    for (const nth of [0, 1, 2, 3, 9]) expect(nextPiece({ ...all, free }, nth)).toBeNull();
+
+    // The friend stands at the first piece. Whoever came into the room later goes to the last.
+    const by = standBy(pitOf(2, 0));
+    const at = { x: by.x, y: AT.y + DEEPEST, z: by.z, heading: 0 };
+    const beside = (you: number, friend: object) => {
+      const { lens, street } = bent(2, 'sideways');
+      const friends = new Map([[2, { id: 2, at, inside: false, ...friend }]]);
+      Object.assign(street.game, { net: { session: { you } }, mates: { here: { friends } } });
+      Object.assign((lens as unknown as { effects: object }).effects, { at: AT });
+      lens.next();
+      return lens;
+    };
+    expect(beside(3, {}).piece).toBe(n - 1);
+    expect(beside(1, {}).piece).toBe(0);
+    // (Behind a door, or up at the other end of the town, they brush nothing.)
+    expect(beside(3, { inside: true }).piece).toBe(0);
+    expect(beside(3, { at: { ...at, x: at.x + 90 } }).piece).toBe(0);
+  });
+
+  it('a friend who stands before the lens is drawn beside it, as the diggers are', () => {
+    const { lens, wait, camera } = bent(1, 'sideways');
+    Object.assign((lens as unknown as { effects: object }).effects, { at: AT });
+    wait(1);
+    const l = lens.line!;
+    const half = toCity(AT, (l.eye.x + l.at.x) / 2, (l.eye.z + l.at.z) / 2);
+    const to = lens.past(half.x, half.z)!;
+    const eye = toCity(AT, l.eye.x, l.eye.z);
+    const it = toCity(AT, l.at.x, l.at.z);
+    const long = Math.hypot(it.x - eye.x, it.z - eye.z);
+    const off = Math.abs((to.x - eye.x) * (it.z - eye.z) - (to.z - eye.z) * (it.x - eye.x)) / long;
+    expect(off).toBeGreaterThan(1);
+    expect(
+      camera.position.distanceTo(camera.position.clone().set(to.x, camera.position.y, to.z)),
+    ).toBeGreaterThan(1);
+    // Whoever is out of the way stays where they are.
+    const far = toCity(AT, l.eye.x + 9, l.eye.z + 9);
+    expect(lens.past(far.x, far.z)).toEqual(far);
+    lens.leave();
+    expect(lens.past(half.x, half.z)).toEqual(half);
+  });
+
   it('begins where the others have left off, and whoever goes down stands before it', () => {
     const cramped: string[] = [];
     for (let state = 1; state <= PIT_STATES; state++) {

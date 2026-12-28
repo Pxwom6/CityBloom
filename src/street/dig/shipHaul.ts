@@ -26,6 +26,7 @@ const VIEW = { off: 3.5, high: 1.75 };
 const LINE = { r: 0.055, stripe: 0.3, parts: 20, sides: 5 };
 
 export class Hauling extends Bent {
+  protected override readonly together = true;
   private readonly her: ShipShow | null;
   private readonly rope: Rope;
   /** How far it has come (0 to 1), and where the finger is. */

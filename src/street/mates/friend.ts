@@ -209,12 +209,19 @@ export class Friend {
     if (blobs) this.shade(blobs);
   }
 
+  /** Drawn somewhere else than where they say they are, or not at all. */
+  stand(at: { x: number; z: number } | null): void {
+    if (at) Object.assign(this.group.position, at);
+    else this.group.visible = false;
+  }
+
   /** The soft patch under them, where the sun throws no shadows. */
   shade(blobs: Blobs): void {
     const { car, at: p } = this;
     if (!p || !this.group.visible || this.scale !== 1 || this.there !== 1) return;
     const { half, wide } = this.stranger;
-    if (!car) blobs.add(p.x, p.y, p.z, p.heading, 0.5, 0.5, this.tilt);
+    const { x, z } = this.group.position;
+    if (!car) blobs.add(x, p.y, z, p.heading, 0.5, 0.5, this.tilt);
     else
       for (const s of car.body.stands)
         blobs.add(p.x + s.x, p.y + s.y, p.z + s.z, s.heading, half * 1.1, wide * 1.2, s.pitch);

@@ -9,11 +9,15 @@ type Dug = Pick<NonNullable<CivicData['dig']>, 'find' | 'state' | 'free'>;
 /** Pieces there are in this state (none once the hall goes up). */
 export const piecesOf = (d: Dug): number => (d.state > PIT_STATES ? 0 : FINDS[d.find].pieces[d.state - 1]!);
 
-/** The first piece of a pit that nobody has freed yet; null: all of them are out. */
-export function nextPiece(d: Dug): number | null {
-  const n = piecesOf(d);
-  for (let piece = 0; piece < n; piece++) if (!(d.free & (1 << piece))) return piece;
-  return null;
+/**
+ * The first piece of a pit that nobody has freed yet; null: all of them are out. Friends at it at once begin from either
+ * end, the second (`nth` 1) with the last, and only the last one of all is everybody's.
+ */
+export function nextPiece(d: Dug, nth = 0): number | null {
+  const left: number[] = [];
+  for (let piece = 0; piece < piecesOf(d); piece++) if (!(d.free & (1 << piece))) left.push(piece);
+  const k = Math.min(nth >> 1, left.length - 1);
+  return left.at(nth & 1 ? -1 - k : k) ?? null;
 }
 /** Which piece the diggers are at: the last there is (`digHour`). */
 export function lastPiece(d: Dug): number | null {

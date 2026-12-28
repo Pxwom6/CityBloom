@@ -4,6 +4,8 @@ import { gateOf, onMap, SLIDE, WATER } from '../home/plot';
 import { buildingYaw } from '../render/buildings';
 import type { CivicData } from '../sim/protocol';
 import type { CameraPose } from '../render/camera';
+import { besideCard, clearest } from '../client/clearView';
+import type { ClientWorld } from '../client/world';
 
 export { Ride } from '../home/ride';
 export { HomeEffects } from '../render/home/show';
@@ -13,6 +15,26 @@ export { done, rings, WORDS } from '../data/homeWords';
 /** On the pavement by the bell, looking at the house. */
 export const atGate = (c: CivicData): { x: number; z: number; facing: number } =>
   gateOf({ x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) });
+
+/**
+ * The house, its garden and what is new there, with the card open beside it: from the garden's side, whichever way of
+ * those has nothing in front and is nearest to how the player looks now.
+ */
+export function overHouse(
+  world: ClientWorld,
+  c: CivicData,
+  from: CameraPose,
+  screen: { card: number; aspect: number },
+): CameraPose {
+  const lot = { x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) };
+  const off = (a: number) => Math.abs(Math.atan2(Math.sin(a - from.yaw), Math.cos(a - from.yaw)));
+  // (From square across its street to the garden's side: further the other way its own corner hides the slide's window.)
+  const yaws = [0, -0.4, -0.8, -1.2].map((a) => lot.yaw + Math.PI + a).sort((a, b) => off(a) - off(b));
+  const view = clearest(world, onMap(lot, 1.5, 0), yaws, 58, { low: 0.12, but: c.id });
+  // To look past the card the eye goes to the side: turned back by as much, it stands where nothing was in the way.
+  const aside = Math.atan((Math.tan(Math.PI / 8) * screen.aspect * screen.card) / Math.cos(0.45));
+  return besideCard({ ...view, yaw: view.yaw - aside }, screen.card, 45, screen.aspect);
+}
 
 /** How near one is to see who comes down the slide (m), and how far round from the garden's side one may stand. */
 const NEAR = 62;

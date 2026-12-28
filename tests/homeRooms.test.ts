@@ -17,10 +17,15 @@ import { Ride, wade } from '../src/home/ride';
 import { furnished, homeRecipe, spanOf } from '../src/home/rooms';
 import { settle } from '../src/home/settle';
 import { FURNITURE } from '../src/inside/pieces';
-import { buildRoom } from '../src/inside/recipe';
+import { USUAL_PAINT } from '../src/inside/colours';
+import { paintOf } from '../src/inside/paint';
+import { buildRoom, paintFor, type RoomRecipe } from '../src/inside/recipe';
 import down from '../src/models/recipes/inside/town/mayorhouse';
 import up from '../src/models/recipes/inside/town/mayorhouse-2';
 import { JARS } from '../src/models/recipes/inside/town/_home';
+import type { ClientWorld } from '../src/client/world';
+import { overHouse } from '../src/late/home';
+import { buildingYaw } from '../src/render/buildings';
 import { Pond } from '../src/render/home/ducks';
 import { HomeEffects } from '../src/render/home/show';
 import { leant } from '../src/render/leaning';
@@ -35,7 +40,46 @@ const thing = (n: number, kind: string, x: number, z: number, turn = 0, room = 0
   ...{ n, kind, room, x, z, turn },
 });
 
+describe('the house seen from the map', () => {
+  it('shows the window its slide starts from and the pond, near enough to see a duck, and not behind the card', () => {
+    const nothing = { query: () => [] };
+    const world = { bldHash: nothing, civHash: nothing } as unknown as ClientWorld;
+    for (const card of [0, 0.4])
+      for (let k = 0; k < 8; k++) {
+        const c = { id: 7, x: 500, y: 3, z: 400, angle: (k * Math.PI) / 4, side: 1 } as unknown as CivicData;
+        const lot = { x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) };
+        for (const yaw of [0, 1.7, 3.4, 5.1]) {
+          const from = { x: 0, z: 0, distance: 900, yaw, tilt: 0.2 };
+          const view = overHouse(world, c, from, { card, aspect: 2.17 });
+          expect(view.distance).toBeLessThan(70);
+          // Where the eye is, on the lot's own axes: on the garden's side of the wall that window is in, and over the street.
+          const back = view.distance * Math.cos(0.45);
+          const [x, z] = [view.x + Math.sin(view.yaw) * back, view.z + Math.cos(view.yaw) * back];
+          const eye = onLot(lot, x, z);
+          expect(eye.x).toBeGreaterThan(SLIDE.x);
+          expect(eye.z).toBeLessThan(-10);
+          // As far to the left of the picture's middle as the card is wide: the middle of what it leaves.
+          const [dx, dz] = [c.x - view.x, c.z - view.z];
+          const right = dx * Math.cos(view.yaw) - dz * Math.sin(view.yaw);
+          const half = Math.tan(Math.PI / 8) * view.distance * 2.17;
+          expect(Math.abs(right / half + card)).toBeLessThan(0.05);
+        }
+      }
+  });
+});
+
 describe('the things for the mayor’s rooms', () => {
+  it('come in the colours of the pictures they are bought by, whoever lives next door', () => {
+    // (The pictures wear the usual paint. The rooms left some pots to the house's own dice: a red sofa came out yellow.)
+    for (const room of [down, up] as unknown as RoomRecipe[])
+      for (const given of [
+        {},
+        ...[0, 1, 5, 12].map((roll) => paintOf({ wall: '#4a7dbd', roof: '#c23b22' }, roll)),
+      ])
+        for (const pot of ['wood', 'trim', 'metal', 'one', 'two', 'three'] as const)
+          expect(paintFor(room, given)[pot], `${room.id}: ${pot}`).toBe(USUAL_PAINT[pot]);
+  });
+
   it.each(HOME_KINDS.map((k) => [k.id, k] as const))('%s is as large as its place, and no richer', (_, k) => {
     expect(FURNITURE.has(k.p)).toBe(true);
     const [x0, z0, x1, z1] = spanOf(k);

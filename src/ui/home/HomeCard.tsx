@@ -80,7 +80,9 @@ function Work(p: { game: Game; id: string; label: string; text: string; cost: nu
           onClick={() =>
             order.send(async () => {
               const r = await game.order(p.cmd);
-              if (r.ok) game.audio?.play(p.id === 'straight' ? 'poof' : 'place');
+              if (!r.ok) return;
+              game.audio?.play(p.id === 'straight' ? 'poof' : 'place');
+              game.home.goNear();
             })
           }
         >

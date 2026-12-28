@@ -80,6 +80,7 @@ export class HomeClient {
         this.seen = game.world.stats.tick;
         game.tools.use('select');
         game.select({ kind: 'civic', id: house.id });
+        this.goNear();
       }
       if (this.offered) this.done();
       return;
@@ -126,6 +127,24 @@ export class HomeClient {
     const { game } = this;
     this.done();
     game.tools.choose('place', false, () => game.tools.place.setDef('mayorhouse'));
+  }
+
+  /**
+   * Near enough to see what was paid for, and not under the card that is open: from the height one builds at the house was
+   * a dot, and its slide not even that.
+   */
+  goNear(): void {
+    const { game } = this;
+    if (game.street || game.seat || game.screen) return;
+    void HOME_PART.load().then((part) => {
+      const c = this.house;
+      if (!c || game.selected?.kind !== 'civic' || game.selected.id !== c.id) return;
+      const { controller } = game.renderer;
+      // (Upright on a phone the card comes from below, and the picture is over it.)
+      const card = innerWidth > innerHeight ? Math.min(0.42, 350 / innerWidth) : 0;
+      const aspect = innerWidth / innerHeight;
+      controller.setPose(part.overHouse(game.world, c, controller.goal, { card, aspect }), false);
+    });
   }
 
   /** It stands where they put it: the way in, and what can be done to it. */

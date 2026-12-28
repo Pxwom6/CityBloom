@@ -4785,3 +4785,13 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *The mayor's card says where the house will be after "Later"*, on the card itself: a notice after the press went under the next card.
 - *Tips wait while the present is being offered*: two cards with two buttons each, and two notices, were a phone's whole screen.
 - *In a room the bell is a line, not the card*: whoever is furnishing keeps their hands free, and finds the card on the map when they come out.
+- *A paid step of the High Street comes up out of the street, one thing after another, and nothing lies over it*: it cost $20,000 and one saw a shop's back wall and a card. The view goes along the street
+  itself (`alongStreet`), where no building can stand before it; the card folds away, and afterwards a small one has a picture to take and what comes next. No new model and nothing saved: the same
+  mesh, with a mark on what is new (`src/render/high/rise.ts`).
+- *A friend's step comes up as well, but takes nobody's view away.*
+- *The house is looked at from its garden's side after every step paid for it, beside its card*: from the height one builds at the slide was three dots.
+- *On a phone news waits while a card asks something* (`AfterCard`), the newest two for three quarters of a minute; "Fire!" never does.
+- *The mayor's rooms wear the usual paint in the pots their furniture has*, not the dice's: less than taking the pictures again, and both rooms match the one sheet of them.
+- *A lamp post doesn't fade before the camera*: only what hangs over the street does. A pole hides little; half a pole with a light over it looks broken.
+- *The friend behind the same counter is drawn at its end*, on this page alone: they stand where they stand.
+- *Undo keeps its rule and says it*: "Its mayor lives in it, so only the bulldozer takes it away now."

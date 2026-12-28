@@ -4766,3 +4766,13 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *The street's name keeps out of its middle on the map*: there is the fountain.
 - *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
   are back it is worth what flags are worth, or the way round would be nobody's business.
+
+## Somebody else's eyes on the three updates (28 December 2026, `fresh-eyes`)
+- *The file that lists the late parts gets a mark of what the build was made from* (`builtFrom` in `scripts/vite-late.ts`): its list is written in after the names are given, so its
+  name never changed, and the copy kept for offline play passed for the new version's. No city opened for a returning player. A list in `index.html` would do as well, but the rooms' list
+  is too long for the first download, and that one had the same fault coming.
+- *What is said once waits for whoever is down in the street or on a ride*, as it did for whoever is in a room: no notice shows there.
+- *A mesh that has colours has them from the start* (`withColours` in `src/render/geom.ts`): with the first `setColorAt`, in a frame that draws no shadows, three.js never hears of them.
+- *The mayor's card says where the house will be after "Later"*, on the card itself: a notice after the press went under the next card.
+- *Tips wait while the present is being offered*: two cards with two buttons each, and two notices, were a phone's whole screen.
+- *In a room the bell is a line, not the card*: whoever is furnishing keeps their hands free, and finds the card on the map when they come out.

@@ -67,7 +67,7 @@ describe('what is kept for offline play', () => {
       .replace('__FILES__', JSON.stringify(Object.keys(files).filter((f) => !extras.includes(f))))
       .replace('__EXTRAS__', JSON.stringify(extraSums(out, extras)));
     const fetch = (r: { url: string }) => get(r.url);
-    runInNewContext(code, { self, caches, URL, Request, Response, Uint8Array, crypto, fetch });
+    runInNewContext(code, { self, caches, URL, Request, Response, Headers, Uint8Array, crypto, fetch });
     const tell = async (type: string, more: object = {}) => {
       let work: Promise<unknown> = Promise.resolve();
       const wait = (p: Promise<unknown>) => (work = p);
@@ -77,10 +77,12 @@ describe('what is kept for offline play', () => {
     await tell('install');
     await tell('activate');
     /** What a page asking for a file gets, or a browser going to a page (null: left to the network). */
-    return async (f: string, mode?: 'navigate') => {
+    const answer = async (f: string, mode?: 'navigate') => {
       const request = mode ? { method: 'GET', url: SITE + f, mode } : new Request(SITE + f);
-      return ((await tell('fetch', { request })) as Response | undefined)?.text() ?? null;
+      return (await tell('fetch', { request })) as Response | undefined;
     };
+    const text = async (f: string, mode?: 'navigate') => (await answer(f, mode))?.text() ?? null;
+    return Object.assign(text, { answer });
   }
 
   beforeEach(() => {
@@ -130,6 +132,19 @@ describe('what is kept for offline play', () => {
     const go = await version('1', files('the game', 'a picture'), [TOWN, PICTURE]);
     for (const at of ['', 'index.html', '?load=auto']) expect(await go(at, 'navigate'), at).toBe('the game');
     expect(await go('owner.html', 'navigate')).toBeNull();
+  });
+
+  // Safari gave the page of the version before out again for the ten minutes GitHub Pages allows: no city opened.
+  it('the page itself is asked for each time, whatever the server allows; a file named by its content is not', async () => {
+    const page = { 'index.html': 'page', 'assets/main-1a2b3c4d.js': 'code' };
+    const go = await version('1', page, []);
+    for (const res of store.get('citybloom-1')!.files.values())
+      res.headers.set('cache-control', 'max-age=600');
+    const answer = await go.answer('?load=auto', 'navigate');
+    expect(answer!.headers.get('cache-control')).toBe('no-cache');
+    expect(answer!.status).toBe(200);
+    expect(await answer!.text()).toBe('page');
+    expect((await go.answer('assets/main-1a2b3c4d.js'))!.headers.get('cache-control')).toBe('max-age=600');
   });
 
   it('the build writes each extra down by what is in it', () => {

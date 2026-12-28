@@ -4628,3 +4628,13 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   knew to whom.
 - *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.
 - *Protocol 16*: a page of before knows nothing of how somebody drives and would have another round.
+
+## The update trap (28 December 2026)
+- *The file that lists the late parts changes its name with every build* (`builtFrom` in `scripts/vite-late.ts`): the list was written into it
+  after it had its name, so two versions had one name for two files, and the copy kept for offline play gave the old one out. Whoever had played
+  the live game would have had the menu of the next one and no city. Found by playing, not by a test: none went from one real version to the next.
+- *The version goes along in every address the game goes to* (`goTo`, `&v=`), *and the service worker hands the page out with `no-cache`*: Safari
+  keeps the page under its whole address for the ten minutes GitHub Pages allows, and Continue, right after Reload, gave the page of the version
+  before. The first half already helps on the way out of a version that has the fault, the second from then on.
+- *An update is tried on the live game before a pull request is called ready* (`scripts/dev/updatetrial.mjs`), in both engines, ten minutes on and at
+  once.

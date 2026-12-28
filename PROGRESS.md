@@ -1,6 +1,9 @@
 # PROGRESS
 
 ## Two in one car, the dodgems, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): joined
+**The update trap (28 December):** as it stood (125bea22) this version would have opened no city for whoever had played the live one; mended in
+`scripts/vite-late.ts`, `src/client/goTo.ts` and `src/pwa/sw.js`, and tried from the live game's own files in both engines with
+`scripts/dev/updatetrial.mjs` (docs/DECISIONS.md). The rounds below ran on the code before it; since then only those files changed.
 For the update after the one below, with its tip (feaecea3) in it. In it so far:
 - **`two-in-a-car`** (1249df3d): hop in beside a friend who drives, with a horn of your own and the pizzas to throw; a hose each at
   a fire (docs/plans/two-in-a-car.md).

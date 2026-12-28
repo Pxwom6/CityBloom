@@ -19,6 +19,7 @@ import { buildingYaw } from '../buildings';
 import { closeBy, Crowd } from '../crowd';
 import { solidGeometry } from '../dig/bunch';
 import { Soup } from '../dig/soup';
+import { FarOff, mayorsFlag } from '../farOff';
 import type { LifeFrame } from '../life';
 import { Pond, type Duck } from './ducks';
 
@@ -30,6 +31,8 @@ import { Pond, type Duck } from './ducks';
 
 /** Seen from no further than this (m). */
 const SEEN = 420;
+/** How high its ridge is (m). */
+const ROOF = 8;
 /** So much larger than a duck they are, for one to be seen at all from up there. */
 const SIZE = 1.35;
 /** The town's own, with the pond: their colours, and their numbers, which are nobody's. */
@@ -71,6 +74,8 @@ interface Rider {
 
 export class HomeEffects {
   readonly group = new Group();
+  /** Its flag, for whoever looks from high up. */
+  readonly mark = new FarOff(mayorsFlag(), 85, true);
   quality: Quality = 'high';
   house: CivicData | null = null;
   lot: Lot | null = null;
@@ -209,6 +214,11 @@ export class HomeEffects {
     this.time = f.time;
     const { lot, house } = this;
     this.off = lot ? f.camera.position.distanceTo(TMP.set(lot.x, lot.y, lot.z)) : Infinity;
+    if (lot) {
+      const roof = onMap(lot, HOUSE.x, HOUSE.z);
+      this.mark.group.position.set(roof.x, lot.y + ROOF, roof.z);
+      this.mark.update(f.camera.position, f.time, f.night, prefersReducedMotion());
+    } else this.mark.group.visible = false;
     const far = this.off > SEEN;
     this.group.visible = !far;
     if (far || !house?.home) return void (this.riders.length = 0);

@@ -20,7 +20,9 @@ import { closeBy, Crowd, SHIRTS } from '../crowd';
 import { Bulbs, fairMaterial, Pools, type Glow, type Pool } from '../festivalLights';
 import { BRIGHT, Merger, stall, type Made } from '../festivalModels';
 import { alongRope, onStreet, planStroll, strollAt, type StallKind, type Stroll } from '../festivalPlan';
+import { balloons, FarOff } from '../farOff';
 import { Sent } from '../geom';
+import { Carpet } from './carpet';
 import type { LifeFrame } from '../life';
 import type { RoadFlow } from '../roadFlow';
 import { StreetLine } from '../streetLine';
@@ -180,6 +182,9 @@ export class HighEffects {
   private readonly bulbs = new Bulbs();
   private readonly pools = new Pools();
   private readonly lanterns = new Lanterns(WARM);
+  /** What there is of it from high up. */
+  private readonly mark = new FarOff(balloons(), 85);
+  private carpet: Carpet | null = null;
   private lampOn = new Float32Array(0);
   private lampFor = new Float32Array(0);
   private readonly crowd = new Crowd(170, 1);
@@ -215,7 +220,7 @@ export class HighEffects {
     for (const m of [this.paint.mat, this.tints]) seeUnder(m);
     this.rise.lift(this.paint.mat);
     this.group.name = 'high-street';
-    this.group.add(this.crowd.group, this.pools.mesh, this.bulbs.mesh, this.lanterns.mesh);
+    this.group.add(this.crowd.group, this.pools.mesh, this.bulbs.mesh, this.lanterns.mesh, this.mark.group);
   }
 
   /** How far out of the way a table is (0: where it belongs): whoever sits there goes with it. */
@@ -251,6 +256,9 @@ export class HighEffects {
     if (!near) return;
     const still = this.parts.calm.rest;
     const night = smooth(0.2, 0.7, f.night);
+    this.mark.update(f.camera.position, f.time, night, still);
+    // (On a data map the colours of the streets mean something.)
+    this.carpet?.update(f.mapOn ? 0 : f.distance, night);
     this.paint.time.value = f.time;
     this.paint.on.value = still ? 0 : 1;
     const small = f.distance < FAR.small && away < FAR.small;
@@ -348,6 +356,8 @@ export class HighEffects {
     this.thing = CLOCK_THINGS[seed % CLOCK_THINGS.length]!;
     this.lines = pieces.map((p) => new StreetLine(world, p));
 
+    this.mark.group.position.copy(plan.fountain ?? plan.poles[plan.poles.length >> 1]!);
+    if (this.shut) this.group.add((this.carpet = new Carpet(world, plan)).mesh);
     if (pays) this.opening = OPENING.lasts;
     // (With no movement wanted it is all there at once.)
     if (pays && this.parts.calm.rest) this.onUp?.(step);
@@ -766,7 +776,11 @@ export class HighEffects {
       this.group.remove(w.group);
       w.dispose();
     }
-    this.standing = null;
+    if (this.carpet) {
+      this.group.remove(this.carpet.mesh);
+      this.carpet.dispose();
+    }
+    this.standing = this.carpet = null;
     this.tables = this.posts = null;
     this.basin = this.dog = this.clock = null;
     this.plan = null;

@@ -329,6 +329,34 @@ describe('the High Street as it is drawn', () => {
     expect(cloth).toBeGreaterThan(100);
   });
 
+  it('from high up it is a bright ribbon under balloons, and from near by neither', () => {
+    const { fx, world, camera, mid } = show(HIGH_STEPS);
+    const look = (distance: number, mapOn = false) => {
+      camera.position.set(mid.x, distance * 0.7, mid.z + distance * 0.7);
+      camera.lookAt(mid.x, 0, mid.z);
+      camera.updateMatrixWorld();
+      fx.update({
+        ...{ time: 1, camera, distance, night: 0, pxPerMetre: 900, mapOn, tick: 300 },
+        look: { season: [1, 0, 0, 0], kind: 'clear', strength: 0, snow: 0, wet: 0, winter: 0 },
+      } as LifeFrame);
+      const seen = (name: string) => fx.group.getObjectByName(name)!;
+      return [seen('far-off').parent!.visible, seen('high-carpet').visible];
+    };
+    expect(look(100)).toEqual([false, false]);
+    expect(look(547)).toEqual([true, true]);
+    // (Where a map is on, its streets have colours of their own.)
+    expect(look(547, true)).toEqual([true, false]);
+    // It lies on the paving, and over none of the pavement.
+    const at = (fx.group.getObjectByName('high-carpet') as Mesh).geometry.getAttribute('position');
+    const plan = fx.plan!;
+    for (let i = 0; i < at.count; i++) {
+      const { d, half } = on(plan, { x: at.getX(i), z: at.getZ(i) });
+      expect(d).toBeLessThan(half);
+      const s = Math.min(...plan.pieces.map((p) => Math.abs(at.getY(i) - world.roadHeight(p.seg, p.curve.project({ x: at.getX(i), z: at.getZ(i) }).s, at.getX(i), at.getZ(i))))); // prettier-ignore
+      expect(s).toBeLessThan(0.6);
+    }
+  });
+
   it('makes way for an engine, and is itself again when it has gone by', () => {
     const { fx, frame, world } = show(HIGH_STEPS);
     frame(0.3);

@@ -46,7 +46,7 @@ export class HomeShow {
     }
     this.effects = new here.HomeEffects((id) => this.colourOf(id));
     this.effects.quality = this.quality;
-    this.group.add(this.effects.group);
+    this.group.add(this.effects.group, this.effects.mark.group);
     this.effects.look(this.house);
     return this.effects;
   }

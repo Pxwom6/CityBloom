@@ -86,6 +86,17 @@ describe('people in the street', () => {
     for (let i = 0; i < close; i++) expect(at[i * 16 + 14]).toBeCloseTo(2.2, 1);
   });
 
+  it('their clothes are there before anybody comes near: made later, everybody near by went in black', () => {
+    // (three.js ties a mesh up as it first finds it. One that throws a shadow and gets its colours in a frame without
+    // shadows, as every other one is on a phone, never had them.)
+    const { mesh, frame } = street(true);
+    for (const name of ['shirt', 'hair']) expect(mesh(name).instanceColor?.count, name).toBe(220);
+    const given = mesh('shirt').instanceColor;
+    frame([passer(1, 3)]);
+    expect(mesh('shirt').instanceColor).toBe(given);
+    expect([...given!.array.slice(0, 3)]).toEqual(shirt.toArray().map(Math.fround));
+  });
+
   it('a good computer draws a whole street of them from close to', () => {
     const { frame } = street(false);
     const crowd = Array.from({ length: 50 }, (_, i) => passer(i + 1, 2 + i * 0.7));

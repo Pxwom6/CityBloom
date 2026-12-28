@@ -20,6 +20,8 @@ describe('visible cars when their road goes', () => {
     const world = new ClientWorld(sim.snapshot());
     world.applyFrame(sim.collectFrame());
     const cars = new TrafficRenderer(world, () => 0);
+    // (Each kind's colours are there before the first of it is: `withColours`.)
+    expect(Object.values(cars.colourStats()).every((k) => k.hasColour)).toBe(true);
     let tick = sim.tick;
     for (let k = 0; k < 120; k++) cars.update((tick += 2));
     const onRoad = () =>

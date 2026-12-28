@@ -160,6 +160,16 @@ test.describe('by a finger', () => {
     await expect(offer(page)).toContainText(STALL_WORDS.serve.label);
     await offer(page).tap();
     await expect(page.getByTestId('stall')).toHaveAttribute('data-role', 'both');
+    // (The longest word there is keeps to its button: a rubber duck ran over the edge of it.)
+    const over = await page.getByTestId('stall-good-3').evaluate((b) => {
+      const word = [...b.childNodes].find((n) => n.nodeType === Node.TEXT_NODE)!;
+      const was = word.textContent;
+      word.textContent = 'Rubber duck';
+      const past = b.scrollWidth - b.clientWidth;
+      word.textContent = was;
+      return past;
+    });
+    expect(over).toBeLessThanOrEqual(0);
     // The wrong thing first: they say so, and go on waiting for the right one.
     const first = await wanted(page, page);
     await page.getByTestId(`stall-good-${(first + 1) % 4}`).tap();

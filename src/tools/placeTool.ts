@@ -51,6 +51,9 @@ export function givesHere(res: Pick<CommandResult, 'info'>, cutOff = false): str
 
 /** The verb after a building's name: a power plant costs, wind turbines cost. */
 const costs = (name: string): string => (/[^s]s$/.test(name) ? 'cost' : 'costs');
+/** And the whole of it: "costs $5,000", or, of what is a present (the mayor's house), "is free". */
+const priced = (name: string, n: number): string =>
+  n ? `${costs(name)} $${n.toLocaleString('en-US')}` : costs(name) === 'cost' ? 'are free' : 'is free';
 
 /** What a building here would clear, for the hint and a finger's question: "" if nothing is in its way. */
 function replaces(res: Pick<CommandResult, 'info'> | undefined): string {
@@ -320,7 +323,8 @@ export class PlaceTool implements Tool {
       this.game.setHint({ ...this.pointer, text, tone: !res ? 'info' : res.ok ? 'ok' : 'bad' });
       return;
     }
-    const upkeep = `$${upkeepHere(this.game.world, def.upkeep).toLocaleString('en-US')}/mo upkeep`;
+    const runs = upkeepHere(this.game.world, def.upkeep);
+    const upkeep = runs ? ` · $${runs.toLocaleString('en-US')}/mo upkeep` : '';
     // Big projects (M17): the first stage is paid now, the rest as each stage starts.
     const p = def.project;
     // (Once it is known what it costs here, that: with the ground levelled for it, as the bill will say.)
@@ -329,7 +333,9 @@ export class PlaceTool implements Tool {
       ? `$${(p.stages[0]!.cost + levelling(res)).toLocaleString('en-US')} now for the ${p.stages[0]!.name.toLowerCase()}, $${p.stages
           .reduce((a, s) => a + s.cost, levelling(res))
           .toLocaleString('en-US')} in all over ${p.stages.reduce((a, s) => a + s.months, 0)} months`
-      : `$${cost.toLocaleString('en-US')}`;
+      : cost
+        ? `$${cost.toLocaleString('en-US')}`
+        : 'free';
     if (!res)
       this.game.setHint({
         ...this.pointer,
@@ -339,7 +345,7 @@ export class PlaceTool implements Tool {
     else if (res.ok)
       this.game.setHint({
         ...this.pointer,
-        text: `${this.nameOf()} · ${price} · ${upkeep}${givesHere(res, this.cutOff())}${clearing}`,
+        text: `${this.nameOf()} · ${price}${upkeep}${givesHere(res, this.cutOff())}${clearing}`,
         tone: 'ok',
       });
     else {
@@ -623,7 +629,7 @@ export class PlaceTool implements Tool {
           ? `Moving the ${nameInSentence(def.name)} here costs ${money(r.cost)}${clearing}.`
           : stages
             ? `${this.nameOf()} here ${cost} ${money(stages[0]!.cost + levelling(r))} now, ${money(stages.reduce((a, s) => a + s.cost, levelling(r)))} in all${clearing && `,${clearing}`}.`
-            : `${this.nameOf()} here ${cost} ${money(r.cost)}${clearing}.`;
+            : `${this.nameOf()} here ${priced(this.nameOf(), r.cost)}${clearing}.`;
       // What the spot gives (a pump's water, and whether the ground is polluted), as a mouse's label says.
       const gives = givesHere(r, this.cutOff()).replace(/^ · /, '');
       const text = gives ? `${bill} ${gives[0]!.toUpperCase()}${gives.slice(1)}.` : bill;

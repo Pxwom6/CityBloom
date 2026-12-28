@@ -16,7 +16,7 @@ import { hourOfDay } from '../sim/time';
 import { againstArrows, type TripSample } from '../sim/systems/traffic';
 import type { Leg } from '../sim/systems/graph';
 import { ModelBuilder, type ModelData } from './assets/builder';
-import { uploadInstances } from './geom';
+import { uploadInstances, withColours } from './geom';
 import { carPaints, lookVersion } from './looks';
 import { Mover, RoadFlow } from './roadFlow';
 import { INNER, LONG, OUTER, type HeightOn } from './roadShape';
@@ -131,7 +131,7 @@ function many(shape: BufferGeometry, material: InstancedMesh['material'], name: 
   mesh.castShadow = true;
   mesh.frustumCulled = false;
   mesh.name = name;
-  return mesh;
+  return withColours(mesh);
 }
 
 function reversed(legs: Leg[]): Leg[] {

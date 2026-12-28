@@ -56,12 +56,13 @@ export class HomeClient {
 
   /**
    * It is the present's turn. The flag over something under the hill goes up at as many residents, and it is the one that
-   * waits: a present is answered in a moment, and a dig goes on for months. Nor does it break in on whoever is in a room.
+   * waits: a present is answered in a moment, and a dig goes on for months. Nor does it break in on whoever is in a room,
+   * or down in the street, or on a ride: no notice shows there, and this is said once.
    * (Where no cards are wanted there is a line to read of each, and neither waits for the other.)
    */
   get first(): boolean {
     const { game } = this;
-    if (this.coming || this.offered || game.screen === 'inside') return true;
+    if (this.coming || this.offered || game.screen === 'inside' || game.street || game.seat) return true;
     const { activeId, place } = game.tools;
     if (activeId === 'place' && place.armed && place.def === 'mayorhouse') return true;
     const since = game.world.stats.tick - this.seen;

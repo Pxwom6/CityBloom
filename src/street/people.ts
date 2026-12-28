@@ -13,6 +13,7 @@ import { accentOf, myLook, PLAIN, sameLook, type Look } from '../look/look';
 import { Person } from '../look/person';
 import { HAIR_DYES, HATS, SKINS, SUITS } from '../look/wardrobe';
 import type { CloseBy } from '../render/crowd';
+import { withColours } from '../render/geom';
 import { SHIRTS, type Walker } from '../render/pedestrians';
 import type { Blobs } from './blobs';
 import type { Face } from './mirrors';
@@ -201,8 +202,8 @@ export class Townsfolk {
     const { rest, shirt, hair, arm, leg } = this.parts;
     this.meshes = {
       rest: mesh(rest, 'rest'),
-      shirt: mesh(shirt, 'shirt'),
-      hair: mesh(hair, 'hair'),
+      shirt: withColours(mesh(shirt, 'shirt')),
+      hair: withColours(mesh(hair, 'hair')),
       armL: mesh(arm, 'armL'),
       armR: mesh(arm, 'armR'),
       legL: mesh(leg, 'legL'),

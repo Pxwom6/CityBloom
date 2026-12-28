@@ -73,6 +73,8 @@
   left: 50%;
   bottom: calc(var(--in-foot) + 0.25rem);
   transform: translateX(-50%);
+  /* (As wide as their words. Begun at the middle, half the screen was all they had, and a rubber duck ran over its edge.) */
+  width: max-content;
   display: grid;
   grid-template-columns: repeat(4, minmax(7.2rem, auto));
   gap: var(--space-2);

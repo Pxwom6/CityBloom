@@ -466,6 +466,19 @@ describe('a groundwater pump in hand', () => {
     expect(seen.hint!.text).not.toMatch(/water/);
   });
 
+  it('calls a present one: the mayor’s house is free, it doesn’t cost $0', async () => {
+    const { sim, c, tool, game, seen, mouse, settle } = rig();
+    sim.dispatch({ type: 'cheat', cheat: 'unlockAll' });
+    tool.setDef('mayorhouse');
+    tool.pointerMove(mouse(c.x + 200, c.z - 30));
+    await settle();
+    expect(seen.hint!.text).toBe('Mayor’s house · free');
+    tool.tap(mouse(c.x + 200, c.z - 30));
+    await settle();
+    await settle();
+    expect(game.question!.text).toBe('Mayor’s house here is free.');
+  });
+
   it('says it to a finger as well, which is asked the price and never saw that label', async () => {
     const { sim, c, tool, game, mouse, settle } = rig();
     tool.setDef('pump');

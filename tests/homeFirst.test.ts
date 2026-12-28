@@ -141,6 +141,27 @@ describe('one thing at a time at 2,000 residents', () => {
     expect(notices).toEqual(['mayorhouse', 'dig']);
   });
 
+  it('nothing is said while they walk about or ride: no notice shows down there, and it is said once', async () => {
+    const { home, game, world, notices, go } = page({ tips: true });
+    world.stats.peak = HIGH.from;
+    world.stats.highStreet = 0;
+    await go(1);
+    home.done();
+    await go(10);
+    Object.assign(game, { street: {} });
+    await go(60);
+    expect(notices).toEqual(['mayorhouse']);
+    Object.assign(game, { street: null });
+    await go(1);
+    expect(notices).toEqual(['mayorhouse', 'dig']);
+    Object.assign(game, { seat: {} });
+    await go(60);
+    expect(notices).toEqual(['mayorhouse', 'dig']);
+    Object.assign(game, { seat: null });
+    await go(1);
+    expect(notices).toEqual(['mayorhouse', 'dig', 'high']);
+  });
+
   it('put back in the box, the house in hand holds nothing up', async () => {
     const { dig, home, game, world, go } = page({ tips: true });
     world.stats.peak = HOME.from;

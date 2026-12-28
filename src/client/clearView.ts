@@ -103,13 +103,22 @@ export function alongStreet(
   return clearest(world, at, yaws, distance, { low: 0 });
 }
 
-/**
- * The same view, with what is looked at in the middle of what a card at the right leaves of the picture: `card` is the
- * share of its width that takes.
- */
-export function besideCard(pose: CameraPose, card: number, fov: number, aspect: number): CameraPose {
-  const by = Math.tan((fov * Math.PI) / 360) * pose.distance * aspect * card;
-  return { ...pose, x: pose.x + Math.cos(pose.yaw) * by, z: pose.z - Math.sin(pose.yaw) * by };
+/** What lies over the picture at each side of it, as a share of its width or height: cards, bars, a phone's rail. */
+export interface Covered {
+  left: number;
+  right: number;
+  top: number;
+  foot: number;
+}
+
+/** The same view, with what is looked at in the middle of what is left of the picture. */
+export function inTheFree(pose: CameraPose, c: Covered, fov: number, aspect: number): CameraPose {
+  const half = Math.tan((fov * Math.PI) / 360) * pose.distance;
+  const [sin, cos] = [Math.sin(pose.yaw), Math.cos(pose.yaw)];
+  // (To the right, and towards whoever looks: what stands on the ground there goes to the left, and up.)
+  const right = half * aspect * (c.right - c.left);
+  const near = (half * (c.foot - c.top)) / Math.sin(PITCH + pose.tilt);
+  return { ...pose, x: pose.x + cos * right + sin * near, z: pose.z - sin * right + cos * near };
 }
 
 /** How steeply the camera looks down from this near (`CameraController.pitchFor`), before any tilt. */

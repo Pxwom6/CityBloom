@@ -7,7 +7,9 @@ import { Vector4, type MeshLambertMaterial } from 'three';
 export const RISE = {
   /** Before the first of them: the view is on its way there (s). And from the first to the last. */
   wait: 0.7,
-  runs: 2.4,
+  runs: 3.2,
+  /** One thing by itself (s). */
+  one: 2,
   /** So long is the stretch of street in which things are on their way up (m). */
   reach: 16,
   /** How far under the street they start (m): a pole is less, and the clock is more. */
@@ -24,15 +26,23 @@ export class Rise {
   step = 0;
   private t = 0;
   private long = 1;
+  private runs = RISE.runs;
   private readonly wave = { value: 1e6 };
   private readonly line = { value: new Vector4(0, 0, 1, 0) };
   private readonly deep = { value: RISE.deep };
 
-  /** From (x, z) on, the way (dx, dz) goes, `long` metres. */
-  begin(step: number, from: { x: number; z: number }, to: { x: number; z: number }, deep: number): void {
-    const [dx, dz] = [to.x - from.x, to.z - from.z];
-    this.long = Math.max(1, Math.hypot(dx, dz));
-    this.line.value.set(from.x, from.z, dx / this.long, dz / this.long);
+  /** From one place on to another; null: only what stands at the first one. */
+  begin(
+    step: number,
+    from: { x: number; z: number },
+    to: { x: number; z: number } | null,
+    deep: number,
+  ): void {
+    const [dx, dz] = to ? [to.x - from.x, to.z - from.z] : [0, 0];
+    this.long = Math.hypot(dx, dz);
+    const by = Math.max(1, this.long);
+    this.line.value.set(from.x, from.z, dx / by, dz / by);
+    this.runs = to ? RISE.runs : RISE.one;
     this.deep.value = deep;
     this.step = step;
     this.t = 0;
@@ -52,11 +62,12 @@ export class Rise {
     this.wave.value = 1e6;
   }
   private go(): void {
-    this.wave.value = this.share * (this.long + RISE.reach) - 0.001;
+    // (Slower at first: what is near fills most of the picture, and all of that was up within half a second.)
+    this.wave.value = this.share ** 1.6 * (this.long + RISE.reach) - 0.001;
   }
   /** How much of it is over. */
   get share(): number {
-    return Math.max(0, Math.min(1, (this.t - RISE.wait) / RISE.runs));
+    return Math.max(0, Math.min(1, (this.t - RISE.wait) / this.runs));
   }
 
   /** How far up something that stands at (x, z) has come: 0, not yet; 1, all the way. */

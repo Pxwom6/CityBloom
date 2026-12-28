@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKY, alongStreet, besideCard, clearest, standsRound } from '../src/client/clearView';
+import { SKY, alongStreet, clearest, inTheFree, standsRound } from '../src/client/clearView';
 import { poseFor, skyReady } from '../src/client/paperPicture';
 import { partyNow } from '../src/client/paper';
 import type { ClientWorld } from '../src/client/world';
@@ -52,13 +52,26 @@ describe('where to stand to see something', () => {
     expect(Math.abs(Math.cos(free.yaw))).toBeCloseTo(Math.sin(0.3), 5);
   });
 
-  it('beside a card: what is looked at is in the middle of what that leaves', () => {
+  it('beside a card, a rail and a bar: what is looked at is in the middle of what they leave', () => {
     const pose = { x: 10, z: 20, distance: 100, yaw: 0.8, tilt: 0.1 };
-    const to = besideCard(pose, 0.4, 45, 2);
+    const none = { left: 0, right: 0, top: 0, foot: 0 };
+    expect(inTheFree(pose, none, 45, 2)).toEqual(pose);
+    const on = (c: Partial<typeof none>) => {
+      const to = inTheFree(pose, { ...none, ...c }, 45, 2);
+      const [dx, dz] = [to.x - pose.x, to.z - pose.z];
+      return {
+        right: dx * Math.cos(pose.yaw) - dz * Math.sin(pose.yaw),
+        near: dx * Math.sin(pose.yaw) + dz * Math.cos(pose.yaw),
+      };
+    };
     // (Two fifths of the picture, halved, to the right: the camera goes that way, so the house goes to the left.)
-    const right = (to.x - pose.x) * Math.cos(pose.yaw) - (to.z - pose.z) * Math.sin(pose.yaw);
-    expect(right).toBeCloseTo((2 * Math.tan(Math.PI / 8) * 100 * 2 * 0.4) / 2, 6);
-    expect(besideCard(pose, 0, 45, 2)).toEqual(pose);
+    const half = Math.tan(Math.PI / 8) * 100;
+    expect(on({ right: 0.4 }).right).toBeCloseTo((2 * half * 2 * 0.4) / 2, 6);
+    expect(on({ right: 0.4 }).near).toBeCloseTo(0, 6);
+    expect(on({ right: 0.4, left: 0.4 }).right).toBeCloseTo(0, 6);
+    // A sheet from below: the camera looks at what is nearer to it, so the house goes up.
+    expect(on({ foot: 0.5, top: 0.2 }).near).toBeGreaterThan(0.3 * half);
+    expect(on({ foot: 0.5, top: 0.2 }).right).toBeCloseTo(0, 6);
   });
 
   it('is another when a tower is (Watch showed a tower, not the match)', () => {

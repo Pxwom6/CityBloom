@@ -1,4 +1,4 @@
-import { PerspectiveCamera, type InstancedMesh, type Mesh } from 'three';
+import { PerspectiveCamera, Vector3, type InstancedMesh, type Mesh } from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClientWorld } from '../src/client/world';
 import { HIGH_STEPS } from '../src/data/highStreet';
@@ -6,6 +6,9 @@ import { STEP_WORDS } from '../src/data/highWords';
 import type { Quality } from '../src/client/settings';
 import type { Calm } from '../src/render/calm';
 import { closeBy, endCloseBy, nextCloseBy } from '../src/render/crowd';
+import type { CameraPose } from '../src/render/camera';
+import { alongRope } from '../src/render/festivalPlan';
+import { atTheClock, atTheDog } from '../src/render/high/look';
 import { bustle, HighEffects, NOON } from '../src/render/high/show';
 import { aroundIt, BASIN, piecesOf, planHigh, streetSeed, type HighPlan } from '../src/render/high/plan';
 import type { LifeFrame } from '../src/render/life';
@@ -243,6 +246,55 @@ describe('the High Street as it is drawn', () => {
       if (step >= 2) expect(fx.fountainUp).toBe(true);
       if (step === 5) expect(fx.group.getObjectByName('high-clock')!.position.y).toBe(plan.clock!.y);
     }
+  });
+
+  it('people come to look at what is new, at whatever hour, and go home again', () => {
+    const { fx, frame } = show(4);
+    frame(0.2, 3, 1);
+    const asleep = fx.stats.people;
+    const paid = show(4);
+    Object.assign(paid.fx, { pays: { step: 4, eye: null } });
+    paid.frame(5, 3, 1);
+    expect(paid.fx.stats.people).toBeGreaterThan(asleep + 20);
+    expect(paid.fx.listeners).toBeGreaterThan(5);
+    expect(paid.fx.group.getObjectByName('high-dog')!.visible).toBe(true);
+    paid.frame(70, 3, 1);
+    expect(paid.fx.stats.people).toBe(asleep);
+  });
+
+  it('the dog and the clock are looked at from near by: no flags before the one, and the face of the other in the middle', () => {
+    const plan = planOf(HIGH_STEPS);
+    const world = worlds[HIGH_STEPS]!;
+    const dog = { x: plan.busker!.x, y: plan.busker!.y + 0.8, z: plan.busker!.z };
+    /** From where the camera stands, seen from what is in the middle of its picture. */
+    const back = (v: CameraPose) => {
+      const p = 0.33 + v.tilt;
+      return new Vector3(Math.sin(v.yaw) * Math.cos(p), Math.sin(p), Math.cos(v.yaw) * Math.cos(p));
+    };
+    for (let k = 0; k < 8; k++) {
+      const v = atTheDog(world, plan, k * 0.8)!;
+      expect(v).toMatchObject({ x: dog.x, z: dog.z });
+      expect(v.distance).toBeLessThan(25);
+      const to = back(v);
+      const before = plan.ropes
+        .flatMap((r) => alongRope(r, 0.5))
+        .map((p) => new Vector3(p.x - dog.x, p.y - dog.y, p.z - dog.z))
+        .filter((p) => p.dot(to) > 0 && p.dot(to) < v.distance)
+        .filter((p) => p.addScaledVector(to, -p.dot(to)).length() < 1);
+      expect(before).toEqual([]);
+
+      const c = plan.clock!;
+      const main = plan.pieces[c.piece]!;
+      const w = atTheClock(world, plan, main.curve.tangentAt(c.s), k * 0.8)!;
+      // (Along the middle of the picture, over the clock's own place: how high is that?)
+      const [u, off] = [back(w), Math.hypot(w.x - c.x, w.z - c.z)];
+      const high = (off / Math.hypot(u.x, u.z)) * u.y;
+      expect(high).toBeGreaterThan(7);
+      expect(high).toBeLessThan(12);
+      expect(Math.hypot(w.x + u.x * off - c.x, w.z + u.z * off - c.z)).toBeLessThan(3);
+    }
+    expect(atTheDog(world, planOf(3), 0)).toBeNull();
+    expect(atTheClock(world, planOf(4), { x: 1, z: 0 }, 0)).toBeNull();
   });
 
   it('comes up before nobody who only opens the city, and is there at once where no movement is wanted', () => {

@@ -44,13 +44,13 @@ describe('the house seen from the map', () => {
   it('shows the window its slide starts from and the pond, near enough to see a duck, and not behind the card', () => {
     const nothing = { query: () => [] };
     const world = { bldHash: nothing, civHash: nothing } as unknown as ClientWorld;
-    for (const card of [0, 0.4])
+    for (const right of [0, 0.4])
       for (let k = 0; k < 8; k++) {
         const c = { id: 7, x: 500, y: 3, z: 400, angle: (k * Math.PI) / 4, side: 1 } as unknown as CivicData;
         const lot = { x: c.x, y: c.y, z: c.z, yaw: buildingYaw(c) };
         for (const yaw of [0, 1.7, 3.4, 5.1]) {
           const from = { x: 0, z: 0, distance: 900, yaw, tilt: 0.2 };
-          const view = overHouse(world, c, from, { card, aspect: 2.17 });
+          const view = overHouse(world, c, from, { left: 0, right, top: 0, foot: 0 }, 2.17);
           expect(view.distance).toBeLessThan(70);
           // Where the eye is, on the lot's own axes: on the garden's side of the wall that window is in, and over the street.
           const back = view.distance * Math.cos(0.45);
@@ -60,9 +60,9 @@ describe('the house seen from the map', () => {
           expect(eye.z).toBeLessThan(-10);
           // As far to the left of the picture's middle as the card is wide: the middle of what it leaves.
           const [dx, dz] = [c.x - view.x, c.z - view.z];
-          const right = dx * Math.cos(view.yaw) - dz * Math.sin(view.yaw);
+          const aside = dx * Math.cos(view.yaw) - dz * Math.sin(view.yaw);
           const half = Math.tan(Math.PI / 8) * view.distance * 2.17;
-          expect(Math.abs(right / half + card)).toBeLessThan(0.05);
+          expect(Math.abs(aside / half + right)).toBeLessThan(0.05);
         }
       }
   });

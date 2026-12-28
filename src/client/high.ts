@@ -32,6 +32,12 @@ export class HighClient {
   lit: { would: number[]; here: number[]; narrow: number | null } | null = null;
   /** What has just been paid for is all up, and the player may look at it, or keep a picture. */
   moment: { step: number; name: string } | null = null;
+  /** That, or it is on its way up before the eyes of whoever paid: nothing else is told or asked meanwhile. */
+  get showing(): boolean {
+    const { pays, effects } = this.game.renderer.high;
+    return !!this.moment || (this.comes && !!(pays ?? effects?.pays ?? effects?.rise.step));
+  }
+  private comes = false;
   /** The step the player has pressed the button for. */
   private mine = 0;
   private best: HighChoice | null = null;
@@ -105,6 +111,7 @@ export class HighClient {
     const mine = this.mine === step && !game.street;
     this.mine = 0;
     this.moment = null;
+    this.comes = false;
     // (Before the next picture is drawn, or all of it would be there for a moment.)
     const pays =
       game.lessMotion || game.street ? null : { step, eye: null as { x: number; z: number } | null };
@@ -121,14 +128,17 @@ export class HighClient {
         0,
       );
       const c = net.curve(at.seg);
-      const view = part.alongStreet(
-        game.world,
-        at,
-        c.tangentAt(c.length / 2),
-        nearTo(long),
-        controller.goal.yaw,
-      );
+      const { yaw } = controller.goal;
+      const t = c.tangentAt(c.length / 2);
+      // (The last two are one thing each, and are seen from near by.)
+      const plan = step > 3 ? show.effects?.planned(step) : null;
+      const view =
+        (plan &&
+          (step === 4 ? part.atTheDog(game.world, plan, yaw) : part.atTheClock(game.world, plan, t, yaw))) ??
+        part.alongStreet(game.world, at, t, nearTo(long), yaw);
+      this.comes = !!pays;
       const up = () => {
+        this.comes = false;
         this.moment = { step, name: at.name };
         game.audio?.play('good');
         game.notify();
@@ -147,6 +157,11 @@ export class HighClient {
   /** The button has been pressed for this step (or, 0, the city wouldn't have it). */
   paying(step: number): void {
     this.mine = step;
+  }
+
+  /** They have touched something else: they have seen it. */
+  tapped(): void {
+    this.moment = null;
   }
 
   /** Enough looked at: on to a picture of it, to its card with what comes next, or just on. */

@@ -71,9 +71,14 @@ it('for whoever paid: the card folds away, the view goes down there, and once al
   // The notice is in the list, and not over the picture as well.
   expect(game.notice.mock.calls.map((c) => c.at(-1))).toEqual([false]);
   expect(high.moment).toBeNull();
+  // (No tip and no news over it, from now until it has been looked at.)
+  expect(high.showing).toBe(true);
+  show.pays = null;
   show.onUp!();
   expect(high.moment).toEqual({ step: 2, name: 'Elm Street' });
+  expect(high.showing).toBe(true);
   high.seen('picture');
+  expect(high.showing).toBe(false);
   expect(high.moment).toBeNull();
   expect(game.enterPhoto).toHaveBeenCalledOnce();
 });
@@ -85,6 +90,15 @@ it('what comes next is a press away, on the street’s card', async () => {
   show.onUp!();
   high.seen('card');
   expect(game.selected).toEqual({ kind: 'road', id: 9 });
+  expect(high.moment).toBeNull();
+});
+
+it('it is away as soon as anything else is touched', async () => {
+  const { high, step, show } = p;
+  high.paying(2);
+  await step(2);
+  show.onUp!();
+  high.tapped();
   expect(high.moment).toBeNull();
 });
 

@@ -2509,6 +2509,8 @@ export class Game {
   /** Inspect something, or nothing. `at`: the ground clicked, for a road (else its middle). */
   select(sel: Selection | null, at?: { x: number; z: number } | null): void {
     const was = this.selected;
+    this.high?.tapped();
+    this.home?.tapped();
     if (sel?.kind === 'road' && !sel.on && this.world.netState.segments.has(sel.id)) {
       const curve = this.world.net.curve(sel.id);
       const { x, z } = at ? curve.project(at) : curve.pointAt(curve.length / 2);
@@ -2661,7 +2663,7 @@ export class Game {
     this.notify();
   }
   /** On a phone a card that asks something has the screen to itself: what can wait is told once it is answered. */
-  readonly afterCard = new AfterCard(() => isPhone() && (this.home.offered || !!this.high.moment));
+  readonly afterCard = new AfterCard(() => isPhone() && (this.home.offered || this.justPaid));
 
   private lastAdviceKeys = new Set<string>();
 
@@ -3941,6 +3943,11 @@ export class Game {
     this.panel = null;
     this.popup = null;
     this.shortcutsOpen = false;
+  }
+
+  /** Something has just been paid for, and is looked at with nothing else in the way. */
+  get justPaid(): boolean {
+    return this.high.showing || !!this.home.moment;
   }
 
   /** The player (or their system) asks for less movement on screen. */

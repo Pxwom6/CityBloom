@@ -11,6 +11,7 @@ import { isOpen } from './opensAt';
 import { myColour } from './profile';
 import { parkMay } from './roomForPark';
 import { QUIET } from './toldOnce';
+import { onPhone } from './wayDown';
 
 /**
  * The mayor's house (docs/plans/mayors-house.md) as the page knows it: whether there is one to be had, who has been told,
@@ -29,6 +30,10 @@ export class HomeClient {
   offered = false;
   /** Somebody has rung, and nobody has gone to the door yet. */
   bell: { by: number; name: string; duck: boolean; at: number } | null = null;
+  /** What has just been paid for there, in so many words: the player may look at it, or keep a picture. */
+  moment: string | null = null;
+  /** The work the player has pressed the button for. */
+  private mine: string | null = null;
   /** They have just put it down: its card opens as soon as the city has it. */
   private fresh = false;
   /** They left the bedroom by the slide: the street puts them on it instead of before the door. */
@@ -80,7 +85,7 @@ export class HomeClient {
         this.seen = game.world.stats.tick;
         game.tools.use('select');
         game.select({ kind: 'civic', id: house.id });
-        this.goNear();
+        this.goNear(true);
       }
       if (this.offered) this.done();
       return;
@@ -130,21 +135,58 @@ export class HomeClient {
   }
 
   /**
-   * Near enough to see what was paid for, and not under the card that is open: from the height one builds at the house was
-   * a dot, and its slide not even that.
+   * Near enough to see what was paid for, and in what the cards leave of the picture: from the height one builds at the
+   * house was a dot, and its slide not even that. `open`: is its own card open?
    */
-  goNear(): void {
+  private goNear(open: boolean): void {
     const { game } = this;
     if (game.street || game.seat || game.screen) return;
     void HOME_PART.load().then((part) => {
       const c = this.house;
-      if (!c || game.selected?.kind !== 'civic' || game.selected.id !== c.id) return;
+      const { selected } = game;
+      // (They may have gone on to something else meanwhile.)
+      if (!c || (open && (selected?.kind !== 'civic' || selected.id !== c.id))) return;
       const { controller } = game.renderer;
-      // (Upright on a phone the card comes from below, and the picture is over it.)
-      const card = innerWidth > innerHeight ? Math.min(0.42, 350 / innerWidth) : 0;
-      const aspect = innerWidth / innerHeight;
-      controller.setPose(part.overHouse(game.world, c, controller.goal, { card, aspect }), false);
+      const covered = part.covers(innerWidth, innerHeight, onPhone(), open);
+      const pose = part.overHouse(game.world, c, controller.goal, covered, innerWidth / innerHeight);
+      controller.setPose(pose, false);
     });
+  }
+
+  /** The button for this work has been pressed (or, null, the city wouldn't have it). */
+  paying(work: string | null): void {
+    this.mine = work;
+  }
+
+  /**
+   * It is done, for whoever paid. On a phone the house's card lay over the house, or beside a rail and a tip with no room
+   * between: it folds away, and a small one says what is new. And whatever slide there is gets tried out.
+   */
+  private paid(words: string, slides: boolean): void {
+    const { game } = this;
+    if (game.street || game.seat || game.screen) return;
+    const phone = onPhone();
+    if (phone) {
+      game.select(null);
+      this.moment = words;
+    }
+    this.goNear(!phone);
+    if (slides) this.down();
+    game.notify();
+  }
+
+  /** They have touched something else: they have seen it. */
+  tapped(): void {
+    this.moment = null;
+  }
+
+  /** Enough looked at: on to a picture of it, or back to its card with what comes next. */
+  looked(to: 'picture' | 'card'): void {
+    const { game, house } = this;
+    this.moment = null;
+    if (to === 'picture') game.enterPhoto();
+    else if (house) game.select({ kind: 'civic', id: house.id });
+    else game.notify();
   }
 
   /** It stands where they put it: the way in, and what can be done to it. */
@@ -169,8 +211,12 @@ export class HomeClient {
       const at = c && { x: c.x, z: c.z };
       void HOME_PART.load().then((part) => {
         const info = e.info ?? {};
-        if (e.kind === 'homeDone')
-          return this.game.notice(`home:${info.work}`, part.done(info), 'ok', at, false);
+        if (e.kind === 'homeDone') {
+          this.game.notice(`home:${info.work}`, part.done(info), 'ok', at, false);
+          const mine = this.mine === info.work;
+          if (mine) this.mine = null;
+          return mine && this.paid(part.done(info), info.work !== 'straight');
+        }
         this.rung(Number(info.by) || 0, info.first === 1, at, part);
       });
     }
@@ -230,10 +276,17 @@ export class HomeClient {
     const { controller } = game.renderer;
     const part = HOME_PART.here;
     if (part) controller.setPose(part.overGarden(c, controller.goal), false);
+    this.down(() => this.tell(id));
+  }
+
+  /** Somebody small comes down it, in the player's colour, for all who look at the map. */
+  private down(tell?: () => void): void {
+    const { game } = this;
     const shirt = myColour(game.mates.line?.color);
     const go = () => {
-      game.renderer.home.effects?.slide(shirt, (pond) => game.audio?.play(pond ? 'splash' : 'click'));
-      this.tell(id);
+      if (this.house?.home?.did.includes('slide'))
+        game.renderer.home.effects?.slide(shirt, (pond) => game.audio?.play(pond ? 'splash' : 'click'));
+      tell?.();
     };
     // (Once the room has faded out, and the camera is on its way.)
     setTimeout(go, game.lessMotion ? 0 : 650);

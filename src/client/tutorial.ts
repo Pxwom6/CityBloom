@@ -1484,6 +1484,8 @@ export function pickTip(
   if (current) return (hidden && !current.when(g)) || current.done?.(g) ? null : current;
   // (Nor on top of a friend's first card, on how rooms work.)
   if (hidden || g.roomIntro) return null;
+  // (Nor over what has just been paid for, while it comes up.)
+  if (g.justPaid) return null;
   // (Beside the town's present, with two buttons of its own, a tip's two more were a phone's whole screen: once that is
   // answered.)
   if (g.home?.offered) return TIPS.find((t) => t.urgent && !seen.has(t.id) && t.when(g)) ?? null;

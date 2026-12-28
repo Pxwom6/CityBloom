@@ -79,10 +79,10 @@ function Work(p: { game: Game; id: string; label: string; text: string; cost: nu
           title={short ? `The city has ${formatMoney(treasury)}` : undefined}
           onClick={() =>
             order.send(async () => {
+              game.home.paying(p.id);
               const r = await game.order(p.cmd);
-              if (!r.ok) return;
+              if (!r.ok) return game.home.paying(null);
               game.audio?.play(p.id === 'straight' ? 'poof' : 'place');
-              game.home.goNear();
             })
           }
         >
@@ -97,7 +97,7 @@ function Work(p: { game: Game; id: string; label: string; text: string; cost: nu
 export function HomeCards() {
   const game = useGameUpdates(400);
   const { home } = game;
-  if (game.inMenu() || game.street || game.seat || game.panel === 'battleMap') return null;
+  if (game.inMenu() || game.street || game.seat || game.photo || game.panel === 'battleMap') return null;
   const { caller } = home;
   if (caller)
     return (
@@ -121,7 +121,27 @@ export function HomeCards() {
         </div>
       </div>
     );
-  if (!home.offered) return null;
+  if (home.moment)
+    return (
+      <div class="battle-bar home-card panel" data-testid="home-new">
+        <div class="home-card-head" role="status">
+          <IconHouse width={26} height={26} />
+          <p>
+            <strong>{home.moment}.</strong>
+          </p>
+        </div>
+        <div class="battle-actions">
+          <button class="btn primary" data-testid="home-picture" onClick={() => home.looked('picture')}>
+            Take a picture
+          </button>
+          <button class="btn" data-testid="home-next" onClick={() => home.looked('card')}>
+            What’s next?
+          </button>
+        </div>
+      </div>
+    );
+  // (Whoever joins a friend is told first how a room works: on a phone the two cards were the whole screen.)
+  if (!home.offered || (game.roomIntro && game.net)) return null;
   return (
     <div class="battle-bar home-card panel" data-testid="home-gift">
       <div class="home-card-head" role="status">

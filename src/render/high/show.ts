@@ -85,6 +85,8 @@ const LAMP = { near: 4.2, low: 0.32, lasts: 9 };
 const SHINES = 0.35;
 /** Notes to a step that comes up. */
 const POPS = 10;
+/** Whatever the hour, people come to look at what has just been paid for: for so long, and the last of it they go home (s). */
+const OPENING = { lasts: 60, goes: 15 };
 /** Noon, in hours: how long whatever comes out is out. */
 export const NOON = { from: 12, lasts: 1.6 };
 
@@ -145,6 +147,8 @@ export class HighEffects {
   onUp: ((step: number) => void) | null = null;
   readonly rise = new Rise();
   private pops = 0;
+  /** For so much longer people have come to look (s). */
+  private opening = 0;
   /** How many listen to the dog, players among them. */
   listeners = 0;
   /** Seats kept for the players, by table and seat (`2 * table + seat`), and those that somebody of the town sits in. */
@@ -238,6 +242,7 @@ export class HighEffects {
     const { plan, rise } = this;
     if (!plan) return;
     if (rise.step) this.comesUp(dt);
+    this.opening = Math.max(0, this.opening - dt);
     f.camera.getWorldDirection(this.eye).multiplyScalar(f.distance).add(f.camera.position);
     const mid = plan.fountain ?? plan.poles[plan.poles.length >> 1] ?? plan.pieces[0]!.curve.pointAt(0);
     const away = Math.hypot(this.eye.x - mid.x, this.eye.z - mid.z);
@@ -277,7 +282,13 @@ export class HighEffects {
     if (people) this.mingle(plan, f, hour, coming, still);
     this.crowd.end(still ? 0 : f.time);
     this.stats.people = this.crowd.count;
-    this.dog?.update(f.time, small && this.shut, still || !this.parts.calm.moving, bustle(hour), this.feet);
+    this.dog?.update(
+      f.time,
+      small && this.shut,
+      still || !this.parts.calm.moving,
+      this.lively(hour),
+      this.feet,
+    );
     this.stats.ms = this.stats.ms * 0.9 + (performance.now() - t0) * 0.1;
   }
 
@@ -294,6 +305,16 @@ export class HighEffects {
     const n = Math.ceil(rise.share * POPS);
     if (n > this.pops) this.onPop?.((this.pops = n), POPS);
     if (done) this.onUp?.(step);
+  }
+
+  /** How lively it is now, 0 to 1. */
+  private lively(hour: number): number {
+    return Math.max(bustle(hour), 0.95 * Math.min(1, this.opening / OPENING.goes));
+  }
+
+  /** How it will be laid out once that step is there. */
+  planned(step: number): HighPlan {
+    return planHigh(this.world, piecesOf(this.world, this.parts.trims), step);
   }
 
   /** Is it as it was laid out? If not, lay it out again. */
@@ -327,13 +348,17 @@ export class HighEffects {
     this.thing = CLOCK_THINGS[seed % CLOCK_THINGS.length]!;
     this.lines = pieces.map((p) => new StreetLine(world, p));
 
+    if (pays) this.opening = OPENING.lasts;
     // (With no movement wanted it is all there at once.)
     if (pays && this.parts.calm.rest) this.onUp?.(step);
     else if (pays) {
       const ends = pieces.flatMap((p) => [p.curve.pointAt(p.from), p.curve.pointAt(p.to)]);
       const eye = pays.eye ?? f.camera.position;
       ends.sort((a, b) => Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z));
-      this.rise.begin(step, ends[0]!, ends.at(-1)!, step === 5 ? RISE.clock : RISE.deep);
+      // (One thing by itself is what everybody waits for: it comes first.)
+      const it = step === 4 ? plan.busker : step === 5 ? plan.clock : null;
+      const deep = step === 5 ? RISE.clock : RISE.deep;
+      this.rise.begin(step, it ?? ends[0]!, it ? null : ends.at(-1)!, deep);
     }
     const things = new Laid();
     // (What comes with this step: marked as it is laid out.)
@@ -614,7 +639,7 @@ export class HighEffects {
     still: boolean,
   ): void {
     const wet = f.look.kind === 'storm' || f.look.kind === 'rain' ? 1 - 0.65 * f.look.strength : 1;
-    const here = bustle(hour) * wet;
+    const here = this.lively(hour) * wet;
     this.rank(plan);
     const { crowd, order } = this;
     // (A long market would have them all behind its stalls: each kind has its share, and passes on what it doesn't need.)
@@ -650,7 +675,7 @@ export class HighEffects {
     }
     share(SHARE.stalls);
     // Behind the stalls, as long as the market is open.
-    if (hour > 6.8 && hour < 20.5)
+    if ((hour > 6.8 && hour < 20.5) || this.opening)
       for (const i of order.stalls) {
         if (this.served.has(i) || left <= 0) continue;
         const s = plan.stalls[i]!;

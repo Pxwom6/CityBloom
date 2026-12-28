@@ -77,8 +77,15 @@ for (const orient of ['landscape', 'portrait'] as const) {
       await expect(slide).toHaveText(`$${HOME.costs.slide.toLocaleString('en-US')}`);
       expect((await slide.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       await slide.tap();
-      await expect(page.getByTestId('home-has-slide')).toBeVisible();
+      // It is looked at with nothing over it; and back on the house's card it is theirs.
+      const fresh = page.getByTestId('home-new');
+      await expect(fresh).toContainText('slide is up');
+      await expect(page.getByTestId('home-works')).toHaveCount(0);
       expect(await money(page)).toBe(before - HOME.costs.slide);
+      await nothingCovered(page, 'the card of what is new');
+      await page.getByTestId('home-next').tap();
+      await expect(fresh).toHaveCount(0);
+      await expect(page.getByTestId('home-has-slide')).toBeVisible();
 
       // Upstairs, a lamp: out of the tray with a tap, across the room with a thumb, turned, and sold.
       await page.getByTestId('inspector-inside').tap();

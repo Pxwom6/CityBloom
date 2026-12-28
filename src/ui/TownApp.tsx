@@ -76,7 +76,7 @@ const EditorApp = piece(PANELS, (p) => p.EditorApp);
 const HomeCards = piece(
   HOME_PART,
   (p) => p.HomeCards,
-  (g) => g.home.offered || !!g.home.caller,
+  (g) => g.home.offered || !!g.home.caller || !!g.home.moment,
 );
 const HighCard = piece(
   HIGH_PART,

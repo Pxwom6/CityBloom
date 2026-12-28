@@ -275,7 +275,8 @@ describe('what becomes of it', () => {
     expect(homeIn(sim.state)).toBeNull();
     must(sim, { type: 'redo' });
     must(sim, { type: 'homeDo', civic: homeIn(sim.state)!.id, work: 'pond' });
-    expect(why(sim, { type: 'undo' })).toMatch(/changed since/);
+    // (And says what does.)
+    expect(why(sim, { type: 'undo' })).toMatch(/changed since.*only the bulldozer/);
   });
 
   it('bulldozed, half of what was spent comes back; and the old bed is worth nothing', () => {

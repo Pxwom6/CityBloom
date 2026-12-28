@@ -492,6 +492,12 @@ export function outcome<T>(
   return out;
 }
 
+/** (Its mayor has put a chair in it, or a slide on it: it isn't undone any more, and why is no riddle.) */
+const livedIn = (c: object): string | null =>
+  'home' in c && c.home
+    ? 'that building has changed since. Its mayor lives in it, so only the bulldozer takes it away now'
+    : null;
+
 /** What applying an edit changed, so the sim can re-index and tell the client. */
 export interface Touched {
   ids: Partial<Record<Container, Set<number>>>;
@@ -636,7 +642,7 @@ export function applyEdit(
     const cur = containerOf(s, c).get(ch.id!);
     if (ch.f === undefined) {
       if (want === null ? cur !== undefined : cur === undefined || !sameStructure(c, cur, want as string))
-        return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
+        return { ok: false, reason: (c === 'civics' && cur ? livedIn(cur) : null) ?? REASONS[c] ?? 'things there have changed since' }; // prettier-ignore
       continue;
     }
     if (cur === undefined) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };

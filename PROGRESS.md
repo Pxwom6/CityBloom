@@ -15,7 +15,20 @@ On `next-update-5` (b40ec3c1). Played on an iPhone's screen in WebKit, sideways,
   it away. From high up balloons and a warm ribbon mark the street and a flag the house (`src/render/farOff.ts`, `high/carpet.ts`: none within 170 m, none of the ribbon on a data
   map). Furniture has its picture's colour, lamp posts stay whole before the camera, a friend at the same stall hides no goods (`Lens.past`), and Undo says why it stops at the
   house.
-- **Known:** the picture stands still for about a third of a second as a step is paid (the roads are laid again; it was a quarter before), before anything moves.
+- **Known:** the picture stands still for a moment as a step is paid, before anything moves: 0.08 to 0.14 s in WebKit on the iMac, on a phone's screen in the demo town, and 0.09 to 0.2 in
+  Chromium, much as it was before any of it came up out of the street. Nothing is laid twice, and from the third step on the roads aren't laid at all: it is the street's own furniture, made anew at
+  every step as one mesh of both its shapes (`HighEffects.raise`, 0.04 to 0.13 s of it: `Merger.add` a third, `Merger.build` and `slim` a fifth each). Left as it is.
+- **On a phone the present steps aside for a tip** (2dc13e79; `HomeClient.shows`, `alone`): whoever left its card standing was told nothing any more, neither that the power was nearly used up nor
+  that a friend had come (`m39-friends`, `first-hour-phone` and `second-hour` had seen it). It has twelve seconds to itself each time it comes up; anywhere but on a phone both are there.
+- **The round after it** (night of 28 December, all on the iMac, with a version of its own in every build so that `&v=` was in the addresses). On 1915a593: Chromium 176 files, 577 passed and 3 failed, the
+  present's three; the six playthroughs, 16 of 16; WebKit 44 files, 202 passed, 9 skipped, 4 failed, the present's two and the two known ones (`menu-tidy`, `owner-phone`). On 2dc13e79, with the present mended: 15
+  files round the present and the house, 69 of 69, and once more the playthroughs and every file with tips on, 50 files, 234 of 235; the last was `life-people`, a notice under the test's own finger
+  (mended, 6 of 6). Updates from the live game to 24b06488 and to 1915a593, and from the one to the other: a city opens, in both engines. Not run again, as nothing there changed: balance, challenge
+  weeks, old saves, the first download and two browsers joined directly.
+- **The unit suite and Node on the iMac:** the whole suite is through on 884bcae5 with a process for each file (`npx vitest run --project unit --pool forks`): 596 files, 14,740 passed, 1 skipped, none failed. In
+  threads, as `vitest.config.ts` has it, Node 26.9 itself fell over in two of three whole runs, near the end, in its own garbage collector (SIGILL, SIGSEGV or SIGBUS in V8's marking or scavenging), with no
+  test failed. It isn't one file: what was on the go was different each time, and 69df377c, before these mends, does the same (2 of 80 runs of the 255 small files that end the suite; since then 3 of 70).
+  An exit code of 128 or more is no pass: run it again with `--pool forks`.
 - The hall of the dig is ordered from the card alone: meant so (docs/DECISIONS.md).
 - Not played: two in one dodgem, "Give it back to the cars" to the end, and a real phone.
 

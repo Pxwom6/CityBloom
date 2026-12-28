@@ -21,8 +21,10 @@ const room: RoomRecipe = {
     floor: 'larch',
     floor2: 'pinewood',
     wood: 'oak',
-    one: 'blue',
-    two: 'tomato',
+    // (As in the pictures one buys by, `USUAL_PAINT`: a red sofa came out of the tray yellow.)
+    metal: 'steel',
+    one: 'lagoon',
+    two: 'coral',
     three: 'sunflower',
   },
   openings: [

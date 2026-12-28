@@ -11,7 +11,7 @@ const room: RoomRecipe = {
   h: 3,
   floor: 'boards',
   paper: 'plain',
-  paint: { wall: 'powder', wall2: 'cream', trim: 'snow', floor: 'pinewood', floor2: 'larch', wood: 'oak' },
+  paint: { wall: 'powder', wall2: 'cream', trim: 'snow', floor: 'pinewood', floor2: 'larch', wood: 'oak', metal: 'steel', one: 'lagoon', two: 'coral', three: 'sunflower' }, // prettier-ignore
   openings: [
     { kind: 'door', wall: 'front', along: 1.5, w: 1.1, h: 2.1, c: 'tomato' },
     { kind: 'window', wall: 'front', along: -1.4, w: 1.4, h: 1.2 },

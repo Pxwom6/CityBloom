@@ -2,10 +2,12 @@ import { Matrix4, PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import { PIT_STATES, type FindId } from '../../data/dig';
 import { FIND_WORDS } from '../../data/digs/all';
 import { pitWords } from '../../data/digWords';
-import type { DigEffects } from '../../render/dig/show';
+import { toCity, toLot } from '../../render/dig/hole';
+import { aside, type DigEffects } from '../../render/dig/show';
 import { nextPiece, piecesOf, standBy } from '../../render/dig/where';
 import { digPrice, dugOut } from '../../sim/systems/dig';
 import type { Lens, StreetHost } from '../parts';
+import { before } from './company';
 
 /**
  * Somebody bent over a piece of a find (docs/plans/the-dig.md): the view leans in to it, the whole picture takes a
@@ -43,6 +45,8 @@ export abstract class Bent implements Lens {
   held = false;
   /** How wide the picture is to its height. */
   aspect = 1;
+  /** Two at the same piece get on faster with it: then nobody goes to another one (a rope, a kettle's steam). */
+  protected readonly together: boolean = false;
   protected freed = 0;
   protected outFor = 0;
   protected lean = 0;
@@ -138,7 +142,8 @@ export abstract class Bent implements Lens {
   next(): boolean {
     this.end();
     const d = this.effects.pit?.dig;
-    const piece = d ? nextPiece({ ...d, free: d.free | this.freed }) : null;
+    const nth = this.together ? 0 : before(this.street, this.effects);
+    const piece = d ? nextPiece({ ...d, free: d.free | this.freed }, nth) : null;
     this.said = null;
     this.outFor = 0;
     if (!d || piece === null) {
@@ -239,6 +244,15 @@ export abstract class Bent implements Lens {
       this.eye.lerp(eye, ease);
       this.look.slerp(look, ease);
     }
+  }
+
+  /** A friend with their back to it stood right before the lens, and filled the picture: they step aside, as the diggers do. */
+  past(x: number, z: number): { x: number; z: number } | null {
+    const { at, pit } = this.effects;
+    if (!at || !pit?.dig || !this.line || this.leaving) return { x, z };
+    const p = toLot(at, x, z);
+    const to = aside(this.line, p.x, p.z, pit.dig.state, pit.dig.find);
+    return to && toCity(at, ...to);
   }
 
   /** Where a finger points: from where, and which way, in the lot's own metres. */

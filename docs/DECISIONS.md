@@ -4688,6 +4688,8 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   its hiss couldn't be heard on a phone.
 - *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
 - *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.
+- *Of two friends in the dig the one who came into the room later begins with the last piece*, as the plan had it ("each takes another piece") and the game hadn't. Not at the ship's rope and
+  the teapot's steam, where a second pair of hands at the same one is the point. A friend before the lens is drawn a step aside, as the diggers are.
 
 ## The update trap (28 December 2026)
 - *The file that lists the late parts changes its name with every build* (`builtFrom` in `scripts/vite-late.ts`): the list was written into it

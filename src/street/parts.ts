@@ -57,6 +57,8 @@ export interface Lens {
   readonly View: ComponentType<{ street: StreetHost }>;
   /** Escape, or the browser's Back. */
   leave(): void;
+  /** Where a friend who stands at (x, z) is drawn meanwhile, not to be in the way of it; null: nowhere. */
+  past?(x: number, z: number): { x: number; z: number } | null;
 }
 
 /** A button that shows while the player is near something: the nearest offer has it. */

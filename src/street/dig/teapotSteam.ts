@@ -43,6 +43,7 @@ const ALL_OUT = [
 const AGAIN = 0.22;
 
 export class Steaming extends Bent {
+  protected override readonly together = true;
   private readonly pot: TeapotShow | null;
   private readonly glove = new Glove();
   /** The hole there is a thumb on; how much is behind it (0 to 1), and how long it has been full (s). */

@@ -629,7 +629,7 @@ describe('the first-city tutorial', () => {
     f.settings.tutorialStep = 2;
     const asked: string[] = [];
     Object.assign(f.settings, { tips: true, seenTips: [] });
-    Object.assign(g, { tip: null, pickTip: () => (asked.push('tip'), null) });
+    Object.assign(g, { tip: null, pickTip: () => (asked.push('tip'), null), home: { alone: () => false } });
     const look = () => (g as unknown as { checkGuidance(): void }).checkGuidance();
     look();
     expect(asked).toEqual([]);

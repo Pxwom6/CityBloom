@@ -4688,6 +4688,8 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   its hiss couldn't be heard on a phone.
 - *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
 - *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.
+- *Of two friends in the dig the one who came into the room later begins with the last piece*, as the plan had it ("each takes another piece") and the game hadn't. Not at the ship's rope and
+  the teapot's steam, where a second pair of hands at the same one is the point. A friend before the lens is drawn a step aside, as the diggers are.
 
 ## The mayor's house (December 2026)
 - *It is given, and only what is done to it costs money*: a house one had to save up for would be one more building. *One a city*, so that a shared city has one door to ring at.
@@ -4783,5 +4785,3 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *The mayor's card says where the house will be after "Later"*, on the card itself: a notice after the press went under the next card.
 - *Tips wait while the present is being offered*: two cards with two buttons each, and two notices, were a phone's whole screen.
 - *In a room the bell is a line, not the card*: whoever is furnishing keeps their hands free, and finds the card on the map when they come out.
-- *Of two friends in the dig the one who came into the room later begins with the last piece*, as the plan had it ("each takes another piece") and the game hadn't. Not at the ship's rope and the
-  teapot's steam, where a second pair of hands at the same one is the point. A friend before the lens is drawn a step aside, as the diggers are.

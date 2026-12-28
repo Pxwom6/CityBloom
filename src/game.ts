@@ -1,6 +1,7 @@
 import { UNIT, type RegionWarRules, type UnitKind } from './data/war';
 import { touchScreen, touchWords } from './client/touchWords';
 import { unanswered } from './client/unanswered';
+import { AfterCard } from './client/afterCard';
 import { BattleFollow } from './client/battleFollow';
 import { DOME_NOTICES, buildingNotices } from './client/buildingNotices';
 import { ourSide, sideColours } from './render/sideColours';
@@ -2652,12 +2653,15 @@ export class Game {
         ...this.notifications,
       ].slice(0, 60);
     }
-    if (toast && this.told.shows(kind, text, now)) {
-      this.toast(text, tone, 5000, at);
-      this.audio?.play(tone === 'bad' ? 'alert' : tone === 'ok' ? 'good' : 'click');
-    }
+    if (toast && this.told.shows(kind, text, now))
+      this.afterCard.say(tone === 'bad', () => {
+        this.toast(text, tone, 5000, at);
+        this.audio?.play(tone === 'bad' ? 'alert' : tone === 'ok' ? 'good' : 'click');
+      });
     this.notify();
   }
+  /** On a phone a card that asks something has the screen to itself: what can wait is told once it is answered. */
+  readonly afterCard = new AfterCard(() => isPhone() && (this.home.offered || !!this.high.moment));
 
   private lastAdviceKeys = new Set<string>();
 
@@ -4843,6 +4847,7 @@ export class Game {
       } else this.notify();
     }
     this.mates.frame(now);
+    this.afterCard.look(now);
     this.presenceFrame(now);
     if (this.net) this.roomModels.frame(now);
     const check = this.graphicsCheck?.frame(now, document.visibilityState === 'visible');

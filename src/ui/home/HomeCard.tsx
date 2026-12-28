@@ -132,7 +132,7 @@ export function HomeCards() {
         <button class="btn primary" data-testid="home-choose" onClick={() => home.choosePlot()}>
           {WORDS.choose}
         </button>
-        <button class="btn" data-testid="home-later" onClick={() => home.later()}>
+        <button class="btn" data-testid="home-later" onClick={() => home.done()}>
           {WORDS.later}
         </button>
       </div>

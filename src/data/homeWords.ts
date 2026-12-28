@@ -4,10 +4,10 @@ import type { HomeWork } from './home';
 
 export const WORDS = {
   gift: 'The town has bought its mayor a house! It leans a bit.',
-  giftText: 'It’s yours, and it’s free. You choose where.',
+  // (The card comes once: whoever says "Later" has read here where the house will be.)
+  giftText: 'It’s yours, and it’s free. Choose where now, or later: it waits in Build, among the parks.',
   choose: 'Choose where',
   later: 'Later',
-  waits: 'Whenever you like. Your house waits under Build, in Parks and plazas.',
   /** What each piece of work is called, and what it is. */
   work: {
     slide: { label: 'A slide', text: 'Out of the bedroom window, down into the garden.' },

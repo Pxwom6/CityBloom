@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DigClient } from '../src/client/dig';
 import { HighClient } from '../src/client/high';
 import { HomeClient } from '../src/client/home';
+import { CIVIC } from '../src/data/civic';
 import { DIG } from '../src/data/dig';
 import { HIGH } from '../src/data/highStreet';
 import { HOME } from '../src/data/home';
+import { WORDS } from '../src/data/homeWords';
 import type { Game } from '../src/game';
 import { HOME_PART } from '../src/home/parts';
 import { DIG_PART } from '../src/render/digShow';
@@ -63,7 +65,6 @@ function page(settings: { tips: boolean }, spot: DigSpot | null = SPOT) {
     select: vi.fn(),
     notice: (key: string) => notices.push(key),
     notify: vi.fn(),
-    toast: vi.fn(),
   };
   const dig = new DigClient(game as unknown as Game);
   const home = new HomeClient(Object.assign(game, { dig }) as unknown as Game);
@@ -123,16 +124,16 @@ describe('one thing at a time at 2,000 residents', () => {
     expect(notices).toEqual(['mayorhouse', 'dig']);
   });
 
-  it('“Later” says where the house is from then on: the card never comes a second time', async () => {
-    const { home, game, world, notices, go } = page({ tips: true });
+  it('the card never comes a second time, so it says where the house is to be found after “Later”', async () => {
+    const { home, world, notices, go } = page({ tips: true });
     world.stats.peak = HOME.from;
     await go(1);
-    home.later();
+    expect(WORDS.giftText).toMatch(/later: it waits in Build, among the parks/);
+    expect(CIVIC.get('mayorhouse')!.category).toBe('parks');
+    home.done();
     await go(200);
     expect(home.offered).toBe(false);
     expect(notices.filter((n) => n === 'mayorhouse')).toHaveLength(1);
-    expect(game.toast).toHaveBeenCalledTimes(1);
-    expect(game.toast.mock.calls[0]![0]).toMatch(/under Build, in Parks and plazas/);
   });
 
   it('it waits while the house is in hand, a month after it stands, and for whoever is still in a room', async () => {

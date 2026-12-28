@@ -193,6 +193,12 @@ describe('its tips and the tutorial’s card', () => {
     expect(due(game({ net: net(false) }))).toBeNull();
   });
 
+  it('waits while the mayor’s house is being offered: two cards with two buttons each were a whole phone', () => {
+    const over = { goal: { distance: 250 } };
+    expect(due(game({ ...over, home: { offered: true } }))).toBeNull();
+    expect(due(game({ ...over, home: { offered: false } }))).toBe('stepDown');
+  });
+
   it('go by themselves once it is done: the building let go of, the street walked', () => {
     const inside = STEP_TIPS.find((t) => t.id === 'goInside')!;
     expect(pickTip(game({ selected: { kind: 'building', id: 1 } }), inside, false, others)).toBe(inside);

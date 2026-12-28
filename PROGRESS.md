@@ -1,6 +1,6 @@
 # PROGRESS
 
-## The mayor's house and the High Street on the dig (branch `next-update-5`, 28 December 2026): joined, the full round still to come
+## The mayor's house and the High Street on the dig (branch `next-update-5`, 28 December 2026): joined, and through the full round
 From `next-update-4` (a61131a3): `mayors-house` (b8fc4f94), then `high-street` (0695d2a3). Saves 38, protocol 19; the next two sections have what is in them.
 - **One thing at a time** in a town big enough for all three: the present, a month after its answer the dig's flag, a month after that the High Street
   (`QUIET` in `src/client/toldOnce.ts`; `HomeClient.first`, `DigClient.first`, `HighClient.waits`; `tests/homeFirst.test.ts`). Where tips are off nobody waits.
@@ -12,7 +12,19 @@ From `next-update-4` (a61131a3): `mayors-house` (b8fc4f94), then `high-street` (
   passed, 1 skipped, none failed; the live tests (28); the cross-browser test, 10 of 10 in Chromium and WebKit, two for Firefox's engine skipped. In
   browsers, all at the first go: the house's two specs, the High Street's, the dig's four and the two together, 26 tests in Chromium and 26 in WebKit;
   `step-inside`, `inside`, `mates-inside` and `mates-toys` in Chromium.
-- **What waits**: the full round, and the owner's word on whether furnishing by thumb is fun.
+- **The full round** (81fb1686 against 993a78f8's game code, all on the iMac, 28 December; nothing in the game had to change):
+  - Six balance cities (two seeds, three mayors, 12 years) are the same key by key but for the save's version. Challenge weeks 0 to 55 are all won and
+    56 of 56 runs replay the same; so do 72 careless runs of weeks 40 to 63. 91 old saves play on to the same hashes.
+  - Chromium: 174 files, 574 tests, and the six playthroughs, 16 tests, all at the first go. WebKit: 57 files, 223 passed, 8 skipped, and the five failures
+    known from before (`menu-settings` 3, `menu-tidy` 1, `owner-phone` 1), the same five on 993a78f8. Two browsers joined directly, in WebKit: 7 of 7 (one counted above).
+    The mayor's house's own two files, last: 6 of 6 in each engine.
+  - First download 1,656 KB before the menu (it was 1,637), kept offline 2,660 KB in 138 files (2,436 in 118): mostly the furniture and the furnishing.
+  - Big city (105,000 residents): 0.70 ms a tick, as before (0.69).
+  - Pictures, on a phone's screen: WebKit keeps 60 a second everywhere. Chromium uncapped: the High Street on foot in its middle (32 people) 2.8 ms a
+    picture, the same street before 2.5; by the dog 3.1 (2.6); from the map with 54 people 2.0 to 2.1 (1.9 to 2.0); a full room of the mayor's 2.0, as a
+    home; by a pit, in a town that has a High Street too, 3.2 to 3.3 (2.9 to 3.2).
+- **What waits**: a real phone, and the owner's word on whether furnishing by thumb is fun. If the furnishing changes: `mayors-house`, `mayors-furnish` and
+  `house-on-high` in both engines, `tests/home*.test.ts`, `tests/houseOnHigh.test.ts`, and the cross-browser test if a rule of the city's moves.
 
 ## The High Street (branch `high-street`, 28 December 2026): done, and tested through the page in Chromium and WebKit; a real phone is still to come
 On `next-update-4` (a61131a3), for the update after the mayor's house (docs/plans/high-street.md, with what a closed street does to a town):

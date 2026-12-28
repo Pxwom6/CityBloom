@@ -114,15 +114,20 @@ test.describe('by touch', () => {
   });
 });
 
-/** Two quick taps of a finger on a button. (Sent as they come: a page that is waited for after each sees them far apart.) */
+/**
+ * Two quick taps of a finger on a button. (Sent as they come: a page that is waited for after each sees them far apart.) In
+ * WebKit `touches` makes its fingers up, and of a made-up one no browser makes a click: there the engine's own tap does it.
+ */
 async function doubleTap(page: Page): Promise<(at: Locator) => Promise<void>> {
-  const send = await touches(page);
+  const chromium = page.context().browser()?.browserType().name() === 'chromium';
+  const send = chromium ? await touches(page) : null;
   return async (at) => {
     const b = (await at.boundingBox())!;
     const finger = { id: 1, x: b.x + b.width / 2, y: b.y + b.height / 2 };
     const sent: Promise<unknown>[] = [];
     for (let k = 0; k < 2; k++) {
-      sent.push(send('touchStart', [finger]), send('touchEnd', []));
+      if (send) sent.push(send('touchStart', [finger]), send('touchEnd', []));
+      else sent.push(page.touchscreen.tap(finger.x, finger.y));
       await new Promise((next) => setTimeout(next, 150));
     }
     await Promise.all(sent);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SKY, clearest, standsRound } from '../src/client/clearView';
+import { SKY, alongStreet, besideCard, clearest, standsRound } from '../src/client/clearView';
 import { poseFor, skyReady } from '../src/client/paperPicture';
 import { partyNow } from '../src/client/paper';
 import type { ClientWorld } from '../src/client/world';
@@ -32,6 +32,33 @@ describe('where to stand to see something', () => {
       yaw: 0.4,
       tilt: 0,
     });
+  });
+
+  it('down a street, from the end nearest to how one looks already, and never through what stands on it', () => {
+    // A street from west to east, with a tower at every 26 m on both sides of it.
+    const row = [-91, -65, -39, -13, 13, 39, 65, 91];
+    const w = world(row.flatMap((x) => [-22, 22].map((z) => ({ x, z }))));
+    for (let k = 0; k < 16; k++) {
+      const yaw = (k * Math.PI) / 8 - 0.05;
+      const pose = alongStreet(w, HERE, { x: 1, z: 0 }, 110, yaw);
+      const [x, z] = [Math.sin(pose.yaw), Math.cos(pose.yaw)];
+      // The camera stands off over the street itself, low, and at the end one would have thought of.
+      expect(Math.abs(z) * 100).toBeLessThan(48);
+      expect(pose.tilt).toBeLessThan(0.3);
+      if (Math.abs(Math.sin(yaw)) > 0.2) expect(Math.sign(x)).toBe(Math.sign(Math.sin(yaw)));
+    }
+    // With nothing built there it is a little off the line, so that what stands on it isn't in one row.
+    const free = alongStreet(world([]), HERE, { x: 1, z: 0 }, 110, 1.2);
+    expect(Math.abs(Math.cos(free.yaw))).toBeCloseTo(Math.sin(0.3), 5);
+  });
+
+  it('beside a card: what is looked at is in the middle of what that leaves', () => {
+    const pose = { x: 10, z: 20, distance: 100, yaw: 0.8, tilt: 0.1 };
+    const to = besideCard(pose, 0.4, 45, 2);
+    // (Two fifths of the picture, halved, to the right: the camera goes that way, so the house goes to the left.)
+    const right = (to.x - pose.x) * Math.cos(pose.yaw) - (to.z - pose.z) * Math.sin(pose.yaw);
+    expect(right).toBeCloseTo((2 * Math.tan(Math.PI / 8) * 100 * 2 * 0.4) / 2, 6);
+    expect(besideCard(pose, 0, 45, 2)).toEqual(pose);
   });
 
   it('is another when a tower is (Watch showed a tower, not the match)', () => {

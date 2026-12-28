@@ -109,7 +109,8 @@ const HANGS = { from: 1.7, to: 3.4, aside: 1.2, short: 0.9 };
 
 /**
  * For what stands along a street with a roof over it, an awning or a parasol: with the camera under one, all the upper half
- * of the picture would be cloth. Nearly as far as the player it fades there, in the same dots.
+ * of the picture would be cloth. Nearly as far as the player it fades there, in the same dots. (Not what is marked
+ * `aWhole`: of a lamp post there was a stump left, and a light with nothing under it.)
  */
 export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
   // (Its key as it was: three.js takes it from the function that is about to be another.)
@@ -118,7 +119,10 @@ export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
     before.call(m, s, r);
     Object.assign(s.uniforms, cut);
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vHangs;')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float aWhole;\nvarying vec3 vHangs;\nflat varying float vStays;',
+      )
       .replace(
         '#include <project_vertex>',
         `#include <project_vertex>
@@ -126,7 +130,8 @@ export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
         #ifdef USE_INSTANCING
           hangs = instanceMatrix * hangs;
         #endif
-        vHangs = (modelMatrix * hangs).xyz;`,
+        vHangs = (modelMatrix * hangs).xyz;
+        vStays = aWhole;`,
       );
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -135,13 +140,14 @@ export function seeUnder<M extends MeshLambertMaterial>(m: M): M {
         uniform vec3 uWho;
         uniform float uOver;
         varying vec3 vHangs;
+        flat varying float vStays;
         ${DOTS}`,
       )
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
         float hangsAt = vHangs.y - uWho.y;
-        if (uOver > 0.5 && hangsAt > ${HANGS.from.toFixed(1)} && hangsAt < ${HANGS.to.toFixed(1)}) {
+        if (uOver > 0.5 && vStays < 0.5 && hangsAt > ${HANGS.from.toFixed(1)} && hangsAt < ${HANGS.to.toFixed(1)}) {
           vec2 way = uWho.xz - cameraPosition.xz;
           float far = max(length(way), 0.01);
           vec2 q = vHangs.xz - cameraPosition.xz;

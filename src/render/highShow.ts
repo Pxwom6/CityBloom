@@ -15,6 +15,10 @@ export const HIGH_PART = new Later('high', () => import('../late/high'));
 export class HighShow {
   readonly group = new Group();
   effects: HighEffects | null = null;
+  /** A step has just been paid for, and comes up before somebody's eyes (`HighEffects.pays`); kept until its part is here. */
+  pays: HighEffects['pays'] = null;
+  onPop: HighEffects['onPop'] = null;
+  onUp: HighEffects['onUp'] = null;
   private quality: Quality = 'high';
 
   constructor(
@@ -36,6 +40,10 @@ export class HighShow {
         this.quality,
       );
       this.group.add(this.effects.group);
+    }
+    if (this.pays) {
+      Object.assign(this.effects, { pays: this.pays, onPop: this.onPop, onUp: this.onUp });
+      this.pays = null;
     }
     this.effects.update(f);
   }

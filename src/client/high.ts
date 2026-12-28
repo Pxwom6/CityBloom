@@ -20,6 +20,9 @@ const TOLD = 'citybloom.high';
 /** On the map: one that would do, the one somebody points at, and the road that is too narrow. (Told apart without red or green.) */
 const LIT = { would: new Color('#17a78c'), this: new Color('#ffc93c'), narrow: new Color('#e8602c') };
 
+/** How far off one stands to see so long a street (m). */
+const nearTo = (long: number): number => Math.min(150, Math.max(70, long * 0.62));
+
 export class HighClient {
   /** The player is looking for one: a road's card says whether it would do. */
   looking = false;
@@ -27,6 +30,10 @@ export class HighClient {
   waits: () => boolean = () => false;
   /** What is lit up on the map now, for the test API. */
   lit: { would: number[]; here: number[]; narrow: number | null } | null = null;
+  /** What has just been paid for is all up, and the player may look at it, or keep a picture. */
+  moment: { step: number; name: string } | null = null;
+  /** The step the player has pressed the button for. */
+  private mine = 0;
   private best: HighChoice | null = null;
   private due = 0;
   private asking = false;
@@ -61,11 +68,13 @@ export class HighClient {
         this.best = null;
       }
       if (was >= 0 && step > was && !game.readOnly) this.tell(step);
+      else this.moment = null;
       // (The road that was picked out in blue is the High Street now, and shown as it is.)
       const { selected } = game;
       if (selected?.kind === 'road')
         queueMicrotask(() => game.selected === selected && game.select(selected));
     }
+    if (this.moment && game.selected) this.moment = null;
     // (Whoever looked at something else since, or at nothing, isn't looking for one any more.)
     if (this.looking && game.selected?.kind !== 'road') this.looking = false;
     if (step || this.told || this.asking || game.readOnly || !this.open || stats.tick < this.due) return;
@@ -86,14 +95,67 @@ export class HighClient {
       .finally(() => (this.asking = false));
   }
 
-  /** A step has been paid for, by this player or a friend. */
+  /**
+   * A step has been paid for, by this player or a friend. It comes up out of the street, one thing after another; for
+   * whoever paid, their card folds away and the view goes down to it.
+   */
   private tell(step: number): void {
     const { game } = this;
+    const { high: show, controller } = game.renderer;
+    const mine = this.mine === step && !game.street;
+    this.mine = 0;
+    this.moment = null;
+    // (Before the next picture is drawn, or all of it would be there for a moment.)
+    const pays =
+      game.lessMotion || game.street ? null : { step, eye: null as { x: number; z: number } | null };
+    show.pays = pays;
     void HIGH_PART.load().then((part) => {
       const at = this.middle();
       if (!at) return;
-      game.notice('high', part.STEP_WORDS[step - 1]!.done(at.name), 'ok', at);
+      const words = part.STEP_WORDS[step - 1]!.done(at.name);
+      game.notice('high', words, 'ok', at, !mine);
+      if (!mine) return;
+      const { net, netState } = game.world;
+      const long = [...netState.segments.values()].reduce(
+        (n, s) => n + (s.high ? net.curve(s.id).length : 0),
+        0,
+      );
+      const c = net.curve(at.seg);
+      const view = part.alongStreet(
+        game.world,
+        at,
+        c.tangentAt(c.length / 2),
+        nearTo(long),
+        controller.goal.yaw,
+      );
+      const up = () => {
+        this.moment = { step, name: at.name };
+        game.audio?.play('good');
+        game.notify();
+      };
+      game.select(null);
+      controller.setPose(view, false);
+      if (!pays) return up();
+      const off = Math.cos(controller.pitchFor(view)) * view.distance;
+      pays.eye = { x: view.x + Math.sin(view.yaw) * off, z: view.z + Math.cos(view.yaw) * off };
+      show.onPop = (n) => void game.audio?.playThis('high-pop', part.pop(n));
+      show.onUp = up;
+      if (show.effects) Object.assign(show.effects, { onPop: show.onPop, onUp: show.onUp });
     });
+  }
+
+  /** The button has been pressed for this step (or, 0, the city wouldn't have it). */
+  paying(step: number): void {
+    this.mine = step;
+  }
+
+  /** Enough looked at: on to a picture of it, to its card with what comes next, or just on. */
+  seen(to: 'picture' | 'card' | null): void {
+    const own = this.middle();
+    this.moment = null;
+    if (to === 'picture') this.game.enterPhoto();
+    else if (to === 'card' && own) this.game.select({ kind: 'road', id: own.seg }, own);
+    else this.game.notify();
   }
 
   private ask(seg?: number): Promise<HighChoices | null> {
@@ -132,15 +194,6 @@ export class HighClient {
     const best = r.others[0];
     if (best) this.go(best);
     else game.toast(part.HIGH_WORDS.none, 'info', 6000);
-  }
-
-  /** A step has just been paid for: near enough to see it, the card left where it is. */
-  closer(): void {
-    const own = this.middle();
-    if (!own) return;
-    const { controller } = this.game.renderer;
-    const { distance, yaw, tilt } = controller.goal;
-    controller.setPose({ x: own.x, z: own.z, distance: Math.min(distance, 170), yaw, tilt }, false);
   }
 
   /** To one that would do: its card says the rest. */

@@ -1,5 +1,5 @@
-import { PerspectiveCamera, type InstancedMesh } from 'three';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { PerspectiveCamera, type InstancedMesh, type Mesh } from 'three';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClientWorld } from '../src/client/world';
 import { HIGH_STEPS } from '../src/data/highStreet';
 import { STEP_WORDS } from '../src/data/highWords';
@@ -201,6 +201,80 @@ describe('the High Street as it is drawn', () => {
       expect(fx.stats.people > 0).toBe(step >= 2);
       expect(fx.listeners > 0).toBe(step >= 4);
     }
+  });
+
+  it('a step that has just been paid for comes up out of the street, one thing after another, and then stands', () => {
+    for (let step = 1; step <= HIGH_STEPS; step++) {
+      const { fx, frame, camera } = show(step);
+      const notes: number[] = [];
+      const up = vi.fn();
+      Object.assign(fx, { pays: { step, eye: null }, onPop: (n: number) => notes.push(n), onUp: up });
+      frame(0.1);
+      const plan = fx.plan!;
+      const news = [plan.poles, plan.tables, plan.stalls, [plan.busker!], [plan.clock!]][step - 1]!;
+      const far = (o: { x: number; z: number }) =>
+        Math.hypot(o.x - camera.position.x, o.z - camera.position.z);
+      const [first, last] = [...news]
+        .sort((a, b) => far(a) - far(b))
+        .filter((_, i, l) => !i || i === l.length - 1);
+      // Nothing of it is to be seen yet, and all of it is laid out: marked for the shader that keeps it under.
+      expect(fx.rise.step).toBe(step);
+      expect(news.every((o) => fx.rise.hides(o))).toBe(true);
+      expect(fx.rise.under(first!)).toBeGreaterThan(5);
+      const marks = (fx.group.getObjectByName('high-strings') as Mesh).geometry.getAttribute('aNew');
+      expect([...marks.array].some((v) => v === 1)).toBe(true);
+      expect([...marks.array].every((v) => v === 1)).toBe(step === 1);
+      if (step === 2) expect(fx.fountainUp).toBe(false);
+      if (step === 4)
+        expect(fx.group.getObjectByName('high-dog')!.position.y).toBeLessThan(plan.busker!.y - 5);
+      if (step === 5)
+        expect(fx.group.getObjectByName('high-clock')!.position.y).toBeLessThan(plan.clock!.y - 15);
+      // The near end is there before the far one.
+      if (last && far(last) - far(first!) > 40) {
+        while (fx.rise.hides(first!)) frame(0.05);
+        expect(fx.rise.hides(last)).toBe(true);
+      }
+      expect(up).not.toHaveBeenCalled();
+      frame(4);
+      expect(up.mock.calls).toEqual([[step]]);
+      expect(notes).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      expect(fx.rise.step).toBe(0);
+      expect(news.map((o) => fx.rise.under(o))).toEqual(news.map(() => 0));
+      if (step >= 2) expect(fx.fountainUp).toBe(true);
+      if (step === 5) expect(fx.group.getObjectByName('high-clock')!.position.y).toBe(plan.clock!.y);
+    }
+  });
+
+  it('comes up before nobody who only opens the city, and is there at once where no movement is wanted', () => {
+    const { fx, frame } = show(3);
+    frame(0.1);
+    expect(fx.rise.step).toBe(0);
+    expect((fx.group.getObjectByName('high-strings') as Mesh).geometry.getAttribute('aNew')).toBeUndefined();
+    const calm = show(3);
+    const up = vi.fn();
+    Object.assign(calm.fx, { pays: { step: 3, eye: null }, onUp: up });
+    (calm.fx as unknown as { parts: { calm: { rest: boolean } } }).parts.calm.rest = true;
+    calm.frame(0.1);
+    expect(calm.fx.rise.step).toBe(0);
+    expect(up.mock.calls).toEqual([[3]]);
+  });
+
+  it('its lamp posts never fade before the camera, as its awnings do', () => {
+    const { fx, frame } = show(3);
+    frame(0.1);
+    const g = (fx.group.getObjectByName('high-strings') as Mesh).geometry;
+    const [at, whole] = [g.getAttribute('position'), g.getAttribute('aWhole')];
+    const near = (list: readonly { x: number; z: number }[], i: number, r: number) =>
+      list.some((o) => Math.hypot(o.x - at.getX(i), o.z - at.getZ(i)) < r);
+    let [posts, cloth] = [0, 0];
+    for (let i = 0; i < at.count; i++) {
+      if (whole.getX(i)) {
+        expect(near(fx.plan!.poles, i, 1.6)).toBe(true);
+        posts++;
+      } else if (near(fx.plan!.stalls, i, 1.2)) cloth++;
+    }
+    expect(posts).toBeGreaterThan(100);
+    expect(cloth).toBeGreaterThan(100);
   });
 
   it('makes way for an engine, and is itself again when it has gone by', () => {

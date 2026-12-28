@@ -116,3 +116,22 @@
   align-self: flex-start;
   min-height: max(24px, 1.6rem);
 }
+/* A step has come up: what it is, a picture of it, and what comes next. */
+.high-card {
+  width: min(24rem, calc(100vw - 2rem));
+}
+.high-card p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  line-height: 1.35;
+}
+.high-card p svg {
+  flex: none;
+}
+#ui .high-card .btn.primary {
+  border-color: #147a65;
+  background: #147a65;
+  color: #fff;
+}

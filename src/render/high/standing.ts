@@ -16,6 +16,10 @@ export interface Thing {
   far: readonly [number, number];
   /** How many times further than the others it keeps its near shape (1). */
   keeps?: number;
+  /** It has just been paid for, and comes up out of the street (`rise.ts`). */
+  fresh?: boolean;
+  /** It never fades before the camera (`seeUnder`): a post. */
+  whole?: boolean;
 }
 
 /** What `Merger.build` makes. */
@@ -45,6 +49,16 @@ export class Standing {
     const most = things.reduce((n, t) => n + Math.max(t.near[1], t.far[1]), 0);
     this.index = new BufferAttribute(new Uint32Array(most), 1);
     geometry.setIndex(this.index);
+    for (const [name, is] of [
+      ['aNew', 'fresh'],
+      ['aWhole', 'whole'],
+    ] as const) {
+      if (!things.some((t) => t[is])) continue;
+      const marks = new Uint8Array(geometry.getAttribute('position').count);
+      for (const t of things)
+        if (t[is]) for (const [from, many] of [t.near, t.far]) marks.fill(1, from, from + many);
+      geometry.setAttribute(name, new BufferAttribute(marks, 1));
+    }
     this.how = new Uint8Array(things.length).fill(FAR);
     this.away = new Uint8Array(things.length);
     this.mesh = new Mesh(geometry, material);

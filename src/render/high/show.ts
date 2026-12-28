@@ -39,6 +39,7 @@ import {
   type Piece,
   type Turned,
 } from './plan';
+import { Rise, RISE } from './rise';
 import { Standing, type Thing } from './standing';
 import * as thin from './thin';
 
@@ -82,6 +83,8 @@ const PACE = 1.4 * VEHICLE_SPEED_SCALE * 0.5;
 const LAMP = { near: 4.2, low: 0.32, lasts: 9 };
 /** How much of their own colour the things on the stalls shine by: under an awning it is dark at noon. */
 const SHINES = 0.35;
+/** Notes to a step that comes up. */
+const POPS = 10;
 /** Noon, in hours: how long whatever comes out is out. */
 export const NOON = { from: 12, lasts: 1.6 };
 
@@ -135,6 +138,13 @@ export class HighEffects {
   readonly feet: { x: number; z: number }[] = [];
   /** A lantern came on over somebody's head: which one, of how many. */
   onLamp: ((i: number, of: number) => void) | null = null;
+  /** The step that has just been paid for, if it is to come up before somebody's eyes: from the end nearer to `eye`. */
+  pays: { step: number; eye: { x: number; z: number } | null } | null = null;
+  /** The next of its things is up: which note of how many. And all of them are. */
+  onPop: ((n: number, of: number) => void) | null = null;
+  onUp: ((step: number) => void) | null = null;
+  readonly rise = new Rise();
+  private pops = 0;
   /** How many listen to the dog, players among them. */
   listeners = 0;
   /** Seats kept for the players, by table and seat (`2 * table + seat`), and those that somebody of the town sits in. */
@@ -199,6 +209,7 @@ export class HighEffects {
     this.quality = quality;
     // (Tables that hop aside are painted with the other one, and their parasols are over the camera as well.)
     for (const m of [this.paint.mat, this.tints]) seeUnder(m);
+    this.rise.lift(this.paint.mat);
     this.group.name = 'high-street';
     this.group.add(this.crowd.group, this.pools.mesh, this.bulbs.mesh, this.lanterns.mesh);
   }
@@ -223,9 +234,10 @@ export class HighEffects {
     const t0 = performance.now();
     const dt = Math.max(0, Math.min(0.1, f.time - this.last));
     this.last = f.time;
-    this.raise();
-    const { plan } = this;
+    this.raise(f);
+    const { plan, rise } = this;
     if (!plan) return;
+    if (rise.step) this.comesUp(dt);
     f.camera.getWorldDirection(this.eye).multiplyScalar(f.distance).add(f.camera.position);
     const mid = plan.fountain ?? plan.poles[plan.poles.length >> 1] ?? plan.pieces[0]!.curve.pointAt(0);
     const away = Math.hypot(this.eye.x - mid.x, this.eye.z - mid.z);
@@ -254,7 +266,8 @@ export class HighEffects {
     const { standing } = this;
     if (standing) {
       if (this.which.doors >= 0) standing.gone(this.which.doors, noon !== null && small);
-      standing.mesh.castShadow = f.distance < 500;
+      // (Its shadow knows nothing of a thing that is on its way up.)
+      standing.mesh.castShadow = f.distance < 500 && !rise.step;
       standing.seen(f.camera.position, LOOKS[this.quality].near);
       this.stats.triangles = standing.triangles;
     }
@@ -268,8 +281,23 @@ export class HighEffects {
     this.stats.ms = this.stats.ms * 0.9 + (performance.now() - t0) * 0.1;
   }
 
+  /** What was paid for is on its way up: the dog and the clock with all the rest. */
+  private comesUp(dt: number): void {
+    const { rise, plan, dog, clock } = this;
+    const { step } = rise;
+    const done = rise.later(dt);
+    if (dog && plan!.busker)
+      dog.group.position.y = plan!.busker.y - (step === 4 ? rise.under(plan!.busker) : 0);
+    if (clock && plan!.clock)
+      clock.group.position.y = plan!.clock.y - (step === 5 ? rise.under(plan!.clock) : 0);
+    this.bulbs.mesh.visible = done || step > 1;
+    const n = Math.ceil(rise.share * POPS);
+    if (n > this.pops) this.onPop?.((this.pops = n), POPS);
+    if (done) this.onUp?.(step);
+  }
+
   /** Is it as it was laid out? If not, lay it out again. */
-  private raise(): void {
+  private raise(f: LifeFrame): void {
     const { world } = this;
     const step = world.stats.highStreet ?? 0;
     const shut = world.closedToCars();
@@ -283,6 +311,11 @@ export class HighEffects {
     if (key === this.key) return;
     this.key = key;
     this.takeDown();
+    const pays = this.pays?.step === step ? this.pays : null;
+    this.pays = null;
+    this.pops = 0;
+    this.rise.stop();
+    this.bulbs.mesh.visible = true;
     const pieces = step ? piecesOf(world, this.parts.trims) : [];
     if (!pieces.length) return;
     const plan = planHigh(world, pieces, step);
@@ -294,11 +327,24 @@ export class HighEffects {
     this.thing = CLOCK_THINGS[seed % CLOCK_THINGS.length]!;
     this.lines = pieces.map((p) => new StreetLine(world, p));
 
+    // (With no movement wanted it is all there at once.)
+    if (pays && this.parts.calm.rest) this.onUp?.(step);
+    else if (pays) {
+      const ends = pieces.flatMap((p) => [p.curve.pointAt(p.from), p.curve.pointAt(p.to)]);
+      const eye = pays.eye ?? f.camera.position;
+      ends.sort((a, b) => Math.hypot(a.x - eye.x, a.z - eye.z) - Math.hypot(b.x - eye.x, b.z - eye.z));
+      this.rise.begin(step, ends[0]!, ends.at(-1)!, step === 5 ? RISE.clock : RISE.deep);
+    }
     const things = new Laid();
+    // (What comes with this step: marked as it is laid out.)
+    const now = (of: number) => (things.fresh = this.rise.step === of);
+    now(1);
     // The strings and what holds them up: there whether cars drive under them or not. The clock, too.
     const h = Math.round(plan.poles[0]!.h * 10) / 10;
     const [pole, poleThin] = [models.lanternPole(h), thin.pole(h)];
+    things.whole = true;
     for (const p of plan.poles) things.put(pole, poleThin, p, p.yaw);
+    things.whole = false;
     const glows: Glow[] = [];
     for (const r of plan.ropes) {
       things.rope([r.a, ...alongRope(r, 0.62), r.b]);
@@ -308,6 +354,7 @@ export class HighEffects {
     for (const b of plan.benches) things.put(bench, benchThin, b, b.yaw);
     const which = (this.which = nothing());
     if (plan.clock) {
+      now(5);
       const { half, yaw } = plan.clock;
       const [up, floor] = [models.CLOCK.face, models.CLOCK.floor + 0.02];
       things.put(models.clockTower(half), thin.clock(half), plan.clock, yaw, up, KEEPS.clock);
@@ -318,23 +365,30 @@ export class HighEffects {
 
     // What a street without cars has.
     if (this.shut) {
+      now(2);
       const [tub, tubThin] = [models.tub(), thin.tub()];
       for (const t of plan.tubs) things.put(tub, tubThin, t, t.yaw);
       const made = new Map<string, Made>();
       const wares = (kind: StallKind) => made.get(kind) ?? made.set(kind, goods(kind)).get(kind)!;
+      now(3);
       for (const s of plan.stalls) {
         const awning = BRIGHT[s.colour]!;
         things.put(stall(s.kind, awning, thin.HEAP[s.kind]), thin.stall(s.kind, awning), s, s.yaw);
         things.put(wares(s.kind), null, s, s.yaw, 1, KEEPS.goods, 1);
       }
+      now(4);
       if (plan.busker) things.put(models.buskerBox(), thin.buskerBox(), plan.busker, plan.busker.yaw);
+      now(2);
       const shades = models.SHADES.map((_, i) => [models.table(i), thin.table(i)] as const);
       which.tables = plan.tables.map((t) => things.put(...shades[t.shade]!, t, t.yaw, 1, KEEPS.tables));
       this.tables = new Many(models.tableGeometry(), this.tints, plan.tables.length, 'high-tables');
       this.group.add(this.tables.mesh);
       this.aside = new Float32Array(plan.tables.length).fill(-1);
+      // (The fountain and the bollards have a way of their own to come up.)
+      things.fresh = false;
       if (plan.fountain) {
         const { fountain } = plan;
+        if (this.rise.step === 2) this.sunk = 1;
         const made = models.fountain();
         which.lid = things.put(models.plate(), models.plate(), fountain, fountain.yaw);
         which.fountain = things.put(made, thin.fountain(), fountain, 0);
@@ -356,6 +410,7 @@ export class HighEffects {
       }
     }
     if (step >= HIGH.closed && plan.bollards.length) {
+      things.fresh = false;
       const [post, postThin] = [models.bollard(), thin.bollard()];
       which.posts = plan.bollards.map((b) => things.put(post, postThin, b, 0));
       this.posts = new Many(models.plain(post), this.tints, plan.bollards.length, 'high-bollards');
@@ -439,12 +494,17 @@ export class HighEffects {
       } else {
         this.lampFor[i] = 0;
         // From above they come on one after another, from one end of it to the other.
-        want = night > 0.05 + 0.5 * (i / n) ? 1 : 0;
+        want = night > 0.05 + 0.5 * (i / n) && !this.unborn(1, plan.poles[i]!.lantern) ? 1 : 0;
       }
       const on = this.lampOn[i]!;
       this.lampOn[i] = on + (want - on) * Math.min(1, dt * (want > on ? 9 : 1.6));
     }
     this.lanterns.update(this.lampOn, night, f.pxPerMetre);
+  }
+
+  /** Is it of the step that comes up now, and not up yet? */
+  private unborn(step: number, o: { x: number; z: number }): boolean {
+    return this.rise.step === step && this.rise.hides(o);
   }
 
   /** Where on it something drives, or is about to turn in. */
@@ -504,7 +564,7 @@ export class HighEffects {
     }
     if (this.posts) {
       for (const [i, b] of plan.bollards.entries()) {
-        const now = ease(this.down[i]!, !this.shut || near(b, WAY.bollard) ? 1 : 0, 2.6);
+        const now = ease(this.down[i]!, !this.shut || near(b, WAY.bollard) || this.unborn(2, b) ? 1 : 0, 2.6);
         this.down[i] = now;
         this.standing?.gone(this.which.posts[i]!, now > 0);
         // (Right down, it is under the street.)
@@ -514,7 +574,11 @@ export class HighEffects {
     }
     if (plan.busker) this.parted = ease(this.parted, near(plan.busker, WAY.ring) ? 1 : 0, 1.8);
     if (this.basin && plan.fountain) {
-      this.sunk = ease(this.sunk, near(plan.fountain, WAY.fountain) ? 1 : 0, 1.5);
+      this.sunk = ease(
+        this.sunk,
+        near(plan.fountain, WAY.fountain) || this.unborn(2, plan.fountain) ? 1 : 0,
+        1.5,
+      );
       const k = this.sunk * this.sunk * (3 - 2 * this.sunk);
       this.basin.group.position.y = plan.fountain.y - k * 1.95;
       this.basin.body.visible = this.sunk > 0 && this.sunk < 1;
@@ -570,6 +634,7 @@ export class HighEffects {
       const gone = smooth(0, 1, this.parted);
       for (let i = 0; i < want && left > 0; i++) {
         const p = plan.ring[i]!;
+        if (this.unborn(4, p)) continue;
         // (Nobody stands in a player.)
         if (this.feet.some((w) => Math.hypot(w.x - p.x, w.z - p.z) < 0.8)) continue;
         left--;
@@ -589,6 +654,7 @@ export class HighEffects {
       for (const i of order.stalls) {
         if (this.served.has(i) || left <= 0) continue;
         const s = plan.stalls[i]!;
+        if (this.unborn(3, s)) continue;
         left--;
         const sway = still ? 0 : Math.sin(f.time * 0.5 + i * 2) * 0.3;
         this.person(WHO.sells + i, s.x + Math.sin(s.yaw) * 0.25, s.y, s.z + Math.cos(s.yaw) * 0.25, s.yaw + Math.PI / 2 + sway, SHIRTS[6]!); // prettier-ignore
@@ -599,6 +665,7 @@ export class HighEffects {
     for (const i of order.tables) {
       if (isFree(i)) continue;
       const t = plan.tables[i]!;
+      if (this.unborn(2, t)) continue;
       for (const [k, c] of t.seats.entries()) {
         const n = i * 2 + k;
         if (left <= 0 || this.taken.has(n) || hash2(n, 1, 61) > here * 0.72) continue;
@@ -630,6 +697,7 @@ export class HighEffects {
       }
       if (!near) w.dodge = 0;
       this.lines[w.piece]!.place(tmp.s, v, at);
+      if (this.unborn(2, at)) continue;
       if (closeBy.on && Math.hypot(at.x - this.eye.x, at.z - this.eye.z) > AWAY) continue;
       left--;
       const bob = tmp.walking && !still ? Math.abs(Math.sin(f.tick * 1.17 + w.own * 50)) * 0.05 : 0;
@@ -715,6 +783,10 @@ export function stepAside(v: number, at: number, way: number, half: number): num
 /** Everything that stands still, laid out one after another: each as it is from close to, and thin. */
 class Laid {
   readonly list: Thing[] = [];
+  /** What is laid out now has just been paid for. */
+  fresh = false;
+  /** And never fades before the camera. */
+  whole = false;
   private readonly all = new Merger();
 
   /** `up`: how high the middle of it is. Without a thin shape it isn't there from far off. Returns its number. */
@@ -746,8 +818,16 @@ class Laid {
     this.listed(line[line.length >> 1]!, from, mid, KEEPS.strings);
   }
   private listed(o: { x: number; y: number; z: number }, from: number, mid: number, keeps: number): number {
-    const { x, y, z } = o;
-    this.list.push({ x, y, z, near: [from, mid - from], far: [mid, this.all.corners - mid], keeps });
+    const [{ x, y, z }, { fresh, whole }] = [o, this];
+    this.list.push({
+      x,
+      y,
+      z,
+      near: [from, mid - from],
+      far: [mid, this.all.corners - mid],
+      keeps,
+      ...{ fresh, whole },
+    });
     return this.list.length - 1;
   }
   build(): BufferGeometry {

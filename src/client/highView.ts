@@ -12,6 +12,9 @@ export interface HighView {
   /** Somebody looks for one: what is lit up on the map. */
   looking: boolean;
   lit: { would: number[]; here: number[]; narrow: number | null } | null;
+  /** The step whose card says it is up (`HighClient.moment`), and the one that is on its way up now (0: none). */
+  moment: number | null;
+  rising: number;
   /** What is drawn of it, once its part is here. */
   drawn: {
     shut: boolean;
@@ -51,6 +54,8 @@ export function highView(game: Game): HighView {
     middle: high.middle(),
     looking: high.looking,
     lit: high.lit,
+    moment: high.moment?.step ?? null,
+    rising: e?.rise.step ?? 0,
     drawn: e?.plan
       ? {
           shut: e.shut,

@@ -149,10 +149,10 @@ function Step({ game, step, seg }: { game: Game; step: number; seg?: number }) {
         disabled={order.busy || short || game.readOnly}
         onClick={() =>
           order.send(async () => {
+            game.high.paying(step);
             const r = await game.order({ type: 'highStreet', step, ...(seg === undefined ? {} : { seg }) });
-            if (!r.ok) return;
-            game.audio?.play('place');
-            game.high.closer();
+            if (r.ok) game.audio?.play('place');
+            else game.high.paying(0);
           })
         }
       >
@@ -161,6 +161,38 @@ function Step({ game, step, seg }: { game: Game; step: number; seg?: number }) {
       </button>
       {short && <p class="sub">The city has {formatMoney(treasury)}.</p>}
     </>
+  );
+}
+
+/** A step has come up before the player's eyes: what it is, a picture of it to show somebody, and what comes next. */
+export function HighCard() {
+  const game = useGameUpdates(400);
+  const { high } = game;
+  const { moment } = high;
+  if (!moment || game.inMenu() || game.street || game.seat || game.photo) return null;
+  const { step, name } = moment;
+  const Icon = STEP_ICONS[step - 1]!;
+  return (
+    <div class="battle-bar high-card panel" data-testid="high-card" data-step={step}>
+      <p role="status">
+        <Icon width={26} height={26} />
+        <strong>{STEP_WORDS[step - 1]!.done(name)}</strong>
+      </p>
+      <div class="battle-actions">
+        <button class="btn primary" data-testid="high-picture" onClick={() => high.seen('picture')}>
+          Take a picture
+        </button>
+        {STEP_WORDS[step] ? (
+          <button class="btn" data-testid="high-next" onClick={() => high.seen('card')}>
+            What’s next?
+          </button>
+        ) : (
+          <button class="btn" data-testid="high-next" onClick={() => high.seen(null)}>
+            Good
+          </button>
+        )}
+      </div>
+    </div>
   );
 }
 

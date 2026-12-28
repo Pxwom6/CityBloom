@@ -111,7 +111,14 @@ test.describe('by a finger', () => {
     }).toPass();
     await it.scrollIntoViewIfNeeded();
     await it.tap();
-    await expect(page.getByTestId('high-section')).toBeVisible();
+    const card = page.getByTestId('high-section');
+    await expect(card).toBeVisible();
+    const again = async () => {
+      await page.getByTestId('tool-build').tap();
+      await it.scrollIntoViewIfNeeded();
+      await it.tap();
+      await expect(card).toBeVisible();
+    };
     for (let k = 1; k <= 5; k++) {
       const order = page.getByTestId('high-order');
       await order.scrollIntoViewIfNeeded();
@@ -119,8 +126,25 @@ test.describe('by a finger', () => {
       await expect.poll(async () => (await high(page)).step).toBe(k);
       // Cars leave it with the second.
       expect((await high(page)).shut.length > 0).toBe(k >= 2);
+      // It comes up with nothing over it; and once it is all there, a small card says so.
+      await expect(card).toBeHidden();
+      const up = page.getByTestId('high-card');
+      await expect(up).toHaveAttribute('data-step', String(k), { timeout: 60_000 });
+      expect(await high(page)).toMatchObject({ moment: k, rising: 0 });
+      if (k === 3) {
+        // A picture of it is a press away, from where one stands.
+        await page.getByTestId('high-picture').tap();
+        await expect(page.getByTestId('photo-panel')).toBeVisible();
+        await page.getByTestId('photo-exit').tap();
+        await expect(page.getByTestId('photo-panel')).toBeHidden();
+        await again();
+        continue;
+      }
+      await page.getByTestId('high-next').tap();
+      await expect(up).toBeHidden();
       if (k < 5) await expect(order).toBeEnabled();
     }
+    await again();
     await drawn(page);
     const { drawn: d, segs, shut } = await high(page);
     expect([...shut].sort()).toEqual([...segs].sort());

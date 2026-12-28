@@ -2,5 +2,7 @@
 import '../ui/styles/high-street.css';
 
 export { HighEffects } from '../render/high/show';
-export { HighSection } from '../ui/HighStreet';
+export { HighCard, HighSection } from '../ui/HighStreet';
+export { alongStreet } from '../client/clearView';
+export { pop } from '../render/high/pop';
 export { HIGH_WORDS, nowhereToStroll, STEP_WORDS } from '../data/highWords';

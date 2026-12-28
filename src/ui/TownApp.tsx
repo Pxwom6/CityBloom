@@ -31,6 +31,7 @@ import { plural } from '../sim/words';
 import { lifeReady } from '../data/cityLife';
 import { OnItsWay, useLater } from './Later';
 import { HOME_PART } from '../home/parts';
+import { HIGH_PART } from '../render/highShow';
 import { PANELS, SCREENS, WAR, atWar, piece } from './parts';
 import { goTo } from '../client/goTo';
 import { SEAT } from '../client/seatPart';
@@ -76,6 +77,11 @@ const HomeCards = piece(
   HOME_PART,
   (p) => p.HomeCards,
   (g) => g.home.offered || !!g.home.caller,
+);
+const HighCard = piece(
+  HIGH_PART,
+  (p) => p.HighCard,
+  (g) => !!g.high.moment,
 );
 
 function Shortcuts({ game }: { game: Game }) {
@@ -206,6 +212,7 @@ export function TownApp({ game }: { game: Game }) {
               <AtomCountdown />
               <SillyCard />
               <HomeCards />
+              <HighCard />
               <CleanupBar />
               <Friends />
               <MoneyBanner />

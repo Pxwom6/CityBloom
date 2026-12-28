@@ -145,6 +145,9 @@ describe('what the stalls of the High Street sell', () => {
     mat.onBeforeCompile(s as never, undefined as never);
     expect(s.vertexShader).toContain('vHangs = (modelMatrix * hangs).xyz');
     expect(s.fragmentShader).toContain('discard;');
+    // (Not a post: of that there was a stump left, with a light over it.)
+    expect(s.vertexShader).toContain('vStays = aWhole;');
+    expect(s.fragmentShader).toContain('vStays < 0.5');
     // (Two that do different things stay two programs.)
     const plain = new MeshLambertMaterial();
     const own = new MeshLambertMaterial();

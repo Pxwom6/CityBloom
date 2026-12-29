@@ -11,6 +11,7 @@
  * moment the page is in the match, so a reload (or a phone closing the page) comes back to it, and the
  * host's part with it; a tab opened later takes it up from local storage (`places.ts`).
  */
+import { parseInvite } from '../../relay/protocol';
 import { MATCH, matchEndTick, matchScore, type MatchFigures, type MatchSettings } from '../data/match';
 import type { MatchPhase, MatchRow, MatchView } from '../../relay/match';
 import type { RegionRoomMsg, RegionView } from '../../relay/region';
@@ -63,6 +64,10 @@ export function saveMatchSession(s: MatchSession | null): void {
     /* private mode: a rematch then joins as a new city */
   }
 }
+
+/** What a match's city is called while it is kept for its page's return (`matchSave`): this match, place and round. */
+export const matchCityId = (s: Pick<MatchSession, 'invite' | 'slot' | 'round'>): string =>
+  `match${parseInvite(s.invite)?.code ?? ''}.${s.slot}.${s.round}`;
 
 /** With no word from the match this long after its timer ran out (ms), it ends here without a result. */
 export const OUT_OF_TOUCH_MS = 60_000;
@@ -218,7 +223,7 @@ export class MatchClient implements MatchSink {
   }
 
   /**
-   * Closing or reloading the page now would lose the player's city (it isn't saved anywhere): the
+   * Closing or reloading the page now would lose the player time, and the match if they don't come back: the
    * browser asks first. Not in the lobby, nor once the match is over, nor when the page goes by itself.
    */
   get asksBeforeLeaving(): boolean {
@@ -266,7 +271,8 @@ export class MatchClient implements MatchSink {
     if (m.round < this.round) return;
     this.info = m;
     if (m.round > this.round) {
-      if (m.phase === 'lobby') this.toNextRound(m);
+      // (Begun without this page, whose phone was in a pocket: it watches that one, and is in the next.)
+      if (m.phase !== 'over') this.toNextRound(m);
       return this.host.notify();
     }
     this.keepPlace();
@@ -295,7 +301,9 @@ export class MatchClient implements MatchSink {
         `clock: starts in ${Math.round(m.startIn)} ms, ends in ${Math.round(m.endsIn ?? 0)} ms`,
       );
     }
-    if (this.clockOn && m.phase === 'playing' && m.endsIn !== undefined) this.correct(now + m.endsIn);
+    // (Its time run out while this page slept, too: the room waits a while for the city to catch up.)
+    const runs = m.phase === 'playing' || m.endedBy === 'time';
+    if (this.clockOn && runs && m.endsIn !== undefined) this.correct(now + m.endsIn);
     // Stopped early (a Race won, or only one city left): the city holds where it is.
     if (m.phase === 'final' && m.endedBy !== 'time' && !this.stopped) {
       this.stopped = true;
@@ -547,6 +555,11 @@ export class MatchClient implements MatchSink {
     if (key === this.placed) return;
     this.placed = key;
     this.host.place?.(this.session(this.round)!);
+  }
+
+  /** The city as it stands is worth keeping for this page's return: the match has begun, with it in it. */
+  get running(): boolean {
+    return this.clockOn && !this.cut && !this.kept && !this.left && !this.rematching && !this.sittingOut;
   }
 
   /** This page's place, as a tab keeps it for the given round. */

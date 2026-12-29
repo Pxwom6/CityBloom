@@ -24,7 +24,7 @@ import { runChallengeSection } from './challengeSection';
 import { runLooksSection } from './looksSection';
 import { runDressSection } from './dressSection';
 import { runPaintSection } from './paintSection';
-import { runParkSection, runParkTown } from '../park/parkSection';
+import { runDodgems, runParkSection, runParkTown } from '../park/parkSection';
 import { runLifeSection, type LifeResult } from './lifeSection';
 import { runZooSection } from './zooSection';
 
@@ -776,7 +776,7 @@ export function runDeterminism(
   // City Life, in towns of its own, last.
   const life = runLifeSection(note);
   const paints = runPaintSection(note);
-  const park = [...runParkSection(), ...runParkTown(note)];
+  const park = [...runParkSection(), ...runDodgems(), ...runParkTown(note)];
   const dress = runDressSection(note);
   const zoo = runZooSection(note);
   return {

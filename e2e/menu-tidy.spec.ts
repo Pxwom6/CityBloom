@@ -18,6 +18,9 @@ import {
  * since the menu refresh, the loading screen, Continue's picture, and that nothing is cut off or covered.
  */
 
+// (In Safari's engine, what the page asks for by way of its service worker never comes to a test's stand-in.)
+test.use({ serviceWorkers: 'block' });
+
 async function booted(page: Page, mode: 'menu' | 'play') {
   await page.waitForFunction(
     (m) => window.__game?.ready === true && window.__game.getShell().mode === m,
@@ -432,7 +435,7 @@ test('join with a code: a city or a match at once, a region by way of Play with 
   // A shared city: straight into the room (the name is asked on the way in, as an invite link does).
   await page.getByTestId('main-join-kind-city').click();
   await code.fill('7KQ2MX');
-  await Promise.all([page.waitForURL(/\?join=7KQ2MX$/), join.click()]);
+  await Promise.all([page.waitForURL(/\?join=7KQ2MX(&v=|$)/), join.click()]);
   await expect(page.getByTestId('join-name')).toBeVisible({ timeout: 60_000 });
 });
 

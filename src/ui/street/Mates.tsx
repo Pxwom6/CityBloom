@@ -194,8 +194,9 @@ export function whereWords(m: Mates, p: ReturnType<Mates['people']>[number]): st
   if (p.hidden) return 'hiding!';
   if (p.asleep) return 'away for a moment';
   if (p.with) return 'in here with you';
+  if (p.beside && p.rides) return p.rides;
   const far = p.away !== null && metres(p.away);
-  return [p.room, p.where, far].filter(Boolean).join(', ') || 'in the street';
+  return [p.room, p.rides, p.where, far].filter(Boolean).join(', ') || 'in the street';
 }
 
 export function Invitation({ mates: m, g }: P & { g: StreetGame }) {
@@ -348,7 +349,7 @@ function Panel({ mates: m }: P) {
                 {p.name}
                 <small>{whereWords(m, p)}</small>
               </span>
-              {p.down && !p.hidden && (
+              {p.down && !p.hidden && !p.beside && (
                 <button
                   type="button"
                   class="btn"

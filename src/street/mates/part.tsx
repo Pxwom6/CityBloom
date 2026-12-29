@@ -8,6 +8,8 @@ import type { StreetHost, StreetPart } from '../parts';
 export function mates(street: StreetHost): StreetPart {
   const { mates: door } = street.game;
   return {
+    // (A friend's car right beside them, with a place in it.)
+    offer: () => door.here?.along.offer() ?? null,
     heard(what) {
       if (what === 'horn') door.here?.honk();
     },

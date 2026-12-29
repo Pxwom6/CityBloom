@@ -70,7 +70,8 @@ Everything else that is said in a room goes only to whoever is in it.
   time, which is the same on most phones to a few hundredths. The tune is played beat by beat, each handed to the loudspeaker
   a quarter of a second before it is due. A toy that plays when it is touched still does so when the touch is heard of: that is
   a sound a finger made, not something to keep time with.
-- **A chair behind a toy**: a tap sits down when the finger is nearer the chair than the middle of the toy.
+- **A chair behind a toy**: a tap sits down when the finger is nearer the chair than the middle of the toy. On the toy itself, only
+  at the chair's very middle (`lost-tap.md`: the see-saw's own end was the chair's).
 - **Softened flashes** turn the beat off in the lights; less motion stops ball and spots.
 
 ## Network

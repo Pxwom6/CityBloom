@@ -10,11 +10,13 @@ const WAIT = 3;
 
 /**
  * What a town ought to hear before it buys the gate: a park opens at a thousand residents, and there its price can be
- * all the town has. (Its keep is no danger: some $150 a month, where such a town makes thousands.) Null: nothing.
+ * all the town has. (Its keep is no danger: some $150 a month, where such a town makes thousands.) With the travelling
+ * fair's `present` there is a ride already, and nothing to save up for. Null: nothing.
  */
 export function gateRisk(
   city: { treasury: number; netMonthly: number; sandbox: boolean },
   cost: number,
+  present = false,
 ): { words: string; bad: boolean } | null {
   if (city.sandbox) return null;
   const left = city.treasury - cost;
@@ -24,7 +26,7 @@ export function gateRisk(
     const words = `The city loses ${money(-city.netMonthly)} a month. With ${money(left)} left, that lasts ${long}.`;
     return { words, bad: true };
   }
-  if (left + WAIT * Math.max(0, city.netMonthly) >= RIDE) return null;
+  if (present || left + WAIT * Math.max(0, city.netMonthly) >= RIDE) return null;
   const words = `That leaves ${money(left)}. Nobody comes to a park without a ride, and the cheapest costs ${money(RIDE)}.`;
   return { words, bad: false };
 }
@@ -37,8 +39,12 @@ export const tooDear = (cost: number, treasury: number): string =>
   `costs ${money(cost)}, and the city has ${money(treasury)}`;
 
 /** Why there can be no gate here; or not yet (`yet`), where it is the money that is missing and not the room. */
-export function gateNo(reason: string, treasury: number): { yet: boolean; why: string } {
+export function gateNo(
+  reason: string,
+  treasury: number,
+  cost: number = PARK.cost,
+): { yet: boolean; why: string } {
   return reason === POOR
-    ? { yet: true, why: `The gate and a field cost ${money(PARK.cost)}, and the city has ${money(treasury)}` }
+    ? { yet: true, why: `The gate and a field cost ${money(cost)}, and the city has ${money(treasury)}` }
     : { yet: false, why: reason };
 }

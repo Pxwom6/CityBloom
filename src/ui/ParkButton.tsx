@@ -12,7 +12,7 @@ export const ParkOptions = piece(PARK_PART, (p) => p.ParkOptions);
 /** On the Parks row; and among Build's pictures on a phone (`sheet`). */
 export function ParkButton({ sheet }: { sheet?: () => void }) {
   const game = useGameUpdates(500);
-  const { peak, unlockAll } = game.world.stats;
+  const { peak, unlockAll, gateCost } = game.world.stats;
   const locked = !unlockAll && peak < PARK.unlockPopulation;
   return (
     <ToolButton
@@ -25,7 +25,7 @@ export function ParkButton({ sheet }: { sheet?: () => void }) {
       }}
       tip={{
         title: 'Theme park',
-        price: `$${PARK.cost.toLocaleString('en-US')} for the gate and its first field`,
+        price: `$${gateCost.toLocaleString('en-US')} for the gate and its first field`,
         does: 'Rides, stalls and rollercoasters behind a gate of your own. You set the ticket price.',
         ...(locked
           ? { unlock: `Unlocks at ${PARK.unlockPopulation.toLocaleString('en-US')} residents` }

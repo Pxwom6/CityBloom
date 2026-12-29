@@ -82,8 +82,21 @@ export function spotDown(g: Game): { x: number; z: number } {
   return far < NEAR ? { x, z } : best;
 }
 
-/** Down, there and then, wherever the player is looking. */
-export const walkDown = (g: Game): Promise<boolean> => g.goDown(spotDown(g));
+/** Friends out there this near what the player is looking at are who they mean to be with (m). */
+const WITH = 400;
+
+/**
+ * Down, there and then, wherever the player is looking; or beside a friend who is on foot down there already: the second
+ * to come down came out by the middle of their own view, and the two stood 170 m apart. (`meet`: it was said that they
+ * would meet, so it is beside them wherever in the city they are.)
+ */
+export async function walkDown(g: Game, meet = false): Promise<boolean> {
+  const at = spotDown(g);
+  const mate = g.mates.here?.near(at, meet ? Infinity : WITH) ?? null;
+  if (mate === null) return g.goDown(at);
+  await g.mates.here!.goTo(mate);
+  return !!g.street;
+}
 
 /** The building to show somebody who only says "inside": a shop near by, or whatever is nearest that lets people in. */
 export function doorNear(g: Game): { building: number } | null {

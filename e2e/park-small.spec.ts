@@ -1,50 +1,14 @@
 import { expect, test, type Page } from '@playwright/test';
-import { encodeSave } from '../src/client/saves';
-import type { Command } from '../src/sim/commands';
-import { Sim } from '../src/sim/sim';
-import { clickMain, watchErrors } from './helpers';
+import { watchErrors } from './helpers';
 import { insets, nothingCovered, ownersPhone } from './phone';
-import { settings } from './ui';
+import { openTown as open, parkThings as things, smallTown } from './smallTown';
 
 /**
  * A theme park for a town of a thousand, the tutorial's last step: what it is told before it buys the gate, where the
- * price is all the money it has. (The numbers: tests/park/risk.test.ts.)
+ * price is all the money it has. (The numbers: tests/park/risk.test.ts.) These are towns the travelling fair has been to
+ * already, so all of it costs what it costs; a city's first park is in first-ride.spec.ts.
  */
-function town(peak: number, treasury: number): Buffer {
-  const sim = Sim.create({ seed: 'zoo', cityName: 'Littleton' });
-  const { x, z } = sim.state.net.nodes.get(sim.state.highway.connect)!;
-  const road: Command = {
-    type: 'buildRoad',
-    road: 'avenue',
-    points: [
-      { x, z },
-      { x: x + 420, z },
-    ],
-  };
-  if (!sim.dispatch(road).ok) throw new Error('no road');
-  sim.state.progress.peak = peak;
-  sim.state.treasury = treasury;
-  return Buffer.from(encodeSave(sim.save()));
-}
-
-async function open(page: Page, buffer: Buffer): Promise<void> {
-  await settings(page, { reportsNotice: true, installOffered: true, streetCard: true });
-  await page.goto('./');
-  await clickMain(page, 'main-load', { timeout: 120_000, tap: true });
-  await Promise.all([
-    page.waitForURL(/\?load=/),
-    page
-      .getByTestId('import-file')
-      .setInputFiles({ name: 'town.citybloom', mimeType: 'application/octet-stream', buffer }),
-  ]);
-  await page.waitForFunction(
-    () => window.__game?.ready === true && window.__game.getShell().mode === 'play',
-    null,
-    { timeout: 180_000 },
-  );
-  await page.getByTestId('tool-build').tap();
-}
-const things = (page: Page) => page.evaluate(async () => (await window.__game!.getPark()).things.length);
+const town = (peak: number, treasury: number) => smallTown(peak, treasury, 'gone');
 
 for (const orient of ['landscape', 'portrait'] as const) {
   const held = ownersPhone(orient);
@@ -130,39 +94,38 @@ test.describe('while the money comes in', () => {
     errs.check();
   });
 
-  test('the rides the player can get on come first and say so, and a new one is offered at once', async ({
-    page,
-  }) => {
+  test('a new ride is offered at once, whichever of the eight it is, and a stall isn’t', async ({ page }) => {
     test.setTimeout(300_000);
     const errs = watchErrors(page);
     await open(page, town(3_000, 90_000));
     await page.getByTestId('tool-park').tap();
     await page.getByTestId('park-gate').tap();
     await expect.poll(() => things(page)).toBe(1);
-    const row = page.getByTestId('park-options');
-    // (All but the dodgems can be ridden.)
-    const rides = ['carousel', 'slide', 'teacups', 'haunted', 'ship', 'wheel', 'tower', 'dodgems'];
-    const at = await Promise.all(
-      rides.map(async (k) => (await page.getByTestId(`park-${k}`).boundingBox())!.x),
-    );
-    expect(Math.max(...at), 'the dodgems come last').toBe(at.at(-1));
-    await expect(row.locator('.park-sits')).toHaveCount(7);
-    await expect(page.getByTestId('park-dodgems').locator('.park-sits')).toHaveCount(0);
-    for (const k of ['carousel', 'slide'])
-      await expect(page.getByTestId(`park-${k}`).locator('.park-sits')).toBeInViewport();
-
+    const say = page.getByTestId('park-say');
+    // (Straight after the last one, on the same spot, it is taken for the second half of a double tap: then again.)
+    const build = (count: number) =>
+      expect(async () => {
+        await page.getByTestId('park-build').tap();
+        await expect.poll(() => things(page), { timeout: 2000 }).toBe(count);
+      }).toPass();
+    await expect(page.getByTestId('park-options').locator('.park-card:has(.park-price)')).toHaveCount(8);
+    // (The last of them that one could only watch, till they were driven with a thumb.)
+    await page.getByTestId('park-dodgems').scrollIntoViewIfNeeded();
     await page.getByTestId('park-dodgems').tap();
-    await expect(page.getByTestId('park-say')).not.toContainText('ride it yourself');
-    await page.getByTestId('park-build').tap();
-    await expect.poll(() => things(page)).toBe(2);
-    await expect(page.getByTestId('park-ride-now')).toHaveCount(0);
+    await expect(say).toContainText('Then ride it yourself.');
+    await build(2);
+    const ride = page.getByTestId('park-ride-now');
+    await expect(ride).toHaveAttribute('aria-label', 'Ride the dodgems');
 
-    await page.getByTestId('park-carousel').tap();
-    await expect(page.getByTestId('park-say')).toContainText('Then ride it yourself.');
-    await page.getByTestId('park-build').tap();
-    await expect.poll(() => things(page)).toBe(3);
-    await expect(page.getByTestId('park-ride-now')).toHaveAttribute('aria-label', 'Ride the carousel');
-    await page.getByTestId('park-ride-now').tap();
+    await page.getByTestId('park-tab-stalls').tap();
+    await page.getByTestId('park-popcorn').tap();
+    await expect(page.getByTestId('park-build')).toBeEnabled();
+    await expect(say).toContainText('Popcorn');
+    await expect(say).not.toContainText('ride it yourself');
+    await build(3);
+    await page.getByTestId('park-tab-rides').tap();
+    await expect(ride).toHaveAttribute('aria-label', 'Ride the dodgems');
+    await ride.tap();
     await expect(page.getByTestId('seat-out')).toBeVisible({ timeout: 60_000 });
     errs.check();
   });

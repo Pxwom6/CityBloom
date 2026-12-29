@@ -1,6 +1,6 @@
 // Dev (theme park): one ride after another, as a player who can't have enough of it, and what the page holds after each: once
 // the rubbish has gone, its own memory, what it has handed to the graphics card and not taken back, and its elements.
-// Usage: npm run build:test && node scripts/dev/park/ridemem.mjs [--rides 24] [--held up|laptop] [--save Saves/Town20k.citybloom] [--quick] (jumps from
+// Usage: npm run build:test && node scripts/dev/park/ridemem.mjs [--rides 24] [--only dodgems] [--held up|laptop] [--save Saves/Town20k.citybloom] [--quick] (jumps from
 //        the start to the photo and from there to the end) [--heap <dir>] (heap snapshots after the first and the last time round) (env PORT 4273, DIST dist-test)
 import { chromium, devices } from '@playwright/test';
 import { spawn } from 'node:child_process';
@@ -97,7 +97,10 @@ try {
   };
   for (const [tab, id] of [
     ['coasters', 'dipper'],
-    ...['wheel', 'tower', 'ship', 'carousel', 'teacups', 'haunted', 'slide'].map((r) => ['rides', r]),
+    ...['wheel', 'tower', 'ship', 'carousel', 'teacups', 'haunted', 'slide', 'dodgems'].map((r) => [
+      'rides',
+      r,
+    ]),
   ])
     // prettier-ignore
     await put(tab, id).catch(async (e) => {
@@ -109,7 +112,9 @@ try {
   // (The city stands still: what grows is the rides'. They go by the player's own time.)
   await page.evaluate(() => window.__game.setSpeed(0));
   await page.waitForTimeout(3000);
-  const all = (await park()).things.filter((t) => t.kind !== 'gate').map((t) => ({ id: t.id, kind: t.kind }));
+  const all = (await park()).things
+    .filter((t) => t.kind !== 'gate' && t.kind.startsWith(opt('only', '')))
+    .map((t) => ({ id: t.id, kind: t.kind }));
   console.log(`${phone ? 'phone' : 'laptop'}: ${all.map((t) => t.kind).join(', ')}`);
 
   const cdp = await ctx.newCDPSession(page);

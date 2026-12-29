@@ -138,7 +138,9 @@ const NO_LAND: Uint8Array = new Uint8Array(LAND_SIZE);
 const NO_PATHS: Uint8Array = new Uint8Array(FINE_SIZE);
 
 /** Other values a command can change (restored where untouched). */
-const VALUES = ['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'dress', 'mapSet'] as const;
+const VALUES = [
+  ...(['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'dress', 'fair', 'mapSet'] as const),
+] as const;
 type ValueKey = (typeof VALUES)[number];
 
 function containerOf(s: SimState, c: Container): Map<number, unknown> {
@@ -165,8 +167,8 @@ function containerOf(s: SimState, c: Container): Map<number, unknown> {
 function valueOf(s: SimState, k: ValueKey): unknown {
   if (k === 'riders') return s.transit.riders;
   if (k === 'load') return s.transit.load;
-  // (A city as built has no such key, nor one that isn't dressed up.)
-  if (k === 'paint' || k === 'dress') return s[k] ?? null;
+  // (A city as built has no such key, nor one that isn't dressed up, nor one the fair never came to.)
+  if (k === 'paint' || k === 'dress' || k === 'fair') return s[k] ?? null;
   // What the map editor sets beside the ground: where the highway and railway come in, and the climate.
   if (k === 'mapSet') {
     const { map } = s;
@@ -178,7 +180,7 @@ function valueOf(s: SimState, k: ValueKey): unknown {
 function setValue(s: SimState, k: ValueKey, v: unknown): void {
   if (k === 'riders') s.transit.riders = v as SimState['transit']['riders'];
   else if (k === 'load') s.transit.load = v as SimState['transit']['load'];
-  else if ((k === 'paint' || k === 'dress') && v === null) delete s[k];
+  else if ((k === 'paint' || k === 'dress' || k === 'fair') && v === null) delete s[k];
   else if (k === 'mapSet') {
     Object.assign(s.map!, v as object);
     s.weather.climate = s.map!.climate;
@@ -492,6 +494,7 @@ const REASONS: Partial<Record<string, string>> = {
   stops: 'the bus stops there have changed since',
   terrainDelta: 'the ground there has been reshaped since',
   rides: 'the park has changed there since',
+  fair: 'the fair’s present stands somewhere else by now',
   parkLand: 'the park has changed there since',
   units: 'a unit there has been lost or moved since',
   orders: 'the training there has ended since',
@@ -601,6 +604,9 @@ export function applyEdit(
 
   // 1. Check: every structural change must find things as the edit left them.
   for (const ch of order) {
+    // (There is one of the fair's present: whoever undid it finds it taken, if a friend has put it up since.)
+    if (ch.c === 'v:fair' && to(ch) === enc('gone') && s.fair === 'gone')
+      return { ok: false, reason: REASONS.fair! };
     if (!structural(ch.c, ch.f) || passing(ch.c, ch.f)) continue;
     const want = from(ch);
     if (ch.c in ARRAYS) {

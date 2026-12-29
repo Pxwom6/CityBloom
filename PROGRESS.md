@@ -1,5 +1,51 @@
 # PROGRESS
 
+## Two in one car, the dodgems, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): joined
+**The update trap (28 December):** as it stood (125bea22) this version would have opened no city for whoever had played the live one; mended in
+`scripts/vite-late.ts`, `src/client/goTo.ts` and `src/pwa/sw.js`, and tried from the live game's own files in both engines with
+`scripts/dev/updatetrial.mjs` (docs/DECISIONS.md). The rounds below ran on the code before it; since then only those files changed.
+For the update after the one below, with its tip (feaecea3) in it. In it so far:
+- **`two-in-a-car`** (1249df3d): hop in beside a friend who drives, with a horn of your own and the pizzas to throw; a hose each at
+  a fire (docs/plans/two-in-a-car.md).
+- **`read-next-3`** (261af99d), the room, matches and saving on a phone, read: a quick match's city is kept while it is played, so a
+  phone that goes into a pocket no longer loses the match (`match0` to `match3` in `src/client/saves.ts`); whoever rides along is
+  back in their seat after a line that dropped for a moment.
+- **`night-lights`** (c08306fa): planes, ships, ferries, boats, trains and the forces' aircraft have their lamps at night.
+- **`first-ride`** (82006607; docs/plans/first-ride.md): the travelling fair leaves a city's first theme park its pitch and its old
+  helter-skelter: the gate costs $5,000 instead of $12,000 and the first ride nothing, once in a city's life (`SimState.fair`,
+  `ParkThing.gift`, `FUNFAIR` in `src/data/park.ts`), so a town of a thousand has its first ride in one to two months instead of five
+  to sixteen. Every card of the park's row says its price. Three ideas for 2,000 to 5,000 residents, for the owner to choose from, are
+  at the end of the plan.
+- **`dodgems`** (abb84ecc; docs/plans/theme-park.md, "The dodgems"): driven with a thumb: a bump takes the top hat off somebody, nose
+  to nose swaps the piles, and a hen picks the winner. Every page reckons all nine cars by itself from which way each thumb pushed.
+  Now every ride of the park can be ridden; and a coaster has no leg where another ride stands under it.
+- **`lost-tap`** (6ac194eb; docs/plans/lost-tap.md): no tap in a room is lost without a word: a finger on a toy is the toy's and not a
+  chair's or a friend's behind it, a tap beside a resting thumb counts, what was under the finger as it came down is what is meant, and
+  what can't be says why. Two friends who come in at a door together stand still beside each other (`src/street/mates/apart.ts`).
+- **Where they meet**: whoever goes down second comes out beside a friend on foot (`Mates.near`), but not beside one who races, hides,
+  drives or sits in somebody's car.
+- **Protocol 16** (`relay/protocol.ts`) is one version for all of it: the street's word has whose car somebody sits in and
+  how they drive a dodgem, and the first park's price is a rule of the city. `STREET_PROTOCOL` stays 13, saves stay at 35.
+- **Mended in joining**: what is thrown in a room no longer flies under the words said of it for a frame (`src/inside/stir.ts`); the test
+  of toys for two taps on both pages at once, and the half second between them is gone (docs/plans/lost-tap.md).
+- **The full round** (27 December 2026, all on the iMac, all on the one commit c3b36848; the version before it is feaecea3):
+  - types, lint and format; the whole unit suite (14,042 passed, 1 skipped); the relay's live tests (28); the same city in Node, Chromium
+    and WebKit (10; Firefox doesn't start there).
+  - Chromium: 168 files, 554 tests, every one at the first go (`m15-publish` in software). The six playthroughs: 16 tests.
+  - WebKit: 51 files; 47 clean, and the other four (`menu-tidy`, `menu-settings`, `menu-challenge`, `owner-phone`) fail 11 tests,
+    as they do on feaecea3 (`menu-challenge` one of its tests, not always the same). Two browsers joined directly, in WebKit: seven tests,
+    all passed.
+  - Six of those eleven were the tests' own doing (what a page asks for by way of its service worker passes a test's stand-in by): mended
+    after the round, in the tests alone, and `menu-challenge` and `menu-tidy` run again in both engines. The five that stay: a finger's
+    swipe, a picture kept in the browser's store, and three that are out by a part of a pixel.
+  - Balance: two seeds, three mayors, twelve years: the same six cities as on feaecea3, to the last byte. Challenge weeks 0 to 55 end on
+    the same score, and 32 careless runs of weeks 40 to 55 recorded on feaecea3 replay here to the same city. (No challenge has a park.)
+  - The big city: ticks as they were (0.66 ms on average with 105,000 residents, on both). On a phone's screen in Chromium and WebKit, a
+    street, a room, the wheel and the new dodgems keep the 60 pictures a second they are held to, by day, and the street and the wheel
+    at night, with the same work a picture as feaecea3 (2.5 to 4 ms). (The town measured has no planes or ships: their new lamps aren't in it.)
+  - Before the menu a new player fetches 1,629 KB (1,622 before); 2,341 KB are kept for playing offline (2,333 before).
+- **Not run**: Firefox; `soak`; the rest of the files in WebKit; a real iPhone (the list "To try on the phone").
+
 ## Rides, rooms and the first hour (branch `next-update-2`, 26 December 2026): joined
 For the update after the one below, from `main` as it is live (569dfea2). Its parts:
 - **`park-rides-2`**: five more rides to sit on, alone and with friends: the swing ship, the carousel, the teacups, the haunted

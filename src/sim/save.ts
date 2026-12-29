@@ -440,6 +440,7 @@ function repairState(state: SimState): void {
     if (park) state.park = park;
     else delete state.park;
   }
+  if (state.fair !== 'here' && state.fair !== 'gone') delete state.fair;
   // A paint there isn't (one of a later version's, say) is dropped too: that place is as it was built.
   repairPaints(state);
 }

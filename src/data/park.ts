@@ -142,13 +142,20 @@ export const PARK_INFO: readonly ParkInfo[] = [
 ];
 export const PARK_THING: ReadonlyMap<string, ParkInfo> = new Map(PARK_INFO.map((t) => [t.id, t]));
 
+/**
+ * The travelling fair (docs/plans/first-ride.md) moves on when a city opens its first park. The gate then goes up on
+ * its old pitch and costs this ($), field and all; and it leaves one of its rides behind, for nothing, with the ground
+ * and the path to it. Once in a city's life (`SimState.fair`).
+ */
+export const FUNFAIR = { gate: 5_000, ride: 'slide' } as const satisfies { gate: number; ride: ParkKind };
+
 /** The gate's site and height, square across the park's front in the middle. */
 export const PARK_GATE = { w: 16, d: 4, top: 12 } as const;
 
 export const PARK = {
   /** The tutorial’s last step: whoever gets that far has a treat to build. */
   unlockPopulation: 1_000,
-  /** The gate, its first field and the path in; and what they cost a month. */
+  /** The gate, its first field and the path in (a city's first: `FUNFAIR.gate`); and what they cost a month. */
   cost: 12_000,
   upkeep: 90,
   /** The first field: this many of its squares (16 m) along the road, and this many back from it. */

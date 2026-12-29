@@ -1,6 +1,6 @@
 import { test, expect, type Browser, type BrowserContext, type Page } from '@playwright/test';
 import { closeContextsAfterEach, keepNotices, newContext } from './helpers';
-import { getMatch, hostMatch, joinMatch, matchPlayer, until } from './match';
+import { build, getMatch, hostMatch, joinMatch, matchPlayer, until } from './match';
 
 closeContextsAfterEach();
 test.use({ actionTimeout: 30_000 });
@@ -39,6 +39,7 @@ async function go(page: Page, address: string): Promise<void> {
   await page.evaluate(() => window.__game!.waitFrames(2));
 }
 const net = (p: Page) => p.evaluate(() => window.__game!.getNet());
+const filmOf = (p: Page) => p.evaluate(async () => (await window.__game!.getTimelapse()).key);
 const saves = (p: Page) =>
   p.evaluate(async () => (await window.__game!.saveList()).map((s) => `${s.label} | ${s.cityName}`));
 
@@ -85,6 +86,9 @@ test('two cities and a friend’s room: every one keeps its autosave, and Contin
   await host.getByTestId('room-lock').click();
   await expect.poll(async () => (await net(host))!.locked).toBe(true);
   await expect(host.getByTestId('room-lock')).toBeChecked();
+  expect(await host.evaluate(() => window.__game!.autosaveNow())).toBe(true);
+  const film = await filmOf(host);
+  expect(film).toBeTruthy();
   await host.close();
   const again = await ada.newPage();
   // (The browser lets go of the closed tab's place a moment later, longer on a busy machine: her next tab is her by it.)
@@ -97,6 +101,10 @@ test('two cities and a friend’s room: every one keeps its autosave, and Contin
   const back = (await net(again))!;
   expect(back).toMatchObject({ you: 1, host: true });
   expect(back.players.map((p) => p.name)).toEqual(['Ada', 'Sam']);
+  // And at her own city: its autosave and its timelapse go on, with no "Shared: Roomsby" beside them.
+  await expect.poll(() => filmOf(again)).toBe(film);
+  expect(await again.evaluate(() => window.__game!.autosaveNow())).toBe(true);
+  expect(await saves(again)).toEqual(['Autosave | Roomsby']);
   // While that tab is there, another in the same browser isn't her: the room is locked to it.
   const other = await ada.newPage();
   await keepNotices(other);
@@ -137,14 +145,39 @@ test('a reload in a match’s lobby keeps the place and the host’s part, and a
   // Mid-match the browser asks before the page goes, and Sam stays.
   await until(sam, (x) => x.started, 'the clock to start', 60_000);
   await sam.getByTestId('match-timer').click();
+  const empty = await sam.evaluate(() => window.__game!.getState());
   let asked = 0;
+  let stay = true;
   sam.on('dialog', (d) => {
     asked++;
-    void (d.type() === 'beforeunload' ? d.dismiss() : d.accept());
+    void (d.type() === 'beforeunload' && stay ? d.dismiss() : d.accept());
   });
   await sam.evaluate(() => setTimeout(() => location.reload(), 0));
   await expect.poll(() => asked, { timeout: 10_000 }).toBe(1);
   expect((await getMatch(sam)).phase).toBe('playing');
+
+  // A phone that closes the page asks nobody: he is back in the match with his city as it was (it was an empty
+  // map), and it is nowhere among his own cities.
+  const town = () =>
+    sam.evaluate(async () => {
+      const s = await window.__game!.getState();
+      return { segments: s.segments, tick: s.tick };
+    });
+  expect(await build(sam)).not.toContain(false);
+  await expect.poll(async () => (await town()).segments).toBeGreaterThan(empty.segments);
+  await sam.evaluate(() => window.__game!.autosaveNow());
+  const before = await town();
+  stay = false;
+  await sam.reload();
+  await sam.waitForFunction(() => window.__game?.ready === true, null, { timeout: 90_000 });
+  await expect(sam.locator('.toast', { hasText: 'with your city as you left it' })).toBeVisible({
+    timeout: 30_000,
+  });
+  const back = await town();
+  expect(back.segments).toBe(before.segments);
+  expect(back.tick).toBeGreaterThanOrEqual(before.tick);
+  expect(await getMatch(sam)).toMatchObject({ slot: 2, phase: 'playing' });
+  expect(await saves(sam)).toEqual([]);
 });
 
 test('a region’s invite is there to copy, and leaving a region is for good', async ({ browser }) => {

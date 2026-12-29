@@ -75,6 +75,28 @@ export type RideSpot = [coaster: number, seat: number, at: number, state: number
 export const RIDES = { seats: 10, ahead: 300_000, ago: 600_000, slip: 5000 } as const;
 
 /**
+ * Along with a friend who drives (docs/plans/two-in-a-car.md): whose car, which place in it (0 is beside them), how often
+ * they have thrown something out of it, and their hose: none (0), into the air (1), on a flame (its place in the job's
+ * list and two). In a seat it goes with `inside`, as a coaster's does: whoever can't make sense of it draws nobody in the
+ * street. Out of the car with the driver, at a fire, the place is -1, and they do whatever they do.
+ */
+export type AlongSpot = [driver: number, seat: number, throws: number, hose: number];
+/** Places in a car besides the driver's; and as much of a job as whoever rides along is told (whole numbers). */
+export const ALONG = { seats: 3, hose: 14, job: 64, most: 1e7, thrown: 3 } as const;
+
+/**
+ * How somebody drives a dodgem (docs/plans/theme-park.md, "The dodgems"), beside `k`: which way their thumb pushed in each
+ * tenth of a second of the round, a letter each, from the one numbered `from` on. With a `seat` it is what was heard of
+ * somebody who has got off since, said for whoever has only just come. What the letters mean is for the pages.
+ */
+export type DriveWord = [from: number, letters: string, seat?: number];
+/**
+ * Tenths there are in a round, letters there may be, and as many as go into one word: a whole round is said in three. (A
+ * region reads nothing of the street that is as long as 600 characters, `streetWords`, and a look goes along now and then.)
+ */
+export const DRIVES = { beats: 750, most: 250, letters: /^[A-Za-z0-9_.-]+$/ } as const;
+
+/**
  * What they wear and drive: the colour one remembers them by, their car (a kind this page doesn't know is drawn as the
  * plain one), and what they have on, as places in the wardrobe's lists (`src/look/look.ts`). A room only sees to it that
  * those are a few small numbers; what a page can't make sense of there it draws as the plain person's. None: the plain one.
@@ -89,8 +111,10 @@ export const LOOK = { slots: 24, most: 99 } as const;
 
 /**
  * Where somebody is. In a room besides (`s` is its door then): `r` where in there, `y` what they have set going, `h` how
- * often they have waved; on a coaster `k`, which and in what seat (`s` is its station); and from anywhere `c`, how often
- * they have called the others over.
+ * often they have waved; on a coaster `k`, which and in what seat (`s` is its station), and on the dodgems `d`, how they
+ * drive; in a friend's car `a`, whose, with `h` as in a room (`s` is where the car was when they last said something) and
+ * `o`, the last things they threw out of it; from whoever drives one `j`, the job they are on, for those who ride along;
+ * and from anywhere `c`, how often they have called the others over.
  */
 export interface StreetPlace {
   t: 'st';
@@ -99,6 +123,11 @@ export interface StreetPlace {
   b?: number;
   r?: RoomSpot;
   k?: RideSpot;
+  d?: DriveWord;
+  a?: AlongSpot;
+  /** To whom, the newest last: the home's number twice, and one more for a great throw. The driver's page judges it. */
+  o?: number[];
+  j?: number[];
   y?: RoomToys;
   h?: number;
   c?: number;
@@ -214,6 +243,43 @@ export function cleanRide(v: unknown): RideSpot | null {
   return out.every((n) => n !== null) ? (out as RideSpot) : null;
 }
 
+/** Along with whom, or null for anything that isn't that. */
+export function cleanAlong(v: unknown): AlongSpot | null {
+  if (!Array.isArray(v) || v.length !== 4) return null;
+  const out = [
+    ...[whole(v[0], 1, 1e6), whole(v[1], -1, ALONG.seats - 1)],
+    ...[whole(v[2], 0, 1e6), whole(v[3], 0, ALONG.hose)],
+  ];
+  return out.every((n) => n !== null) ? (out as AlongSpot) : null;
+}
+/** What was thrown out of a car, and to whom: a few whole numbers, or null. */
+export function cleanThrown(v: unknown): number[] | null {
+  if (!Array.isArray(v) || !v.length || v.length > ALONG.thrown) return null;
+  const fine = (n: unknown) =>
+    Number.isInteger(n) && (n as number) >= 0 && (n as number) <= ALONG.most * 2 + 1;
+  return v.every(fine) ? (v as number[]) : null;
+}
+/** A driver's job, for whoever rides along: whole numbers, and only so many. What they mean is for the page to judge. */
+export function cleanJob(v: unknown): number[] | null {
+  if (!Array.isArray(v) || v.length > ALONG.job) return null;
+  return v.every((n) => Number.isInteger(n) && Math.abs(n as number) <= ALONG.most) ? (v as number[]) : null;
+}
+/** Whose car somebody sits in; null: nobody's. */
+export const ridesWith = (a: Readonly<AlongSpot> | undefined | null): number | null =>
+  a && a[1] >= 0 ? a[0] : null;
+
+/** How they drive, or null for anything that isn't that. */
+export function cleanDrive(v: unknown): DriveWord | null {
+  if (!Array.isArray(v) || (v.length !== 2 && v.length !== 3)) return null;
+  const from = whole(v[0], 0, DRIVES.beats - 1);
+  const letters: unknown = v[1];
+  if (from === null || typeof letters !== 'string' || !DRIVES.letters.test(letters)) return null;
+  if (letters.length > DRIVES.most || from + letters.length > DRIVES.beats) return null;
+  if (v.length === 2) return [from, letters];
+  const seat = whole(v[2], 0, RIDES.seats - 1);
+  return seat === null ? null : [from, letters, seat];
+}
+
 /** Which room it is, to hold against another's; null: none. */
 export const roomKey = (r: Readonly<RoomSpot> | undefined | null): string | null =>
   r ? `${r[0]}/${r[1]}/${r[2]}` : null;
@@ -244,9 +310,16 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
     const [b, c] = [times(m.b), times(m.c)];
     // (What is said of a room counts only from somebody who is in one.)
     const r = DOINGS[s[6]] === 'inside' ? cleanRoom(m.r) : null;
-    const [y, h] = [r && cleanToys(m.y), r && times(m.h)];
-    // (Behind a door or in a train, not both.)
-    const k = DOINGS[s[6]] === 'inside' && !r ? cleanRide(m.k) : null;
+    const within = DOINGS[s[6]] === 'inside';
+    // (Behind a door, in a train or in a friend's car: one of them. Beside it at a fire they are in none.)
+    const k = within && !r ? cleanRide(m.k) : null;
+    // (Nobody drives a dodgem before it has set out.)
+    const d = k?.[3] ? cleanDrive(m.d) : null;
+    const along = r || k ? null : cleanAlong(m.a);
+    const a = along && along[1] >= 0 === within ? along : null;
+    const [y, h] = [r && cleanToys(m.y), r || a ? times(m.h) : null];
+    const j = DOINGS[s[6]] === 'away' || within ? null : cleanJob(m.j);
+    const o = a && within ? cleanThrown(m.o) : null;
     return {
       t: 'st',
       s,
@@ -254,6 +327,10 @@ export function cleanStreet(m: Record<string, unknown>): StreetMsg | NoMsg {
       ...(b !== null ? { b } : {}),
       ...(r ? { r } : {}),
       ...(k ? { k } : {}),
+      ...(d ? { d } : {}),
+      ...(a ? { a } : {}),
+      ...(o ? { o } : {}),
+      ...(j ? { j } : {}),
       ...(y ? { y } : {}),
       ...(h !== null ? { h } : {}),
       ...(c !== null ? { c } : {}),
@@ -307,6 +384,7 @@ interface Down {
   w?: StreetLook;
   r?: RoomSpot;
   k?: RideSpot;
+  a?: AlongSpot;
   /** How often they have called. */
   c: number;
   x: number;
@@ -353,7 +431,7 @@ export class StreetDesk {
     this.room = new TokenBucket(limits.roomRate, limits.roomBurst, env.now());
     this.rules = {
       spot: (id) => {
-        const d = this.known.get(id)?.down;
+        const d = this.spot(this.known.get(id)?.down);
         return d ? { x: d.x, y: d.y, z: d.z, drives: DOINGS[d.s[6]] === 'drive' } : null;
       },
       roll,
@@ -375,6 +453,12 @@ export class StreetDesk {
       this.known.set(id, k);
     }
     return k;
+  }
+
+  /** Where somebody is: in a friend's car, where that is, however long ago they said anything themselves. */
+  private spot(d: Down | null | undefined): Down | null {
+    const by = ridesWith(d?.a);
+    return (by !== null && this.known.get(by)?.down) || d || null;
   }
 
   /** Who is down now (tests, and a region's list of who is there). */
@@ -404,7 +488,9 @@ export class StreetDesk {
     m = this.mannered(me, m, now, quiet);
     const w = m.w ?? me.down?.w;
     const was = me.down;
+    // (Nobody rides with themselves.)
     const { r } = m;
+    const a = m.a && m.a[0] !== from ? m.a : undefined;
     // (A train that leaves in an hour, or left last week, is no train: they are only somewhere inside then.)
     const till = now + (m.k?.[3] ? RIDES.slip : RIDES.ahead);
     const k = m.k && m.k[2] < till && m.k[2] > now - RIDES.ago ? m.k : undefined;
@@ -414,20 +500,30 @@ export class StreetDesk {
       ...(w ? { w } : {}),
       ...(r ? { r } : {}),
       ...(k ? { k } : {}),
+      ...(a ? { a } : {}),
     };
-    // In at a door, out of it, gone from their page and back, or a call: that is news to everybody.
+    // In at a door or into a friend's car, out of it, gone from their page and back, or a call: news to everybody.
     const news =
-      roomKey(r) !== roomKey(was?.r) || (r && was?.r && away(r) !== away(was.r)) || (!!was && c !== was.c);
-    const { k: _, ...rest } = m;
-    const said = k ? m : rest;
+      roomKey(r) !== roomKey(was?.r) ||
+      (r && was?.r && away(r) !== away(was.r)) ||
+      (!!was && c !== was.c) ||
+      a?.[0] !== was?.a?.[0] ||
+      a?.[1] !== was?.a?.[1];
+    const { k: _, a: __, d, j, o, ...rest } = m;
+    const said = { ...rest, ...(k ? { k } : {}), ...(k && d ? { d } : {}), ...(a ? { a } : {}) };
+    const here = this.spot(me.down)!;
     for (const p of this.peers()) {
       if (p.id === from) continue;
       const to = this.of(p.id);
-      const wait = news ? 0 : r ? this.within(r, to) : this.wait(me.down, to);
+      const wait = news ? 0 : r ? this.within(r, to) : this.wait(here, to);
       // (What they look like is never left out, nor that they have stopped in the street.)
-      if (!m.w && (r || m.s[5] !== 0) && now - (to.told.get(from) ?? -Infinity) < wait) continue;
+      if (!m.w && (r || a || m.s[5] !== 0) && now - (to.told.get(from) ?? -Infinity) < wait) continue;
       to.told.set(from, now);
-      p.send({ ...said, from, ...(r || k ? { at: now } : {}) });
+      // (The job is for those who are along with them and for nobody else: it is most of the word.)
+      const job = j && to.down?.a?.[0] === from ? { j } : {};
+      // (And what they throw is for whoever drives them: that page says whether it was caught.)
+      const out = o && a?.[0] === p.id ? { o } : {};
+      p.send({ ...said, ...job, ...out, from, ...(r || k ? { at: now } : {}) });
     }
     if (this.game) this.set(gameMoved(this.game, from, now, this.rules), now);
     this.count(now);
@@ -462,7 +558,7 @@ export class StreetDesk {
   /** How long to leave between two words of somebody there, for somebody who is where `to` is. */
   private wait(at: Down, to: Known): number {
     const l = this.limits;
-    const from = to.down ?? to.eye;
+    const from = this.spot(to.down) ?? to.eye;
     // (A page that hasn't said where it looks, as a region's never do: as if a good way off.)
     if (!from) return l.mid;
     const reach = to.down ? 0 : to.eye!.far * 0.6;
@@ -549,6 +645,7 @@ export class StreetDesk {
             ...(k.down.w ? { w: k.down.w } : {}),
             ...(k.down.r ? { r: k.down.r } : {}),
             ...(k.down.k ? { k: k.down.k, at: now } : {}),
+            ...(k.down.a ? { a: k.down.a } : {}),
             ...(k.down.c ? { c: k.down.c } : {}),
           });
       if (this.game) p.send({ t: 'sg', game: this.game, now });

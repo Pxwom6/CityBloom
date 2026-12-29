@@ -1,16 +1,44 @@
 /**
  * Vite plugin for the parts of the game that come later (`src/client/later.ts`): writes into the built game
  * which files each part in `src/late/` is made of (its own, those only it brings along, and their styles), so
- * that the page can fetch them as often as it takes before it imports them. A part's files are named by their
- * content and the game's own names each of them already, so its own name still changes whenever theirs do.
+ * that the page can fetch them as often as it takes before it imports them. The list is written in once every file has
+ * its name, the one it is in too: so that that one's changes whenever theirs may, what the game was built from is put
+ * in it beforehand (`builtFrom`).
  */
-import { basename, dirname, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 /** The text in `later.ts` that the list takes the place of, as a string's insides. */
 const PLACE = '__LATE_FILES__';
 /** The same in `src/inside/rooms.ts`, for the rooms: a file each, too many for a list the menu has to fetch. */
 const ROOMS_PLACE = '__ROOM_FILES__';
+/** Either of them as a string of its own in a file. */
+const PLACES = new RegExp(`(["'\`])(${PLACE}|${ROOMS_PLACE})\\1`, 'g');
+
+/**
+ * What a build is made from, in a few letters: `said` (its number and the like), and every file in `paths`, folders with
+ * all there is in them. (Of a big file only its size: a building's model brings its own name with it.)
+ *
+ * The file with the list in it once kept its name from one version to the next while what it lists got new ones, and a
+ * browser that had it from before took it for the new one, asked for files that were gone, and never opened a city again.
+ */
+export function builtFrom(root: string, paths: readonly string[], said: string): string {
+  const sum = createHash('sha256').update(said);
+  const add = (at: string) => {
+    const is = statSync(join(root, at), { throwIfNoEntry: false });
+    if (is?.isDirectory()) for (const f of readdirSync(join(root, at)).sort()) add(`${at}/${f}`);
+    else if (is) sum.update(`${at} ${is.size} `).update(is.size < 1e6 ? readFileSync(join(root, at)) : '');
+  };
+  paths.forEach(add);
+  return sum.digest('hex').slice(0, 12);
+}
+
+/** A file's code with the places in it marked by that, or null where it has none. */
+export const marked = (code: string, from: string): string | null =>
+  code.search(PLACES) < 0 ? null : code.replace(PLACES, `$1$2 ${from}$1`);
+
 /** A room's own file (furniture several of them share has a name that begins with `_`), and what it is called. */
 const ROOM = /[\\/]recipes[\\/]inside[\\/][^\\/]+[\\/]([^_\\/][^\\/]*)\.ts$/;
 export const roomName = (id: string | null | undefined): string | null => ROOM.exec(id ?? '')?.[1] ?? null;
@@ -185,10 +213,19 @@ export function tooEarly(chunks: ReadonlyMap<string, Chunk>): string[] {
 }
 
 export function late(): Plugin {
+  let from = '';
   return {
     name: 'citybloom-late',
     apply: 'build',
     enforce: 'post',
+    configResolved({ root, base, mode, define, env }) {
+      const made = ['src', 'assets', 'scripts', 'vite.config.ts', 'package-lock.json'];
+      from = builtFrom(root, made, JSON.stringify([base, mode, define, env]));
+    },
+    transform(code) {
+      const with_ = marked(code, from);
+      return with_ === null ? null : { code: with_, map: null };
+    },
     generateBundle(_opts, bundle) {
       const chunks = new Map<string, Chunk>();
       for (const [name, c] of Object.entries(bundle)) if (c.type === 'chunk') chunks.set(name, c as never);
@@ -223,8 +260,8 @@ export function late(): Plugin {
         let written = 0;
         for (const c of chunks.values())
           for (const quote of ['"', "'", '`'])
-            if (c.code.includes(`${quote}${place}${quote}`)) {
-              c.code = c.code.replaceAll(`${quote}${place}${quote}`, `'${JSON.stringify(list)}'`);
+            if (c.code.includes(`${quote}${place} ${from}${quote}`)) {
+              c.code = c.code.replaceAll(`${quote}${place} ${from}${quote}`, `'${JSON.stringify(list)}'`);
               written++;
             }
         if (Object.keys(list).length && !written) this.error(`${place} isn't in the built game`);

@@ -80,6 +80,21 @@ function watchQuiet(ws: WebSocket, dead: () => void): { heard: () => void; stop:
   };
 }
 
+/**
+ * Tells of a player who is back on the page, or on a network: whoever waits to try a lost line again does it now. (The tries of a
+ * page out of sight come ever further apart.) Returns what stops it.
+ */
+export function whenBack(tell: () => void): () => void {
+  const w = typeof window === 'undefined' ? null : window;
+  const back = () => void (w?.document?.hidden || tell());
+  w?.addEventListener?.('online', back);
+  w?.document?.addEventListener?.('visibilitychange', back);
+  return () => {
+    w?.removeEventListener?.('online', back);
+    w?.document?.removeEventListener?.('visibilitychange', back);
+  };
+}
+
 /** Open a WebSocket; resolves once it's open, rejects if it can't connect within `timeoutMs`. */
 export function webSocketLink(url: string, timeoutMs = 8000): Promise<Link> {
   return new Promise((resolve, reject) => {

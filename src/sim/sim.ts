@@ -355,6 +355,7 @@ import {
 import { ferryPiers } from './systems/ferries';
 import {
   buildPark,
+  gateCost,
   moveRide,
   paintPark,
   paintPath,
@@ -362,6 +363,7 @@ import {
   parkReport,
   parkSettles,
   placeRide,
+  presentWaits,
   removeRide,
   setCoaster,
   setPark,
@@ -528,6 +530,7 @@ export type SimEvent = {
     | 'beachClean'
     // The theme park's first guests.
     | 'parkOpened'
+    | 'fairLeft'
     // The zoo: its first day open, and the day it has every kind of animal there is.
     | 'zooOpened'
     | 'zooFull';
@@ -2982,6 +2985,7 @@ export class Sim {
       war: this.warStats(),
       festivals: festivalsSummary(this),
       park: this.state.park ? { ...this.state.park.now } : null,
+      gateCost: gateCost(this.state),
       zoo: this.state.zoo ? { ...this.state.zoo } : null,
     };
   }
@@ -3145,6 +3149,7 @@ export class Sim {
       things: [...park.things.values()].map((t) => JSON.parse(JSON.stringify(t)) as ParkThing),
       land: park.land.slice(),
       paths: park.paths.slice(),
+      ...(presentWaits(this.state) ? { present: true } : {}),
     };
   }
 

@@ -9,6 +9,7 @@ import type { CoasterWish } from '../../src/sim/systems/themePark';
 import { TICKS_PER_MONTH } from '../../src/sim/time';
 import { buildTown } from '../helpers';
 import type { Note } from '../lockstep/lifeSection';
+import { played, storyOf } from './thumbs';
 import { readyRing, ringFromLine, type P2 } from '../../src/sim/park/ring';
 import { placeAt, type Track, type Ride } from '../../src/sim/park/track';
 import { DMath } from '../../src/sim/dmath';
@@ -62,6 +63,10 @@ export function runParkSection(): string[] {
   }
   return out;
 }
+
+/** Two rounds of the dodgems, which every page reckons by itself from everybody's thumbs. */
+export const runDodgems = (): string[] =>
+  ([[7, 2], [8, 8]] as const).map(([seed, players]) => `dodgems ${storyOf(played(seed, players))}`); // prettier-ignore
 
 /**
  * A park in a town, by the same commands in every browser: its gate, a bigger field, a coaster, rides and stalls, paths,
@@ -122,6 +127,11 @@ export function runParkTown(note: Note): string[] {
   put('carousel');
   put('popcorn');
   put('bench');
+  // The travelling fair's present: up, taken back and up again; and the next one, paid for.
+  put('slide');
+  go({ type: 'undo' });
+  go({ type: 'redo' });
+  put('slide');
   // A path of three squares wherever there is room for one, and the last of it taken up again.
   for (let b = 1; b < 30; b++)
     for (let a = -16; a < 14; a++) {

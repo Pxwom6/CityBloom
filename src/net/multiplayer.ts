@@ -11,7 +11,7 @@ import { hostingKit } from './hub';
 import { p2pConnect, type Signalling } from './p2p';
 import type { P2PHost } from './p2pHost';
 import { RoomSession, type SessionOptions } from './session';
-import { roomSlot } from '../client/autosave';
+import { roomSlot, type SharedCity } from '../client/autosave';
 import { writeSlot } from '../client/saves';
 import type { SaveMeta } from '../sim/save';
 import { decodeSnapshot } from './snapshot';
@@ -64,6 +64,8 @@ export async function keepRoomCopy(code: string, parts: string[], head: Partial<
 export class Multiplayer {
   readonly session: RoomSession;
   readonly kind: 'online' | 'p2p';
+  /** The city this browser shared here, if it made the room: kept with its place (`cityInRoom`). */
+  mine: SharedCity | null = null;
 
   private constructor(
     readonly code: string,
@@ -91,7 +93,7 @@ export class Multiplayer {
       const now = c && s.state !== 'closed' ? `${c.id} ${c.secret} ${s.isHost}` : '';
       if (c && now && now !== kept) {
         kept = now;
-        keepRoomPlace(code, c.id, c.secret, s.isHost);
+        keepRoomPlace(code, c.id, c.secret, s.isHost, this.mine);
       }
       // The room didn't know the player it was told of, and made a new one: the old place is no good.
       if (came && now && c && c.id !== came) places.forget('room', code, came);
@@ -103,6 +105,15 @@ export class Multiplayer {
       }
       prev?.();
     };
+  }
+
+  /** The city's page has saved it: the room's place says so, for the page that comes back. */
+  saved(mine: SharedCity): void {
+    const c = this.session.credentials;
+    if (!this.mine) return;
+    this.mine = mine;
+    if (c && this.session.state !== 'closed')
+      keepRoomPlace(this.code, c.id, c.secret, this.session.isHost, mine);
   }
 
   /** What friends type or follow to join: the code, and the key for a room in this browser. */
@@ -168,14 +179,17 @@ export class Multiplayer {
         : () => Promise.reject(new Error("Online rooms aren't set up yet, so this code can't be reached"));
     } else connect = () => p2pConnect(code, key ?? '', signalling(), 20_000, onHost);
     const again = await roomPlace(code);
-    return new Multiplayer(
+    const rejoin = again && { id: again.id, secret: again.secret };
+    const mp = new Multiplayer(
       code,
       kind === 'p2p' ? key : null,
       connect,
       driver,
-      { ...profile, ...(again ? { rejoin: again } : {}) },
+      { ...profile, ...(rejoin ? { rejoin } : {}) },
       null,
     );
+    mp.mine = again?.city ?? null;
+    return mp;
   }
 
   /** Leave the room; a host's browser closes it, and the guests are told who closed it (F10). */

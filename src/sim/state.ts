@@ -227,6 +227,11 @@ export interface SimState {
    * the gate and gone with it; a city without one has no such key.
    */
   park?: ParkState;
+  /**
+   * The travelling fair's present (`FUNFAIR`): `here` from a city's first gate on, `gone` once it stands in a park. No
+   * such key: no gate yet, or a park from before there was a present, which gets none (nor does the next one there).
+   */
+  fair?: 'here' | 'gone';
   /** The paint the whole city wears (`setPaint`, src/data/paints.ts); a city as built has no such key. */
   paint?: PaintId;
   /** What the whole city is dressed up with (`setDress`, src/data/dress.ts); no key: nothing. */

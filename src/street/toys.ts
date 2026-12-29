@@ -18,7 +18,7 @@ import { seeThrough } from './seeThrough';
  * each. Local x is forward and y up, as every vehicle and walker in the city has it.
  */
 
-type P3 = readonly [number, number, number];
+export type P3 = readonly [number, number, number];
 
 /** Pieces put together into one shape with a colour to each. */
 export class Toy {

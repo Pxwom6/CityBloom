@@ -77,6 +77,27 @@ export const roomCity = (code: string): PageCity => ({
   wrote: null,
 });
 
+/** A city shared from this browser: its name for itself, and the autosave its page last wrote (or was opened from). */
+export interface SharedCity {
+  id: string;
+  wrote: string | null;
+}
+
+/** What to remember of a city as it is shared, and at every autosave after (`PageCity`). */
+export const sharedCity = (c: PageCity): SharedCity => ({ id: c.id, wrote: c.wrote ?? c.opened });
+
+/**
+ * Whose page came back to its own room: the same city, whose autosave it is still. (Known by when that was made, not
+ * by how far on it is: played on alone since, it stands aside, and isn't written over by the room's.) In a friend's
+ * room, or with nothing known of it, a look at the room's.
+ */
+export function cityInRoom(code: string, mine: Partial<SharedCity> | null | undefined): PageCity {
+  const id = named(mine?.id);
+  if (!id || isRoom(id)) return roomCity(code);
+  const wrote = typeof mine?.wrote === 'string' ? mine.wrote : '';
+  return { id, start: -1, opened: wrote, wrote };
+}
+
 /** Is it in a friend's room now? */
 export const inFriendsRoom = (c: PageCity): boolean => isRoom(c.id);
 

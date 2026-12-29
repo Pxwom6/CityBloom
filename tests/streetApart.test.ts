@@ -34,6 +34,35 @@ describe('two friends in one place', () => {
     }
   });
 
+  it('on foot, though each sees the other as they were a moment ago: they stop where they came in', () => {
+    // Side by side through a door, at the same moment or nearly, whichever way it faces.
+    for (const late of [6, 10, 16])
+      for (const after of [0, 1, 3, 8])
+        for (const way of [0, 1, 2.5, Math.PI, 4]) {
+          const all = [person(1, 0, 0), person(2, 0, 0)];
+          const were = all.map((p) => [{ ...p }]);
+          let [last, far] = [0, 0];
+          for (let k = 0; k < 600; k++) {
+            all.forEach((me, i) => {
+              const them = were[1 - i]!;
+              const go = makeRoom(me, [them[Math.max(0, them.length - late)]!], 1 / 60);
+              // (They walk in for half a second first.)
+              const on = k >= i * after && k < 30 + i * after ? 1.6 / 60 : 0;
+              me.x += (go?.x ?? 0) + Math.cos(way) * on;
+              me.z += (go?.z ?? 0) + Math.sin(way) * on;
+              if (go && Math.hypot(go.x, go.z) > 1e-4) last = k;
+            });
+            all.forEach((p, i) => were[i]!.push({ ...p }));
+          }
+          for (const p of all)
+            far = Math.max(far, Math.hypot(p.x - Math.cos(way) * 0.8, p.z - Math.sin(way) * 0.8));
+          const what = `${late} frames late, ${after} after, ${way}`;
+          expect(last / 60, `${what}: still going after so many seconds`).toBeLessThan(2.5);
+          expect(far, `${what}: so far from where they walked to`).toBeLessThan(1);
+          expect(Math.hypot(all[0]!.x - all[1]!.x, all[0]!.z - all[1]!.z), what).toBeGreaterThan(0.7);
+        }
+  });
+
   it('are moved over sideways only, so that nobody is held up or pushed along', () => {
     const me = car(1, 0, 0, 0.7);
     for (const [x, z] of [

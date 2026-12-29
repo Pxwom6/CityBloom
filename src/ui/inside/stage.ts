@@ -1,6 +1,7 @@
 import type { Game } from '../../game';
 import { prefersReducedMotion } from '../../client/settings';
 import { Crowd, wayTo } from '../../inside/crowd';
+import { insidePlan } from '../../inside/plan';
 import { bellsOf, siteAt, whenOf, type Bell } from '../../inside/census';
 import { burns, noEntry, type Door } from '../../client/entry';
 import { aside, HOLD, inHand, soles, steppedOn, Used } from '../../inside/hand';
@@ -94,8 +95,10 @@ export interface RoomState {
   }[];
   people: { name: string; as: string; role: string; pose: string; x: number; y: number }[];
   hand: string | null;
-  /** The toy (its number) a finger finds at each spot asked about, or -1. */
+  /** The toy (its number) that a tap at each spot asked about would set going, or -1. */
   found: number[];
+  /** And what it means there besides: whoever is waved to or greeted, a seat, or where in the room it walks to. */
+  means: ({ toy: number } | { who: string } | { seat: number } | { floor: [x: number, z: number] | null })[];
   /** The toy that is really at each of those spots (nothing before it), or -1; and the toys that are in use. */
   under: number[];
   inUse: number[];
@@ -135,6 +138,11 @@ export interface RoomState {
 
 type Phase = 'coming' | 'bells' | 'open' | 'shut' | 'blind';
 type Hand = { toy: number } | { who: string } | { seat: number };
+/** What a finger is on as it comes down, and in which room: a toy, somebody (null: a friend), a free seat, or the floor. */
+export interface Aim {
+  room: Opened;
+  it: { toy: number } | { who: InRoom | null } | { seat: number } | { floor: [number, number] | null };
+}
 export interface Said {
   /** Over whom, or over which toy. */
   over: Hand;
@@ -154,8 +162,16 @@ const SAID = 5_200;
 const NEAR = 0.95;
 /** (A thing on a chair, or somebody by it, comes before the chair.) */
 const SEAT = 0.2;
-/** How near a seat a finger must be to mean it (px). */
-const ON_SEAT = { touch: 26, mouse: 14 };
+/** How near a seat a finger must be to mean it (px); and where it is on a toy that stands before the seat. */
+const ON_SEAT = { touch: 26, mouse: 14, through: 10 };
+/** What is no longer in reach keeps its button so long (ms): a finger may be on its way to it. */
+const LINGER = 300;
+/** A switch a friend has set so short a time ago (ms) was as it had been when this player reached for it. */
+const AT_ONCE = 350;
+/** A chair tapped while the other thumb walks waits so long (ms) for that thumb to be lifted. */
+const LATER = 2500;
+/** Said of a chair somebody else was quicker to. */
+const TAKEN = ['Too late: somebody’s sitting there now.', 'Taken! It looked like a good one, too.'];
 /** How long what somebody sends stands over their head (ms). */
 const EMOTE = 3200;
 /** Things a friend touched in one word are heard so far apart (s). */
@@ -177,6 +193,8 @@ export class RoomStage {
   own = false;
   view: RoomView | null = null;
   hand: Hand | null = null;
+  /** When it was last in reach. */
+  private handAt = -Infinity;
   private readonly used = new Used();
   said: Said | null = null;
   /** The street's own hands, if they walked in from there. */
@@ -210,6 +228,8 @@ export class RoomStage {
   /** Out through the door: not until they have come away from it once. */
   private away = false;
   private readonly calm = prefersReducedMotion();
+  /** When a friend last set each toy on or off. */
+  private readonly theirs = new Map<number, number>();
   /** Friends in the same room, and the line to them; null in a city played alone. */
   company: Company | null = null;
   private met: Mates | null = null;
@@ -223,6 +243,9 @@ export class RoomStage {
   private tune = { beat: 0, at: 0 };
   /** On their way to a seat that was tapped. */
   private sitAt: number | null = null;
+  /** A thumb, or a key, has them walking; and a seat that was tapped meanwhile. */
+  private steered = false;
+  private sitLater: { seat: number; until: number } | null = null;
   private readonly told = new Set<() => void>();
   /** Each frame, once drawn: the names over heads follow. */
   onFrame: () => void = () => undefined;
@@ -343,6 +366,10 @@ export class RoomStage {
       this.walker.x += (door.x - start.x) * k;
       this.walker.z += (door.z - start.z) * k;
     }
+    // (Until now the room before this one was still there: whatever was reached for in it is not in here.)
+    this.hand = this.said = this.sitAt = this.sitLater = null;
+    this.used.forget();
+    this.theirs.clear();
     this.on.clear();
     this.greeted.clear();
     this.due = [];
@@ -366,6 +393,7 @@ export class RoomStage {
     const ear: CompanyEar = {
       toy: (i, on, ago, nth) => {
         this.view!.set(i, on, ago);
+        this.theirs.set(i, performance.now());
         this.heard(i, on, ago, nth);
         // (The two of us have done it: that is said on both pages.)
         const words = on && ago < 1 ? this.paired(i) : undefined;
@@ -466,6 +494,11 @@ export class RoomStage {
     this.notify();
   }
 
+  private rest(): void {
+    this.dancing = false;
+    this.notify();
+  }
+
   /** The floor for whoever dances, and the tune; from two of them on the townspeople who stand about join in. */
   private party(dt: number, you: Shown): readonly Shown[] {
     const who = this.dancing ? [{ key: 'you', x: you.at[0], z: you.at[2] }] : [];
@@ -510,13 +543,18 @@ export class RoomStage {
   }
 
   private sit(i: number): void {
-    if (!this.seatable(i)) return;
-    this.seat = i;
     this.stroll = this.sitAt = null;
+    // (Free when it was tapped, or offered; somebody has sat down in it on the way.)
+    if (!this.seatable(i)) return this.tooLate(i);
+    this.seat = i;
     this.dancing = false;
     Object.assign(this.walker!, { vx: 0, vz: 0 });
     this.sound('swish');
     this.notify();
+  }
+
+  private tooLate(seat: number): void {
+    this.say({ seat }, '', this.next('taken', TAKEN));
   }
 
   private getUp(): void {
@@ -662,8 +700,13 @@ export class RoomStage {
     // (Away is up the picture, right is right of it, whichever way the room is turned.)
     const ahead = Math.PI / 2 - view.yaw;
     const ask = controls.steps(this.carry?.yaw(ahead) ?? ahead);
-    if (ask.x * ask.x + ask.z * ask.z > 0.0025) this.stroll = this.sitAt = null;
-    else if (this.stroll) {
+    this.steered = ask.x * ask.x + ask.z * ask.z > 0.0025;
+    if (this.steered) this.stroll = this.sitAt = null;
+    else if (this.sitLater) {
+      const { seat, until } = this.sitLater;
+      this.sitLater = null;
+      if (performance.now() < until) this.goTo(ground.places[seat]!.at, seat);
+    } else if (this.stroll) {
       const go = this.stroll.ask(w, dt);
       if (go) Object.assign(ask, go);
       else {
@@ -673,11 +716,16 @@ export class RoomStage {
     }
     if (ask.jump || ask.x || ask.z) {
       this.getUp();
-      if (this.dancing) this.dance();
+      // (Only the dance is over: whoever has tapped the floor or a chair is on their way there.)
+      if (this.dancing) this.rest();
     }
     // (Of two who sat down in one place at once, one gets up.)
     const p = this.seatPlace;
-    if (p && this.company?.taken(p.at, true)) this.getUp();
+    if (p && this.company?.taken(p.at, true)) {
+      const seat = this.seat!;
+      this.getUp();
+      this.tooLate(seat);
+    }
     if (this.seatPlace) return void w.led(w, 0, dt);
     this.makeRoom(dt);
     const [was, flying] = [w.gone, !w.grounded];
@@ -747,6 +795,9 @@ export class RoomStage {
   }
 
   private reach(hand: Hand | null): void {
+    const now = performance.now();
+    if (hand) this.handAt = now;
+    else if (this.hand && now - this.handAt < LINGER) return;
     if (JSON.stringify(hand) === JSON.stringify(this.hand)) return;
     this.hand = hand;
     this.notify();
@@ -783,29 +834,67 @@ export class RoomStage {
 
   // ---- hands
 
+  /**
+   * What a finger that has just come down is on, for its tap: by the time it is lifted the picture may have gone on under
+   * it, as they walk with the other thumb, and what they saw when they put it there is what they meant.
+   */
+  aim(x: number, y: number, touch: boolean): Aim | null {
+    const { view, crowd, opened } = this;
+    // (While the next room is on its way the last one is no longer there to be tapped: "Knock, knock…")
+    if (this.phase !== 'open' || !view || !crowd || !opened) return null;
+    const it = this.meant(x, y, touch);
+    if (it && 'who' in it) return { room: opened, it: { who: crowd.shown[it.who] ?? null } };
+    return { room: opened, it: it ?? { floor: view.floorAt(x, y) } };
+  }
+
   /** A tap or a click at a spot of the canvas: what is there answers, or the player walks to it. */
-  tap(x: number, y: number, touch: boolean): void {
-    const { view, crowd, opened, walker } = this;
-    if (!view || !crowd || !opened || !walker) return;
-    const hit = view.pick(x, y, touch ? 24 : 7);
-    const toy = hit && 'toy' in hit ? hit : null;
-    // (A chair behind a toy: whichever the finger is nearer the middle of.)
-    const seat = this.seatAt(x, y, Math.min(touch ? ON_SEAT.touch : ON_SEAT.mouse, toy?.far ?? Infinity));
-    if (toy && seat === null) this.use(toy.toy);
-    else if (hit && 'who' in hit) {
-      const p = crowd.shown[hit.who];
-      if (p) this.greet(p);
-      // (One of the friends: one waves to them.)
-      else this.wave();
-    } else {
-      const at = seat === null ? view.floorAt(x, y) : null;
-      const to = seat === null ? at && ([at[0], 0, at[1]] as const) : opened.ground.places[seat]!.at;
-      const way = to && wayTo(opened.ground, [walker.x, walker.y, walker.z], to, BODY.r);
-      if (!way) return;
-      this.getUp();
-      this.stroll = new Stroll(way.slice(1));
-      this.sitAt = seat;
+  tap(x: number, y: number, touch: boolean, aim = this.aim(x, y, touch)): void {
+    const { opened } = this;
+    if (this.phase !== 'open' || !opened) return;
+    // (Put down while another room was here: it is this one's now.)
+    if (aim?.room !== opened) aim = this.aim(x, y, touch);
+    if (!aim) return;
+    const { it } = aim;
+    if ('toy' in it) return this.use(it.toy);
+    // (One of the friends: one waves to them.)
+    if ('who' in it) return it.who ? this.greet(it.who) : this.wave();
+    const seat = 'seat' in it ? it.seat : null;
+    this.sitLater = seat !== null && this.steered ? { seat, until: performance.now() + LATER } : null;
+    if (seat !== null) return this.steered ? undefined : this.goTo(opened.ground.places[seat]!.at, seat);
+    const at = 'floor' in it ? it.floor : null;
+    if (at) this.goTo([at[0], 0, at[1]], null);
+  }
+
+  /** On their own feet to a spot of the floor, or to a seat and down on it. */
+  private goTo(to: readonly [number, number, number], seat: number | null): void {
+    const { ground } = this.opened!;
+    const w = this.walker!;
+    const go = (near?: number) => wayTo(ground, [w.x, w.y, w.z], to, BODY.r, near);
+    // (Into a pond, or behind a counter: as near as they get. Beyond the walls there is nowhere to go.)
+    const way = go() ?? (seat === null && insidePlan(ground.walls, to[0], to[2]) ? go(Infinity) : null);
+    if (!way) {
+      if (seat !== null) this.say({ seat }, '', 'There’s no way round to that one.');
+      return;
     }
+    this.getUp();
+    this.stroll = new Stroll(way.slice(1));
+    this.sitAt = seat;
+  }
+
+  /** What a finger at a spot of the canvas means: a toy, somebody, a free seat; or (null) the floor. */
+  private meant(
+    x: number,
+    y: number,
+    touch: boolean,
+  ): { toy: number } | { who: number } | { seat: number } | null {
+    const hit = this.view!.pick(x, y, touch ? 24 : 7);
+    if (hit && 'who' in hit) return hit;
+    // A chair behind a toy: whichever the finger is nearer the middle of. (On the toy itself, the chair only at its very
+    // middle: a finger on one end of the see-saw used to walk its player off to a chair a metre behind it, and to
+    // whoever was waiting at the other end nothing had happened.)
+    const by = touch ? ON_SEAT.touch : ON_SEAT.mouse;
+    const seat = this.seatAt(x, y, hit ? Math.min(by, hit.far, hit.on ? ON_SEAT.through : by) : by);
+    return seat === null ? hit : { seat };
   }
 
   /** The free seat a finger is on, or null. */
@@ -822,7 +911,7 @@ export class RoomStage {
   /** The thing in reach, by its button or a key. */
   act(): void {
     const { hand } = this;
-    if (!hand) return;
+    if (!hand || this.phase !== 'open') return;
     if ('seat' in hand) return this.seat === null ? this.sit(hand.seat) : this.getUp();
     if ('toy' in hand) {
       this.used.use(hand.toy, this.walker!);
@@ -873,9 +962,15 @@ export class RoomStage {
 
   private use(i: number, aloud = true): void {
     const toy = this.opened!.built.toys[i]!;
-    const on = this.view!.press(i);
-    this.heard(i, on);
-    this.company?.touched(i, on);
+    // (Two who reach for one switch at once have pressed it once, though the other's word was here a moment before this
+    // finger: else the light went on and off again, and neither had what they wanted.)
+    const theirs = toy.kind === 'switch' && performance.now() - (this.theirs.get(i) ?? -Infinity) < AT_ONCE;
+    this.theirs.delete(i);
+    const on = theirs ? this.view!.toys[i]!.on : this.view!.press(i);
+    if (!theirs) {
+      this.heard(i, on);
+      this.company?.touched(i, on);
+    }
     const both = on ? this.paired(i) : undefined;
     // (By foot nothing is said, but for what two have done together.)
     if (both) this.say({ toy: i }, '', this.next(`pair:${i}`, both.says));
@@ -1083,8 +1178,14 @@ export class RoomStage {
       })),
       hand: this.handWords,
       found: finger.map(([x, y]) => {
-        const hit = view?.pick(x, y, 24);
-        return hit && 'toy' in hit ? hit.toy : -1;
+        const it = view && opened ? this.meant(x, y, true) : null;
+        return it && 'toy' in it ? it.toy : -1;
+      }),
+      means: finger.map(([x, y]) => {
+        const it = this.aim(x, y, true)?.it ?? { floor: null };
+        if ('who' in it) return { who: it.who?.key ?? '' };
+        const to = 'floor' in it ? it.floor : null;
+        return to && !insidePlan(opened!.ground.walls, ...to) ? { floor: null } : it;
       }),
       under: finger.map(([x, y]) => {
         const hit = view?.under(x, y);

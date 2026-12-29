@@ -1,4 +1,4 @@
-import { PARK, PARK_NAMES, PARK_THING } from '../../data/park';
+import { FUNFAIR, PARK, PARK_NAMES, PARK_THING } from '../../data/park';
 import { MAP_SIZE } from '../../data/world';
 import { emptyPark, isCalled, isLook, type ParkState } from '../systems/themePark';
 import { FINE_SIZE, LAND_SIZE, landOf, type ParkThing } from './frame';
@@ -26,7 +26,8 @@ function readThing(v: unknown): ParkThing | null {
     return {
       ...base,
       kind: 'gate',
-      cost: PARK.cost,
+      cost: o.gift === true ? FUNFAIR.gate : PARK.cost,
+      ...(o.gift === true ? { gift: true as const } : {}),
       at: { x: at.x, z: at.z, angle: at.angle },
       price: int(o.price, PARK.price.least, PARK.price.most) ? o.price : PARK.price.first,
       open: o.open !== false,
@@ -50,6 +51,7 @@ function readThing(v: unknown): ParkThing | null {
     };
   }
   const info = PARK_THING.get(o.kind);
+  if (info?.id === FUNFAIR.ride && o.gift === true) return { ...base, kind: info.id, cost: 0, gift: true };
   return info ? { ...base, kind: info.id, cost: info.cost } : null;
 }
 

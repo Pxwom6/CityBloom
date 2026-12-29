@@ -1,4 +1,5 @@
 import { execSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { shot, watchErrors, clickMain, keepNotices, mainButton } from './helpers';
 
@@ -29,6 +30,12 @@ test('M15: first launch picks graphics; the app installs, plays offline after on
     env: { ...process.env, BUILD_ID: 'e2e-next' },
     stdio: 'ignore',
   });
+  // A file kept from one version is taken for the next one's where it has the same name: so it is the same. (The list of
+  // the late parts wasn't, and whoever had played before never got a city open again: tests/lateNames.test.ts.)
+  for (const f of readdirSync('dist-e2e/assets').filter((f) => existsSync(`dist-e2e-next/assets/${f}`)))
+    expect(readFileSync(`dist-e2e-next/assets/${f}`).equals(readFileSync(`dist-e2e/assets/${f}`)), f).toBe(
+      true,
+    );
   // The e2e server's switches (e2e/serve.mjs), at the host root.
   const server = async (path: string) =>
     expect((await request.get(new URL(path, baseURL).href)).ok()).toBe(true);

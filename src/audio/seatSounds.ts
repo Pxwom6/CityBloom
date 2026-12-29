@@ -48,7 +48,10 @@ export type SeatSound =
   | 'squelch'
   | 'flump'
   | 'fanfare'
-  | 'cluck';
+  | 'cluck'
+  | 'bump'
+  | 'hat'
+  | 'swap';
 
 /** One of them, made into `k` (tests make them without a loudspeaker). `how` is 0 to 1. */
 export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
@@ -396,6 +399,45 @@ export const SEAT_SOUNDS: Record<SeatSound, (k: Kit) => void> = {
     for (const [i, t] of [0.42, 0.56, 0.68].entries())
       k.puff(t, { colour: 'pink', filter: 'lowpass', f: 620 - i * 90, q: 0.7, gain: 0.26 * k.how, a: 0.006, d: 0.1 }); // prettier-ignore
   },
+  /** Rubber on rubber: "Boing!", with a squeak in it that a phone's small speaker has a voice for. */
+  bump(k) {
+    const f = k.about(235 - 60 * k.how, 0.1);
+    k.puff(0, { colour: 'pink', filter: 'bandpass', f: line(0, 1300, 0.09, 420), q: 0.9, gain: 0.85 * k.how, a: 0.002, hold: 0.012, d: 0.11 }); // prettier-ignore
+    k.tone(0, { f: line(0, f * 1.9, 0.07, f * 0.75, 0.16, f * 1.5, 0.27, f * 1.05, 0.38, f * 1.3), type: 'triangle', gain: 0.27 * k.how, a: 0.002, hold: 0.08, d: 0.27 }); // prettier-ignore
+    k.tone(0.01, { f: line(0, f * 6.2, 0.08, f * 3.6, 0.17, f * 5), type: 'triangle', gain: 0.075 * k.how, a: 0.003, hold: 0.05, d: 0.13 }); // prettier-ignore
+  },
+  /** One hat goes over: up like a cork, and down onto the pile. */
+  hat(k) {
+    k.tone(0.03, { f: line(0, 430, 0.05, 900, 0.36, 1650), type: 'triangle', gain: 0.13 * k.how, a: 0.006, hold: 0.2, d: 0.16 }); // prettier-ignore
+    k.puff(0.02, { colour: 'white', filter: 'bandpass', f: 1500, q: 1.6, gain: 0.32 * k.how, a: 0.002, d: 0.035 }); // prettier-ignore
+    k.tone(0.62, { f: line(0, 520, 0.05, 330), type: 'triangle', gain: 0.24 * k.how, a: 0.002, d: 0.08 });
+    k.puff(0.62, {
+      colour: 'pink',
+      filter: 'bandpass',
+      f: 900,
+      q: 1.1,
+      gain: 0.38 * k.how,
+      a: 0.002,
+      d: 0.05,
+    });
+  },
+  /** All of them, both ways at once: one whistle goes up while the other comes down. */
+  swap(k) {
+    for (const [a, b] of [
+      [520, 1500],
+      [1420, 480],
+    ] as const)
+      k.tone(0.05, {
+        f: line(0, a, 0.5, b),
+        type: 'triangle',
+        gain: 0.12 * k.how,
+        a: 0.02,
+        hold: 0.38,
+        d: 0.14,
+      });
+    for (let i = 0; i < 5; i++)
+      k.tone(0.6 + i * 0.05, { f: line(0, 700 - i * 60, 0.03, 440 - i * 40), type: 'triangle', gain: 0.17 * k.how, a: 0.002, d: 0.05 }); // prettier-ignore
+  },
   /** For whoever has the crown. */
   fanfare(k) {
     for (const [t, f, d] of [
@@ -532,6 +574,34 @@ export class SeatSounds {
     return { rattle, loud, joints, deep };
   }
 
+  /** An electric motor, from standing by to flat out (0 to 1): in the middle of what a phone plays. */
+  hums(k: number): void {
+    const b = this.bus();
+    if (!b || (!k && !this.motor)) return;
+    if (!this.motor || this.motor.ctx !== b.ctx) {
+      const { ctx, out } = b;
+      const loud = ctx.createGain();
+      loud.gain.value = 0;
+      loud.connect(out);
+      const tones = [1, 2.01, 3.02].map((n) => {
+        const tone = ctx.createOscillator();
+        tone.type = 'triangle';
+        tone.frequency.value = 130 * n;
+        tone.connect(loud);
+        tone.start();
+        this.going.push(tone);
+        return { tone, n };
+      });
+      this.motor = { ctx, loud, tones };
+    }
+    const now = b.ctx.currentTime;
+    this.motor.loud.gain.setTargetAtTime(0.016 * Math.min(1, k * 1.5), now, 0.08);
+    for (const { tone, n } of this.motor.tones)
+      tone.frequency.setTargetAtTime((120 + 150 * Math.min(1.2, k)) * n, now, 0.12);
+  }
+  private motor: { ctx: AudioContext; loud: GainNode; tones: { tone: OscillatorNode; n: number }[] } | null =
+    null;
+
   /** On a slow ride: the wind, from none on the ground to a breeze as high as it goes (0 to 1). */
   air(high: number): void {
     this.speed(0);
@@ -609,6 +679,8 @@ export class SeatSounds {
     this.wheels?.loud.disconnect();
     this.wheels?.wind.disconnect();
     this.rails?.loud.disconnect();
+    this.motor?.loud.disconnect();
+    this.motor = null;
     this.going = [];
     this.wheels = this.rails = this.ctx = null;
   }

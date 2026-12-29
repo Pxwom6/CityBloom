@@ -43,7 +43,12 @@ without timers works too.
   near the finish, no quicker than anything can go, and no more than 2.5 s better than its own watch says.
 - **Hide and seek.** One counts 25 s, the rest hide within 130 m. The room tags: 2.6 m apart, on foot, about the same height.
   Whoever is found helps to look. First found counts next time. Three minutes.
-- **A dropped line** is waited for 20 s, then left out.
+- **A dropped line** is waited for 20 s, then left out. On the page it belongs to the game goes on meanwhile: a hider stays
+  where they hid, a racer's own watch stops as they come home. A visitor in a friend's city is given their number back.
+  A line that was lost is tried again at once when its player is back on the page or on a network, in a region too (`whenBack`);
+  a visitor's is given up after a minute of tries, and tried anew then, or when they next go down.
+- **It begins for everybody who said yes**: out of a room, off a ride; and a racer who hears of it only after the off is put on
+  the grid all the same.
 
 ## Decisions, with why
 

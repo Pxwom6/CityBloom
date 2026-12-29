@@ -15,12 +15,12 @@ import { BUILD_ID, GAME_TITLE, IS_TEST_BUILD } from './config';
 import { SimClient } from './client/simClient';
 import { ClientWorld } from './client/world';
 import { GameRenderer } from './render/renderer';
-import { Game } from './game';
+import { Game, localFlag } from './game';
 import { App } from './ui/App';
 import { MAP_PRESETS, MAP_SIZE, type MapPreset } from './data/world';
 import { SCENARIO } from './data/scenarios';
 import { cleanLooks } from './data/looks';
-import { decodeSave, fromNewer, openSave, readSlot } from './client/saves';
+import { decodeSave, fromNewer, latestOf, openSave, readSlot } from './client/saves';
 import { goTo } from './client/goTo';
 import { loadBattle, loadTown } from './client/battles';
 import { BATTLE_V4 } from './sim/battle/types';
@@ -56,8 +56,8 @@ import { wearKeptLooks } from './client/looksWorn';
 import { notOpened } from './client/notOpened';
 import { townPose } from './client/townPose';
 import type { CameraPose, CameraPresetName } from './render/camera';
-import { planMatch, type MatchPlan } from './client/matchBoot';
-import { isAutosave, openedCity, roomCity } from './client/autosave';
+import { cityInMatch, planMatch, type MatchPlan } from './client/matchBoot';
+import { cityInRoom, isAutosave, openedCity } from './client/autosave';
 import { onNow } from './client/lifeNotices';
 import { relayUrl, signalling } from './net/multiplayer';
 import { runFrames } from './client/frameLoop';
@@ -256,7 +256,7 @@ async function boot(): Promise<void> {
   const params = new URLSearchParams(location.search);
   // The hand-made building models download while the city is made, opened or fetched from a room.
   // (Test builds may have the kit's buildings made as slowly as a phone would.)
-  if (IS_TEST_BUILD) designs.slow = Number(localStorage.getItem('citybloom.designSlow')) || 1;
+  if (IS_TEST_BUILD) designs.slow = Number(localFlag('citybloom.designSlow')) || 1;
   const models = loadModels();
   // Without a city to open, show the main menu over a backdrop map. An invite carries a room's code
   // and, for a room in a player's browser, its key (F2).
@@ -449,10 +449,13 @@ async function boot(): Promise<void> {
   joinError ??= missing?.text ?? null;
   // A player's save that opened (not the menu's demo town).
   const save = !menu && opened ? found : null;
+  // Back in a quick match: the city as this page last had it.
+  const matchCity = matchPlan && (await cityInMatch(matchPlan));
+  const backInMatch = matchCity && (await client.load(matchCity, IS_TEST_BUILD).catch(() => null));
   const snap = joined
     ? joined.snap
     : matchPlan
-      ? await client.init(matchPlan.options, IS_TEST_BUILD)
+      ? backInMatch || (await client.init(matchPlan.options, IS_TEST_BUILD))
       : challengePlay || watched
         ? await client.init(
             challengeOptions(challengePlay ?? watched!.run.def, CHALLENGE_TOWN),
@@ -577,15 +580,21 @@ async function boot(): Promise<void> {
   } else if (joined) {
     game.attachNet(joined.mp);
     // Its autosaves keep out of the player's own slot.
-    if (joinInvite) game.city = roomCity(joinInvite.code);
+    const { mine } = joined.mp;
+    if (joinInvite) game.city = cityInRoom(joinInvite.code, mine);
     game.setCamera(inTown(), true);
     // A friend's city records on this machine under the room's code; nothing is sent (M45).
-    if (joinInvite) void game.timelapse.begin(`room-${joinInvite.code}`, false);
+    const film = joinInvite && `room-${joinInvite.code}`;
+    if (film && !mine) void game.timelapse.begin(film, false);
     // Whom this player follows here, from their own copy of the friend's city: coming back, or a phone
-    // reloading the page, had them start again with nobody.
-    void readSlot(`auto-${game.city.id}`)
+    // reloading the page, had them start again with nobody. (In a room of their own, from their city's
+    // autosave, and its timelapse goes on.)
+    void (mine ? latestOf(game.city.id) : readSlot(`auto-${game.city.id}`))
       .catch(() => null)
-      .then((own) => game.life.begin(own?.meta ?? null));
+      .then((own) => {
+        if (film && mine) void game.timelapse.begin(own?.meta.timelapse ?? film, false);
+        game.life.begin(own?.meta ?? null);
+      });
     // (With what they have walked in on, and the way there.)
     const on = onNow(world.stats.festivals, world.stats.tick);
     const spot = on && world.civics.get(on.civic);
@@ -601,7 +610,7 @@ async function boot(): Promise<void> {
     // it (`Game.keepMatchPlace`), so a reload is the same player in the same match.
     const plan = matchPlan;
     game.match.begin({ invite: plan.invite ?? '', kind: plan.kind, round: plan.round, city: plan.city });
-    game.setCamera(newTown(), true);
+    game.setCamera(backInMatch ? inTown() : newTown(), true);
     history.replaceState(null, '', location.pathname);
     void (async () => {
       const ok = plan.host
@@ -614,12 +623,14 @@ async function boot(): Promise<void> {
       if (!ok) setTimeout(() => location.replace(location.pathname), 4000);
       else if (plan.rejoin && game.match.phase === 'playing' && !game.match.sittingOut)
         game.toast(
-          'You’re back in the match. A match’s city isn’t saved, so yours starts again from an empty map.',
+          backInMatch
+            ? 'You’re back in the match, with your city as you left it.'
+            : 'You’re back in the match. Your city couldn’t be kept, so it starts again from an empty map.',
           'info',
           9000,
         );
     })();
-    // Closing or reloading the page mid-match loses the city: the browser asks first.
+    // Closing or reloading the page mid-match loses time, and the match if it isn't come back to: the browser asks first.
     window.addEventListener('beforeunload', (e) => {
       if (!game.match.asksBeforeLeaving) return;
       e.preventDefault();
@@ -712,6 +723,12 @@ async function boot(): Promise<void> {
     game.setCamera(save ? inTown() : newTown(), true);
     if (save && loadSlot) game.openedFrom(loadSlot);
     if (save && loadSlot) game.city = openedCity(loadSlot, save.meta);
+    if (save && params.get('tab') === '1')
+      game.toast(
+        `You played ${world.stats.cityName} on in another tab: this is how you left it there.`,
+        'info',
+        7000,
+      );
     // An autosave set aside goes back to being the autosave as it's played.
     if (loadSlot && isAutosave(loadSlot)) game.slot = null;
     // A finished weekly challenge whose score is still to be posted (the challenge screen's button).

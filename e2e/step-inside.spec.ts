@@ -36,11 +36,14 @@ async function openTown(page: Page, touch: boolean): Promise<void> {
   await frames(page, 4);
 }
 
-/** The street's own late file, asked for. */
+/**
+ * The street's own late file, or its styles, asked for. (A `street-….js` the menu fetches is `relay/street.ts`: what may be
+ * said in a room, which every page knows.)
+ */
 function watchStreetFile(page: Page): () => number {
   let n = 0;
   page.on('request', (r) => {
-    if (/late-street|assets\/street-/.test(r.url())) n++;
+    if (/late-street|assets\/street-[^/]+\.css/.test(r.url())) n++;
   });
   return () => n;
 }

@@ -1,5 +1,70 @@
 # PROGRESS
 
+## Something under the hill (branch `the-dig`, 27 December 2026): five finds stand, each from the flag to the room
+On `next-update-3` (c3b36848), for the update after it (docs/plans/the-dig.md):
+- **A dig**: from 2,000 residents a flag stands beside a road ("Clonk!"). Four holes, each deeper, $5,000 to $15,000 and a game month each,
+  then a hall for $20,000. Rules in `src/sim/systems/dig.ts` (`Civic.dig`, commands `digOn` and `digBrush`, the read-only query `digSpot`),
+  figures in `src/data/dig.ts`, each find's words in `src/data/digs/`.
+- **What can be down there**, by the city's seed: forty gnomes and a general (rubbed free; they only move when nobody looks), a tram from 1911
+  (wound up with a winch; rung for, eaten in, and rocked by two until umbrellas fall out) and a dinosaur who was digging (knocked free, a note a
+  bit; its ribs are played, by two as a duet, and it works to music), a pirate ship (hauled free by a rope, pull by pull; her cannon fires one sock at a
+  time at whoever stands nearest, and two keys open a chest) and a giant's teapot (a thumb on its steam, and let go; two ropes lift its lid, and there are
+  moles in it). Each has a hall and a room; the plan lists the files a find is made of.
+- **Saves 36, protocol 17**; `STREET_PROTOCOL` stays 13. A city that doesn't dig hashes, saves and plays as before; none in challenges,
+  matches and scenarios while they are played.
+- **Drawn** by a late part (`src/render/dig/`, `src/late/dig.ts`): the pit is cut out of the lawn and one walks down into it. **Down there**
+  (`src/street/dig/`) a `Lens` has the view and the hands to itself. After dark the lamps light walls, floor, find and whoever is down there.
+- **Every city gets a flag**: free land by a road, else an empty zoned lot, else a field behind the houses with a path to it
+  (`src/render/dig/path.ts`). `npx tsx scripts/dev/digspots.ts <saves> [--zoned]` says where it stands in saved cities, and how long that takes.
+- For tests and pictures any find can be had: `{ type: 'cheat', cheat: 'dig', find, state, free }`.
+- **Played by a finger from the flag to the hall** (gnomes, tram, bones; sideways, 1×): two and a half minutes of play and three of waiting for the hall. The
+  notice opens the flag's card, whoever comes up finds the pit's card open, an empty hole is dug on from down there (`Bent.further`, `digOn`), and
+  nothing is said twice. The digger's third hole couldn't be finished by hand (bits of its crust lay outside the picture): mended, `tests/digBones.test.ts`.
+- **What a tap by the flag means**: `DigClient.hit` (`tests/digFlag.test.ts`); a pit and its hall are pointed at by what stands there (`src/render/tops.ts`).
+- Pictures: `docs/screenshots/the-dig/` (`the-dig.jpg`, `down-there.jpg`, `the-tram.jpg`, `the-digger.jpg`, `the-ship.jpg`, `the-teapot.jpg`).
+  Tests: `tests/dig*.test.ts`, `tests/lockstep/digSection.ts`, `e2e/the-dig.spec.ts` and, two players, `e2e/the-dig-two.spec.ts`:
+  all pass in Chromium and in WebKit.
+- **Seen in browsers and played by a finger, all five** (27 December, evening; the end of the plan says what came of it): the dig's four specs and the nine
+  of the street and the rooms in both engines, the whole unit suite (572 files, 14,370 passed, 1 skipped), `xbrowser` in Chromium and WebKit, the live
+  tests. Mended on the way: nobody could walk up to the ship's wheel, an empty hole of the teapot's showed bare earth, a corner of sugar came
+  through the cup.
+- **The full round** (night of 28 December 2026, all on the iMac, all on the one commit 993a78f8; the version before it is c3b36848):
+  - types, lint and format; the relay's live tests (28); the same city in Node, Chromium and WebKit (10; Firefox doesn't start there). The whole unit
+    suite was run on 619c7e0d, whose code is the same.
+  - Chromium: 172 files, 570 tests; 567 at the first go. The other three were the tests' own doing, mended in 5bbf9f69 and run again: a click on the map
+    fell on a notice (`fast-hands`, `m6-traffic`: a town with everything unlocked gets its flag at once, and "Clonk!" is one notice more in the
+    corner), and a street was sought while the view still glided (`first-hour-phone`; it misses now and then on c3b36848 too). A click on the map
+    after days gone by at once is `clickMap` (`e2e/phone.ts`). The six playthroughs: 16 tests.
+  - WebKit: 55 files, the dig's four among them. The same three as on c3b36848 fail five tests (`menu-tidy`, `menu-settings`, `owner-phone`); the
+    sixth to fail was `first-hour-phone`'s, mended. Two browsers joined directly, in WebKit: seven tests, all passed.
+  - Balance: two seeds, three mayors, twelve years: the same six cities as on c3b36848 but for the save's version (36 for 35): a flag is worked out
+    when it is asked for and nothing of it is kept. Challenge weeks 0 to 55 end on the same score; 48 careless runs of weeks 40 to 55, with houses on
+    fire pulled down and put back, replay to the same city.
+  - 83 old saves, scenarios and lessons (from save 10 on) open, play two days and open again as on c3b36848. Eight cities saved with two houses each
+    that burned for ever: there they burn on, here they are out within a day.
+  - Beside an open pit, by day and at night, and in the five halls a phone's screen keeps the 60 pictures a second it is held to in WebKit, as the street
+    without does. What a picture takes in Chromium let off its leash: 2.5 ms from the kerb with only the flag there, 2.6 to 3.1 beside a pit (the tram's is
+    the dearest); from the map no difference; in a hall 1.8 ms of work, in a home 1.6. A street, a room, the wheel and the dodgems keep their 60 as on
+    c3b36848, and the big city's ticks are as they were (0.68 ms with 105,000 residents).
+  - Before the menu a new player fetches 1,637 KB (1,629 before); 2,436 KB are kept for playing offline (2,341 before), 57 of them the finds' drawings,
+    which only a city with a flag or a pit asks for.
+- **Not run**: Firefox; `soak`; the rest of the files in WebKit; a real iPhone (the list "To try on the phone").
+- **`burning-undo`** (5664f6ca) is in: a house that burned for ever is put right as a city is opened. An old save goes through it and through 36
+  (`tests/dig.test.ts`).
+- **Joined with `next-update-3`** (c3b36848): what hands do down there is `g` in the street's word (`d` is how a dodgem is driven). **Joined with
+  `the-dig-2`** (ad055732): the ship and the teapot, with `the-ship.jpg` and `the-teapot.jpg`, `tests/digShip`, `tests/digTeapot`, `e2e/the-dig-ship`
+  and `e2e/the-dig-teapot`. Before that all fifteen browser tests of the dig had passed in Chromium, thirteen in one go and two after a mend or a second
+  try.
+- **Checked on the joined branch, without a browser** (27 December, two workers): types, lint, and 100 named unit files of the dig, the street, the
+  rooms, the park, matches, the builder and the lockstep, all green; the five halls, budgets, code list and fixtures made anew came out as they were (603 pieces, 24 at the end).
+- **The ship's hall was red in two files nobody had named** (`tests/kit.test.ts`, `tests/flicker.test.ts`; the mayor's house found the first): posts and a
+  door open at one end, two colours in one plane at her stern and on the waves, and a wheel that hung over the porch. Mended in the pieces and the recipe;
+  whoever adds a piece or a design runs `tests/kit*`, `tests/designs`, `tests/flicker`, `tests/builder` and `tests/inside` as well.
+- **Run whole on the iMac, 27 December, 14:28**: the unit suite, 14,010 of 14,022 (1 skipped, 11 failed). Nine of the eleven were real and are mended, each run
+  again and green (stand-in games in tests that knew of no dig, Learn's towns at saves 35, what is for two must start by a step); `tests/park/haunted` and
+  `tests/park/teacups` only ran out of time on a full machine and pass alone. The suite hasn't been run whole since. The cross-browser test is green in
+  Chromium and WebKit; Firefox's engine isn't on the iMac (`xbrowser.yml` has it).
+
 ## Two in one car, the dodgems, lamps at night and the fair's present (branch `next-update-3`, 27 December 2026): joined
 **The update trap (28 December):** as it stood (125bea22) this version would have opened no city for whoever had played the live one; mended in
 `scripts/vite-late.ts`, `src/client/goTo.ts` and `src/pwa/sw.js`, and tried from the live game's own files in both engines with

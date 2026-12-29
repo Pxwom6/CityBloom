@@ -4629,6 +4629,68 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.
 - *Protocol 16*: a page of before knows nothing of how somebody drives and would have another round.
 
+## Something under the hill (December 2026)
+
+- *A dig is paid for in five bites of $5,000 to $20,000, a month apart*: a town of 2,000 that never stops growing can't save up, but it can
+  always spare a little, and each bite shows a bit more (docs/plans/the-dig.md).
+- *The flag is no part of the city*: it is worked out when a page asks where it stands, on ground nobody has zoned or built on. Build there, and
+  it stands somewhere else. So a city that never digs is the same city to the bit.
+- *Everybody gets a flag in the end*: with no free land by a road it stands on an empty lot somebody has zoned (the zone gives way when the hole is
+  dug, as under any building), and with every lot built on, in the fields behind the houses, with a path. Nothing is ever pulled down for it.
+- *Only something under the hill may lie 122 m from its road* (`findAccess`): the hall that ends there wants visitors, and a path is enough for them.
+- *The pit is cut out of the lawn, not pressed into it*: the land is known every eight metres, and a hole of that would be a bowl.
+- *A piece brushed free is a command like any other*, so friends see it, a save keeps it, and no new message goes through the street.
+- *The diggers begin with the last piece and whoever comes down to help with the first*, so that nobody stands in anybody's way.
+- *A gnome moves only while neither the player nor a friend has him in sight*, and on each page for itself: two friends can hold them all, and
+  nothing of it needs to be sent.
+- *Nobody buys a hole*: filling one in pays nothing, and says so before it does it.
+- *The flag grows with the distance*: at its own size it was a red dot from as high as one plays.
+- *Whoever goes down is set down along the front rank, not with their back to the wall*: the pit's edge filled a third of a phone held upright.
+- *A phone draws forty gnomes in 2,000 triangles from the map* (3,600 with the earth on them), and only the two nearest with every button when
+  somebody stands among them.
+- *Each find has a movement of its own for a thumb*: the gnomes are rubbed, the digger is knocked at, the 8:14 is wound up. Four times the same
+  rubbing would have been one find with four pictures.
+- *What a find is lives in its own files* (docs/plans/the-dig.md has the list), so that two can be made at once and a sixth later.
+- *The digger works to music and the snail doesn't*: whoever plays on its ribs sees at once that something came of it.
+- *Held sideways the ribs go up through the left half of the picture and the band has the right one*: from the side, as it was first, all eight
+  lay across the picture and nobody saw who worked to them.
+- *The 8:14 has a shorter pit than the others, a crowd with tomatoes and then a queue*: from the map a tram is a thin thing in a big square.
+- *The driver's sandwich is never finished, and the tram's bell only says that it has stopped*: nothing down there can be used up, so whoever comes
+  later finds what the first one found.
+- *What friends do down there goes over the street's own small numbers* (which rib, which end), checked and capped, so `STREET_PROTOCOL` stays 13; a
+  page that doesn't know them hears nothing.
+- *The lamps of a pit are one more mesh with their light on it, not lights of three.js's*: those would have every material in the city made again.
+- *Diggers step out of the picture of whoever is bent over a piece*: on a phone held upright one of them filled a third of it.
+- *The ship is hauled, not dug*: a rope to pull on hand over hand, because a rub, a knock and a winch were taken, and because it is the one thing one
+  would do to a ship. It slips back a little, never past where a lump of earth has come off, so nobody loses what they have done.
+- *A sock flies at whoever is nearest to the cannon*, and nobody aims: every page works out the same head from the same places, so all a friend's page
+  has to hear is that somebody fired.
+- *A room may lean* (`Toy.roll`): the picture is turned, not the room, so nobody falls over and a finger still finds what it points at. With less
+  motion asked for it stays level, and only what is loose slides.
+- *What slides takes its time* (`Turn.slow`): everything else in a room opens in a blink, which is right for a drawer and wrong for a barrel.
+- *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
+  somebody in an open pit was told that something new stands there, and set down outside.
+- *The first hole of the ship has her pole in it, sprung up out of the ground with its flag*: a short pole in a hole said nothing from the map.
+- *A room is set out so that a phone held upright has nearly all of it in sight of the door* (`tests/inside/upright.ts` asks a room): two or three toys
+  by the side walls may want a step, none may be out of reach altogether.
+- *The teapot is held shut and let go*: a rub, a knock, a winch and a rope were taken, and a kettle that is about to whistle is something everybody has
+  waited for. There is no wrong moment: too soon costs a second, too late goes off by itself.
+- *The town on the pot is the player's own* (`FindShow.look`): asked for once, as the pot is made, from the page's own copy of the city, so nothing is
+  sent or saved, and a friend sees the same as they have the same city.
+- *Two ropes six steps apart hold for four seconds*: enough for two who shout, and for one who runs. A thing for two that one can't do at all is
+  a thing most players never see.
+- *Whoever has the lid off is lifted to its rim for four seconds* (`Peek`): from beside a pot three floors high one would hear of moles and never see one. A
+  finger ends it, and a friend who only stands there keeps their own view.
+- *The town goes all the way round the pot, high and low by turns*: each on the side it stands on was truer, but a dig lies at the edge of a town and had
+  trees on three sides of its pot, and in a city of towers the biggest of each side made a blue fence.
+- *Whoever sits in the cup is tea, and the cup is the way to be in it*: no rule, no seat and no message; the biscuit is a ramp, and the tea has a floor.
+- *A noise is measured before it is kept* (`peak` and loudness beside the street's own): the pot's moo, toot and slurp were louder than a bus's horn, and
+  its hiss couldn't be heard on a phone.
+- *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
+- *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.
+- *Of two friends in the dig the one who came into the room later begins with the last piece*, as the plan had it ("each takes another piece") and the game hadn't. Not at the ship's rope and
+  the teapot's steam, where a second pair of hands at the same one is the point. A friend before the lens is drawn a step aside, as the diggers are.
+
 ## The update trap (28 December 2026)
 - *The file that lists the late parts changes its name with every build* (`builtFrom` in `scripts/vite-late.ts`): the list was written into it
   after it had its name, so two versions had one name for two files, and the copy kept for offline play gave the old one out. Whoever had played

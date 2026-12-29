@@ -54,6 +54,7 @@ describe('the first download', () => {
     ['the wardrobe', /^src\/look\/(clothes|heads|suits)\.ts/],
     ['the builder, and the shelves it builds from', /^src\/(builder\/|models\/(kit\/shelves|recipes)\/)/],
     ['the zoo’s animals', /^src\/render\/zoo(Animals|Herd|Pens|View)/],
+    ['what is under the hill', /^src\/((render|street)\/dig\/|ui\/Dig\.|data\/dig(Words\.|s\/))/],
     ['a friend’s room, which only its host runs', /^relay\/room\.ts/],
   ])('has nothing of %s', (_, not) => {
     expect(page.filter((f) => not.test(f))).toEqual([]);

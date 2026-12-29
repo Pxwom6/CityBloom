@@ -1,6 +1,7 @@
 import { Color, DoubleSide, Group, LatheGeometry, Mesh, MeshLambertMaterial, Vector2 } from 'three';
 import {
   DOINGS,
+  HANDS,
   ridesWith,
   type AlongSpot,
   type RideSpot,
@@ -49,6 +50,9 @@ export class Friend {
   rode: RideSpot | null = null;
   /** How often they have called the others over; null before their first word. */
   private calls: number | null = null;
+  /** What they have done with their hands to something out there, for whoever knows what that is: they take it away. */
+  readonly done: number[] = [];
+  private did: number | null = null;
   /** Their page isn't in front of them: how much of them is still to be seen (1: all). */
   private there = 1;
   /** How big they are shown (1: as they are). */
@@ -97,6 +101,15 @@ export class Friend {
     const called = this.calls !== null && calls > this.calls;
     this.calls = Math.max(calls, this.calls ?? 0);
     if (m.w) this.wear(m.w);
+    if (m.g) {
+      const [n, ...parts] = m.g as [number, ...number[]];
+      // (What they did before we came is over; and a page that has been loaded again counts from the start.)
+      const fresh =
+        this.did === null ? 0 : n < this.did ? parts.length : Math.min(n - this.did, parts.length);
+      if (fresh) this.done.push(...parts.slice(-fresh));
+      this.done.splice(0, this.done.length - HANDS.last * 2);
+      this.did = n;
+    } else this.did ??= 0;
     const beeps = m.b ?? 0;
     // (The first word's count is of horns sounded before we came.)
     const horn = this.beeps !== null && beeps > this.beeps;
@@ -195,15 +208,27 @@ export class Friend {
     if (blobs) this.shade(blobs);
   }
 
+  /** Drawn somewhere else than where they say they are, or not at all. */
+  stand(at: { x: number; z: number } | null): void {
+    if (at) Object.assign(this.group.position, at);
+    else this.group.visible = false;
+  }
+
   /** The soft patch under them, where the sun throws no shadows. */
   shade(blobs: Blobs): void {
     const { car, at: p } = this;
     if (!p || !this.group.visible || this.scale !== 1 || this.there !== 1) return;
     const { half, wide } = this.stranger;
-    if (!car) blobs.add(p.x, p.y, p.z, p.heading, 0.5, 0.5, this.tilt);
+    const { x, z } = this.group.position;
+    if (!car) blobs.add(x, p.y, z, p.heading, 0.5, 0.5, this.tilt);
     else
       for (const s of car.body.stands)
         blobs.add(p.x + s.x, p.y + s.y, p.z + s.z, s.heading, half * 1.1, wide * 1.2, s.pitch);
+  }
+
+  /** By lamps after dark, on foot: how much those light them (0: as the night has them). */
+  lamplight(on: number): void {
+    if (!this.car && !this.sits) this.figure.glow(on);
   }
 
   /** What they are seen in. */

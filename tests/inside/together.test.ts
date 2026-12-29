@@ -145,9 +145,12 @@ it('every other room as well: anything at all, by three of them at once, words l
       for (const p of pages.slice(1))
         p.go.toys.forEach((t, i) => {
           const a = toys[i]!;
-          expect(t.on, `${design}: ${open(design).built.toys[i]!.name}`).toBe(a.on);
-          if (t.on && open(design).built.toys[i]!.kind === 'once')
-            expect(Math.abs(t.since - a.since), design).toBeLessThan(APART);
+          const { name, kind, secs } = open(design).built.toys[i]!;
+          // (What is about to be over may be over on one page and not yet on the other: by as much as they may be apart.)
+          const late = t.on ? t : a;
+          if (t.on !== a.on && kind === 'once' && late.since > secs - APART) return;
+          expect(t.on, `${design}: ${name}`).toBe(a.on);
+          if (t.on && kind === 'once') expect(Math.abs(t.since - a.since), design).toBeLessThan(APART);
         });
     });
 });

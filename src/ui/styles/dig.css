@@ -1,0 +1,63 @@
+/* Something under the hill (src/ui/Dig.tsx): the flag's card, and the pit's. */
+.dig-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.dig-card .dig-text {
+  margin: 0;
+  font-size: var(--font-size-md);
+  line-height: 1.4;
+}
+.dig-states {
+  display: flex;
+  gap: 6px;
+}
+.dig-states i {
+  flex: 1;
+  height: 10px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--color-text) 14%, transparent);
+}
+.dig-states i[data-now] {
+  background: repeating-linear-gradient(-45deg, #b9794a 0 6px, #d29a68 6px 12px);
+}
+.dig-states i[data-on] {
+  background: #d8362a;
+}
+.dig-count {
+  margin: 0;
+  font-weight: var(--font-weight-bold);
+}
+#ui .btn.dig-order {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: #c24325;
+  color: #fff;
+  box-shadow: 0 3px 0 #8a2c14;
+  font: var(--font-weight-bold) var(--font-size-md) / 1.1 var(--font-display);
+}
+#ui .btn.dig-order svg {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+#ui .btn.dig-order:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #8a2c14;
+}
+#ui .btn.dig-order:disabled {
+  background: color-mix(in srgb, var(--color-text) 16%, transparent);
+  color: var(--color-text-muted);
+  box-shadow: none;
+}
+.dig-fill {
+  align-self: flex-start;
+  min-height: max(24px, 1.6rem);
+}

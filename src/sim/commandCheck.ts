@@ -251,6 +251,11 @@ const CHECKS: Record<CommandType, Check> = {
           ...(c.name === undefined ? {} : { name: c.name }),
         }
       : BAD,
+  digOn: (c) => (isInt(c.civic) ? { type: 'digOn', civic: c.civic } : BAD),
+  digBrush: (c) =>
+    isInt(c.civic) && isInt(c.piece) && c.piece >= 0 && c.piece < 31
+      ? { type: 'digBrush', civic: c.civic, piece: c.piece }
+      : BAD,
   // `size` and `heading` are for tests and never come from a player's tools: they're left out.
   disaster: (c) => {
     const at = vec(c.at);

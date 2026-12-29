@@ -1,0 +1,107 @@
+/* Bent over a piece with a brush (src/street/dig/part.tsx): the picture is for the finger, the edges for the words. */
+.brush-view {
+  position: absolute;
+  inset: 0;
+}
+.brush-pad {
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  cursor: crosshair;
+}
+.brush-top {
+  position: absolute;
+  top: calc(var(--in-top) + 0.3rem);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(30rem, calc(100% - 2rem));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  pointer-events: none;
+}
+.brush-pips {
+  display: flex;
+  gap: 7px;
+  padding: 0.5rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+}
+.brush-pips i {
+  /* A lump of earth; and what it is once it is out: a small red hat, a hard one, or a lamp that is lit. */
+  width: 15px;
+  height: 17px;
+  background: #a8764c;
+  clip-path: ellipse(50% 42% at 50% 60%);
+}
+.brush-pips i[data-on] {
+  background: #e9a92a;
+  clip-path: circle(46%);
+}
+.brush-pips[data-find='gnomes'] i[data-on] {
+  background: #d8362a;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+/* (A hard hat, seen from the side.) */
+.brush-pips[data-find='bones'] i[data-on] {
+  background: #f0b91e;
+  clip-path: path('M0 14.5h15v-2h-1.4a6.2 7 0 0 0 -12.2 0h-1.4z');
+}
+.brush-said {
+  padding: 0.45rem 1.2rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  text-align: center;
+  text-wrap: balance;
+  animation: brush-said 240ms ease-out;
+}
+@keyframes brush-said {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.96);
+  }
+}
+/* A phone held sideways has no height to spare: what is said stands beside him, not on his hat. */
+#ui[data-phone][data-orient='landscape'] .brush-top {
+  left: max(var(--space-4), env(safe-area-inset-left));
+  transform: none;
+  width: 32vw;
+  align-items: flex-start;
+}
+#ui[data-phone][data-orient='landscape'] .brush-said {
+  border-radius: 1.3rem;
+  text-align: left;
+}
+.brush-foot {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--in-foot) + 0.25rem);
+  transform: translateX(-50%);
+  display: flex;
+  gap: var(--space-3);
+}
+.brush-foot .street-big {
+  white-space: nowrap;
+}
+/* The next hole, from down there: what it costs stands beside it, as on the card. */
+.brush-on {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.brush-on svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  .brush-said {
+    animation: none;
+  }
+}

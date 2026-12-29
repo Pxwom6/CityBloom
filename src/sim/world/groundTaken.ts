@@ -51,7 +51,7 @@ export function groundTaken(sim: Sim, edit: Edit, dir: 'undo' | 'redo'): string 
   if (!roads.length && !comers.length) return null;
 
   for (const c of comers)
-    if (civicDef(c).unique && others.some((o) => o.def === c.def))
+    if (civicDef(c).unique && others.some((o) => o.def === c.def || (c.dig && o.dig)))
       return `the city has another ${lowerName(civicDef(c).name)} now`;
 
   const built = others.filter((c) => fresh(c.id));

@@ -395,6 +395,8 @@ function built(m: MonthNews, add: Add): void {
     if (d.ferry && log.of('ferryStarted').length) continue;
     // (The zoo is news as it opens: its enclosures aren't buildings.)
     if (d.zoo && d.zoo.part !== 'gate') continue;
+    // (Nobody opens a hole.)
+    if (d.dig) continue;
     opened.set(c.def, { n: (opened.get(c.def)?.n ?? 0) + 1, at: { x: c.x, z: c.z } });
   }
   const news = [...opened]
@@ -442,6 +444,20 @@ function built(m: MonthNews, add: Add): void {
       ...(waiting ? { tone: 'bad' as const } : {}),
     });
   }
+  // What the dig has found, and the hall over it: once a month, the last that happened.
+  const dug = log.of('digOpen').at(-1) ?? log.of('digDone').at(-1);
+  if (dug)
+    add(
+      'dig',
+      94,
+      {},
+      {
+        at: dug.at,
+        tags: [String(dug.info.find), dug.kind === 'digOpen' ? 'open' : `s${String(dug.info.state)}`],
+        span: 62,
+        tone: 'good',
+      },
+    );
   const rocket = log.of('launch').at(-1);
   if (rocket) add('launch', 28, {}, { at: rocket.at, span: 220, tone: 'good' });
 

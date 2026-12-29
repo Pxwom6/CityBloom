@@ -82,7 +82,8 @@ const STRUCTURAL: Record<Container, true | false | readonly string[]> = {
     'angle',
     'side',
   ],
-  civics: ['def', 'x', 'z', 'angle', 'side', 'modules'],
+  // (What has come out of the ground since is out.)
+  civics: ['def', 'x', 'z', 'angle', 'side', 'modules', 'dig'],
   vehicles: false,
   incidents: false,
   nodes: true,

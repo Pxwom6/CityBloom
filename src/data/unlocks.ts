@@ -35,7 +35,9 @@ export function unlocksAt(population: number, war = false, land?: LandKind): str
       population > 0 &&
       (war || !d.military) &&
       // The atom bomb's buildings (M40) open with research, not with a size: no announcement.
-      !d.military?.atom
+      !d.military?.atom &&
+      // (What is under the hill is a surprise.)
+      !d.dig
     )
       out.push(d.name);
   for (const m of MODULES) if (m.unlockPopulation === population) out.push(`${m.name} (module)`);

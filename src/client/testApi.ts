@@ -12,6 +12,7 @@ import {
   type WaterView,
   type ZooView,
 } from './lifeView';
+import { digView, type DigView } from './digView';
 import { sillyView, type SillyView } from './sillyView';
 import { parkOnScreen, parkView, type ParkView } from './parkView';
 import { cleanTarget, fromBase64 } from './myBuildings';
@@ -903,6 +904,8 @@ export interface TestApi {
   getDisasters(): DisasterData;
   /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
   getSilly(): SillyView;
+  /** Something under the hill: its flag, its pit, who stands in it, and the piece under the brush. */
+  getDig(): DigView;
   /**
    * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road and its
    * kind, a zone, a building, a stop, the trees and the lie of the land; the time on show; and where the mates'
@@ -2160,6 +2163,7 @@ export function installTestApi(game: Game): TestApi {
     pickAt: (x, y) => game.renderer.pick(x, y),
     getDisasters: () => game.world.disasters,
     getSilly: () => sillyView(game.world, game.renderer.silly.stats),
+    getDig: () => digView(game),
     setSettings: (patch) => {
       game.updateSettings(patch);
       return game.renderer.tiltShift.frames;

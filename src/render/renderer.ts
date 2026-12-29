@@ -72,6 +72,7 @@ import { PostPipeline, type PostSettings } from './post';
 import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
 import { SillyShow, parkingSpot } from './sillyShow';
+import { DigShow } from './digShow';
 import { breeze } from './turning';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
 import type { ClimateId, Season, WeatherKind } from '../data/climate';
@@ -247,6 +248,8 @@ export class GameRenderer {
   readonly disasters: DisasterRenderer;
   /** The flying saucer and the giant duck. */
   readonly silly: SillyShow;
+  /** Something under the hill. */
+  readonly dig: DigShow;
   readonly weather: WeatherRenderer;
   /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
   readonly calm = new Calm();
@@ -393,6 +396,8 @@ export class GameRenderer {
     this.scene.add(this.life.group);
     this.silly = new SillyShow(world, this.calm);
     this.scene.add(this.silly.group);
+    this.dig = new DigShow(world, { terrain: this.terrain, civics: this.civics });
+    this.scene.add(this.dig.group);
     this.silly.town = {
       highest: (x, z, r) => {
         let top = world.ground.h(x, z);
@@ -532,6 +537,7 @@ export class GameRenderer {
       [atom, 'atom'],
       [this.life.group, 'life'],
       [this.silly.group, 'silly'],
+      [this.dig.group, 'dig'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
       [this.routeTint.group, 'routeTint'],
@@ -684,7 +690,7 @@ export class GameRenderer {
       const y = cam.y + dir.y * t;
       const z = cam.z + dir.z * t;
       const c = this.world.civicAt(x, z);
-      if (c && y <= c.y + (this.civics.heights.get(c.id) ?? 8) + 0.5) return { kind: 'civic', id: c.id };
+      if (c && y <= c.y + this.civics.topAt(c, x, z) + 0.5) return { kind: 'civic', id: c.id };
       const b = this.world.buildingAt(x, z, -0.5);
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5)
         return { kind: 'building', id: b.id };
@@ -897,6 +903,7 @@ export class GameRenderer {
     this.unitQuality = g.units;
     if (this.war) this.war.quality = g.units;
     this.life.setQuality(g.quality);
+    this.dig.setQuality(g.quality);
     // (Two triangles each, in one draw: a phone has enough for every boat it draws, and no more.)
     this.vehicleLights.pools.most = g.quality === 'phone' || g.quality === 'low' ? 64 : 256;
   }
@@ -1318,6 +1325,7 @@ export class GameRenderer {
     };
     this.life.update(frame);
     this.silly.update(frame);
+    this.dig.update(frame);
     // (On the roads and the rails, in the air and on the water: that is all of them.)
     this.vehicleLights.end();
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.

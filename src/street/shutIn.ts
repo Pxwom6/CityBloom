@@ -44,6 +44,8 @@ export class ShutIn {
   private readonly shut = new Set<number>();
   private todo: Spot3[] = [];
   private from: Spot3;
+  /** (The steps are counted from here: counted from the city's corner, one lay on the edge between two as often as not.) */
+  private readonly first: Spot3;
   private seen = 0;
   private readonly around = new Around();
   /** True: they can walk away. False: they can't. */
@@ -54,7 +56,7 @@ export class ShutIn {
     private readonly holders: readonly Holder[],
     at: Spot3,
   ) {
-    this.from = { x: at.x, y: at.y, z: at.z };
+    this.from = this.first = { x: at.x, y: at.y, z: at.z };
     this.todo.push(this.from);
     this.shut.add(this.key(at.x, at.z));
   }
@@ -103,7 +105,8 @@ export class ShutIn {
   }
 
   private key(x: number, z: number): number {
-    return Math.round(x / STEP) * 65_536 + Math.round(z / STEP);
+    const { first } = this;
+    return Math.round((x - first.x) / STEP) * 65_536 + Math.round((z - first.z) / STEP);
   }
 
   private out(x: number, z: number): boolean {

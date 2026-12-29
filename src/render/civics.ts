@@ -10,6 +10,11 @@ import { LodChunks, type ChunkItem, type LodMaterials, type LodRange, type View 
 import type { Dept } from '../data/economy';
 import { TICKS_PER_HOUR } from '../sim/time';
 import { civicRuns, Surroundings } from './running';
+import { Tops } from './tops';
+
+const NONE = new Float32Array();
+/** Nothing at all. */
+const LAWN: ModelData = { pos: NONE, nrm: NONE, col: NONE, emi: NONE, height: 0, shade: new Uint8Array() };
 
 /** Civic buildings are merged per chunk of this many metres: drawn at every distance, near, far, skyline. */
 const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
@@ -23,6 +28,8 @@ const CHUNKS: [number, number, number, number] = [512, 128, 128, 512];
 export class CivicRenderer {
   readonly group = new Group();
   readonly heights = new Map<number, number>();
+  /** Of a dig and its hall: how high each bit of the lot stands (`topAt`). */
+  private readonly tops = new Map<number, Tops>();
   readonly chunks: LodChunks;
   /** What each civic's model depends on; unchanged means no rebuild. */
   private looks = new Map<number, string>();
@@ -39,6 +46,8 @@ export class CivicRenderer {
    * friends' buildings hidden. Set by the game.
    */
   customLook: ((hash: string, def: string) => BakedModel | null) | null = null;
+  /** A pit's model by what is in it and its state (docs/plans/the-dig.md), once that part of the game is here. */
+  pit: ((dig: NonNullable<CivicData['dig']>) => ModelData) | null = null;
   /** Told of a building drawn again though nothing about it changed: its garden trees go by its model. */
   onRedrawn: ((c: CivicData) => void) | null = null;
 
@@ -77,13 +86,15 @@ export class CivicRenderer {
   private look(c: CivicData): string {
     // Fill by the steps the model has (a landfill's mound), so a truckload doesn't rebuild the chunk.
     const own = c.look && this.customLook?.(c.look, c.def) ? c.look : '';
-    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}`;
+    return `${c.def}:${c.variant}:${Math.round((c.fill ?? 0) * 4)}:${(c.modules ?? []).join('+')}:${c.stage ?? '-'}:${c.x}:${c.y}:${c.z}:${c.angle}:${c.side}:${this.world.civicFoot(c).toFixed(1)}:${own}:${c.dig ? c.dig.find + c.dig.state : ''}`;
   }
 
   /** The model a civic building is drawn with: a player's own (M46) when it's here and shown. */
   model(c: CivicData): ModelData {
     const own = c.look ? this.customLook?.(c.look, c.def) : null;
     if (c.look && own) return assets.civicLook(c.def, c.variant, c.look, own);
+    // (A hole nobody can draw yet is a lawn.)
+    if (c.dig && CIVIC.get(c.def)?.dig === 'pit') return this.pit?.(c.dig) ?? LAWN;
     return assets.civic(c.def, c.variant, c.fill, c.modules ?? [], c.stage);
   }
 
@@ -120,6 +131,7 @@ export class CivicRenderer {
     const c = this.world.civics.get(id);
     if (!c) {
       this.heights.delete(id);
+      this.tops.delete(id);
       this.looks.delete(id);
       this.waiting.delete(id);
       this.turn(id, null, null);
@@ -135,9 +147,24 @@ export class CivicRenderer {
     const model = this.model(c);
     this.turn(id, c, model);
     this.heights.set(id, model.height);
+    const def = CIVIC.get(c.def);
+    if (def?.dig) this.tops.set(id, new Tops(model, def.w, def.d));
     if (model.waiting) this.waiting.add(id);
     else this.waiting.delete(id);
     this.chunks.set(id, c);
+  }
+
+  /**
+   * How high it stands over a place of its lot, for whoever points at it: a dig and its hall have a lawn round them, with
+   * the neighbours' houses right behind it.
+   */
+  topAt(c: CivicData, x: number, z: number): number {
+    const tops = this.tops.get(c.id);
+    if (!tops) return this.heights.get(c.id) ?? 8;
+    const yaw = buildingYaw(c);
+    const [cos, sin] = [Math.cos(yaw), Math.sin(yaw)];
+    const [dx, dz] = [x - c.x, z - c.z];
+    return tops.at(dx * cos - dz * sin, dx * sin + dz * cos);
   }
 
   /** Rows of its own for what turns on a site, where it stands now; or its old ones given back. */

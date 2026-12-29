@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALONG, DOINGS, StreetDesk, cleanStreet, type StreetNews, type StreetPlace } from '../street';
+import { ALONG, DOINGS, HANDS, StreetDesk, cleanStreet, type StreetNews, type StreetPlace } from '../street';
 import { FakeClock } from './harness';
 
 /** Two in one car (docs/plans/two-in-a-car.md): what the relay lets through of it, and to whom. */
@@ -95,8 +95,10 @@ describe('what a page says of riding along', () => {
     const l = Array.from({ length: 24 }, () => 99);
     const w = { cap: '#112233', car: ['icecream', '#112233'], l };
     const m = { t: 'st', s: [9_999_999_999, -1e6, -9999, -1e6, -7000, 6000, DRIVE], w, b: 1e6, c: 1e6, j };
-    expect(cleanStreet(m)).toMatchObject({ j });
-    expect(JSON.stringify(m).length).toBeLessThan(600);
+    // (And they were at a dig a moment ago: what their hands did there is said again for a while.)
+    const g = [1e6, ...Array.from({ length: HANDS.last }, () => HANDS.parts)];
+    expect(cleanStreet({ ...m, g })).toMatchObject({ j, g });
+    expect(JSON.stringify({ ...m, g }).length).toBeLessThan(600);
   });
 });
 
@@ -123,6 +125,29 @@ describe('who hears of it', () => {
     const w = of(2).at(-1)!;
     expect(w).toMatchObject({ from: 1, s: at(0) });
     expect(w).not.toHaveProperty('j');
+  });
+
+  it('hands on a dig are for everybody near, and neither for whoever sits in a car nor from somebody muted', () => {
+    const { clock, d, of, say } = desk();
+    for (const id of [1, 2, 3]) say(id, { t: 'st', s: at(0, 0, 0) });
+    for (const id of [1, 2, 3]) of(id);
+    const digs = { t: 'st', s: at(1, 0, 0), g: [1, 5] };
+    say(1, digs);
+    for (const id of [2, 3]) expect(of(id)).toEqual([{ ...digs, from: 1 }]);
+    // (In a friend's car, or on the dodgems, they have no hands down there; and `d` there is something else. Every word
+    // is cleaned as it comes in, before the desk has it.)
+    say(1, cleanStreet({ ...rides(2), g: [2, 5, 6] }));
+    expect(of(3).at(-1)).toEqual({ ...rides(2), from: 1 });
+    const k = [9, 2, clock.now(), 1, 0];
+    say(1, cleanStreet({ t: 'st', s: at(0, INSIDE, 0), k, d: [0, 'AAB_'], g: [2, 5, 6] }));
+    const on = of(3).at(-1)!;
+    expect(on).toMatchObject({ k, d: [0, 'AAB_'] });
+    expect(on).not.toHaveProperty('g');
+    clock.advance(200);
+    d.message(1, { ...digs, g: [3, 5, 6, 7] } as never, true);
+    const w = of(3).at(-1)!;
+    expect(w).toMatchObject({ from: 1, s: digs.s });
+    expect(w).not.toHaveProperty('g');
   });
 
   it('getting in and out is news to everybody, however far off; what is done in the seat is for those near', () => {

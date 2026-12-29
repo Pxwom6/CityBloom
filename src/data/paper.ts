@@ -53,7 +53,8 @@ export type StoryKind =
   | 'match'
   | 'ferry'
   | 'beach'
-  | 'sticker';
+  | 'sticker'
+  | 'dig';
 
 export type Facts = Readonly<Record<string, string | number>>;
 

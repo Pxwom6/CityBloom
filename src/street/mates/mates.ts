@@ -566,6 +566,7 @@ export class Mates {
       const far =
         near && s.phase === 'on' ? null : last && Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z);
       if (!this.along.shown(f)) f.show(now, dt, far, still);
+      if (near && f.at && !f.car && s.lens?.past) f.stand(s.lens.past(f.at.x, f.at.z));
       if (this.blobs) f.shade(this.blobs);
       const { at } = f;
       if (!at) continue;
@@ -828,6 +829,11 @@ export class Mates {
     }
     this.unseen();
   };
+
+  /** They have done something with their hands to something out there: which part of it, 1 to 63 (`HANDS`). */
+  did(part: number): void {
+    this.teller.did(part, performance.now());
+  }
 
   /** The horn: with the next word. */
   honk(): void {

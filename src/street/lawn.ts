@@ -221,7 +221,13 @@ export class Lawn {
         const pz = (j + hash(i + 9001, j) * 0.9) * OPEN;
         if ((px - x) ** 2 + (pz - z) ** 2 > REACH * REACH) continue;
         const y = world.ground.h(px, pz);
-        if (y < GREEN || onRoad(px, pz) || world.buildingAt(px, pz) || world.civicAt(px, pz) !== null)
+        if (
+          y < GREEN ||
+          onRoad(px, pz) ||
+          world.ground.bare?.(px, pz) ||
+          world.buildingAt(px, pz) ||
+          world.civicAt(px, pz) !== null
+        )
           continue;
         // (Nor through the theme park's paths, or a stall's floor.)
         if (inPark(world.park, px, pz) && (place.floor(px, pz, y + 1.8) ?? y) > y + 0.02) continue;

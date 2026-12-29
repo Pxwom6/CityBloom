@@ -9,6 +9,7 @@
  * - `desyncReport`: given two states, the first part, entry and field that differ.
  */
 import { encodeValue, canonicalStringify } from './serialize';
+import { FIND_IDS } from '../data/dig';
 import { fnv1a } from './hash';
 import type { Sim } from './sim';
 import type { SimState } from './state';
@@ -74,7 +75,10 @@ export function checksum(sim: Sim): string {
     m.num(b.progress);
   }
   m.int(s.civics.size);
-  for (const c of s.civics.values()) m.int(c.id);
+  for (const c of s.civics.values()) {
+    m.int(c.id);
+    if (c.dig) for (const v of [FIND_IDS.indexOf(c.dig.find), c.dig.state, c.dig.free]) m.int(v);
+  }
   m.int(s.net.segments.size);
   m.int(s.net.nodes.size);
   m.int(s.vehicles.size);

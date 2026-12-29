@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { Sim } from '../src/sim/sim';
 import { HISTORY_LIMIT } from '../src/sim/history';
 import { SAVE_VERSION, type SaveFile } from '../src/sim/save';
-import { TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
+import { TICKS_PER_HOUR, TICKS_PER_MONTH as TICKS_PER_DAY } from '../src/sim/time';
 import { buildTown, connectPoint, newSim, placeAlong, road, roadsidePose, serveTown } from './helpers';
 import { moveFee } from '../src/sim/world/civic';
-import { CIVIC } from '../src/data/civic';
-import { BState, footprint } from '../src/sim/world/buildings';
+import { challengeFor, LANDS_WEEK } from '../src/data/challenges';
+import { CIVIC, GARBAGE } from '../src/data/civic';
+import { ZONE_R } from '../src/data/zones';
+import { BState, footprint, type Building } from '../src/sim/world/buildings';
 import { reshapeGround, seatHeight } from '../src/sim/world/earthworks';
 import { HEIGHT_RES, HEIGHT_STEP } from '../src/data/world';
 
@@ -367,6 +369,83 @@ describe('an undo and a redo with time in between', () => {
     // On no list of fires it burned for ever: it never grew, no engine came, and it never fell down.
     sim.advance(2 * TICKS_PER_DAY);
     expect(back.fire > 0 && back.state === BState.Active).toBe(false);
+  });
+
+  it('a house that burned for ever in a save is put right as the city is opened', () => {
+    const { sim } = grownTown();
+    const home = [...sim.state.buildings.values()].find((b) => b.state === BState.Active)!;
+    expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: home.id }).ok).toBe(true);
+    // As an undo left it before undo saw to it: alight, and on no list.
+    sim.state.burning = [];
+    const stuck = JSON.stringify(sim.save());
+    const open = (challenge?: { week: number; end: number }) => {
+      const save = JSON.parse(stuck) as SaveFile;
+      const state = save.state as { options: object; scenario: unknown };
+      if (challenge) {
+        const def = challengeFor(challenge.week);
+        state.options = { ...state.options, challenge: def };
+        const at = { id: def.id, start: 0, status: 'playing', stars: 0, reason: '', held: [] };
+        state.scenario = { ...at, end: challenge.end };
+      }
+      const back = Sim.fromSave(save);
+      back.testMode = true;
+      return back;
+    };
+    const back = open();
+    expect(back.state.burning).toEqual([home.id]);
+    back.advance(2 * TICKS_PER_DAY);
+    const after = back.state.buildings.get(home.id);
+    expect(!!after && after.fire > 0 && after.state === BState.Active).toBe(false);
+    // A challenge from before City Life is played as its run is recorded, and put right once it is over.
+    expect(open({ week: LANDS_WEEK - 1, end: -1 }).state.burning).toEqual([]);
+    expect(open({ week: LANDS_WEEK - 1, end: 1 }).state.burning).toEqual([home.id]);
+    expect(open({ week: LANDS_WEEK, end: -1 }).state.burning).toEqual([home.id]);
+  });
+
+  it('what was under way at a house comes back with it, and goes on', () => {
+    const { sim, streets } = grownTown();
+    const { net, buildings, civics } = sim.state;
+    const along = (id: number) => {
+      const s = net.segments.get(id)!;
+      return [...buildings.values()].filter((b) => b.block === s.left || b.block === s.right);
+    };
+    const seg = streets
+      .filter((id) => net.segments.has(id))
+      .sort((a, b) => along(b).length - along(a).length)[0]!;
+    const homes = along(seg).filter((b) => b.state === BState.Active && b.zone === ZONE_R && b.pop > 0);
+    expect(homes.length).toBeGreaterThan(5);
+    const [alight, ill, full, dark, wet, site] = homes as [Building, Building, Building, Building, Building, Building]; // prettier-ignore
+    expect(sim.dispatch({ type: 'cheat', cheat: 'ignite', id: alight.id }).ok).toBe(true);
+    ill.sick = ill.pop;
+    full.garbage = GARBAGE.maxPile;
+    [dark.power, dark.water, dark.noPowerH, dark.noWaterH] = [0, 0, 30, 30];
+    wet.flooded = 5;
+    // (Nobody lives on a building site, so nobody there is ill or goes to work.)
+    Object.assign(site, { state: BState.Construction, progress: 0.4, pop: 0, sick: 0, employed: 0 });
+    // The road goes, and for a day and more nobody thinks of it.
+    expect(sim.dispatch({ type: 'bulldoze', target: { kind: 'segment', id: seg } }).ok).toBe(true);
+    expect(buildings.has(site.id)).toBe(false);
+    sim.advance(30 * TICKS_PER_HOUR);
+    expect(sim.dispatch({ type: 'undo' }).ok).toBe(true);
+    const at = (b: Building) => buildings.get(b.id)!;
+    expect(sim.state.burning).toContain(alight.id);
+    expect(at(ill).sick).toBe(ill.pop);
+    expect(at(full).garbage).toBe(GARBAGE.maxPile);
+    expect(at(site)).toMatchObject({ state: BState.Construction, progress: 0.4 });
+    // An hour, and it has light and water again and is dry; two days, and everybody has been seen to.
+    sim.advance(2 * TICKS_PER_HOUR);
+    expect(at(wet).flooded).toBe(0);
+    expect(at(dark).power).toBe(1);
+    expect(at(dark).water).toBe(1);
+    sim.advance(2 * TICKS_PER_DAY);
+    expect(buildings.get(alight.id)?.fire ?? 0).toBe(0);
+    expect(at(ill).sick).toBeLessThan(ill.pop / 2);
+    expect(at(full).garbage).toBeLessThan(GARBAGE.maxPile / 2);
+    expect(at(site).state).toBe(BState.Active);
+    expect(at(dark).noPowerH).toBe(0);
+    // And every station has as many out as there are.
+    for (const c of civics.values())
+      expect(c.out).toBe([...sim.state.vehicles.values()].filter((v) => v.home === c.id).length);
   });
 
   it('in a shared city, who built it is forgotten with an undo and known again with a redo', () => {

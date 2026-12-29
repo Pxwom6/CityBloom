@@ -30,6 +30,7 @@ import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
 import { SILLY, isSilly } from './data/silly';
 import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
+import { DigClient } from './client/dig';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
@@ -382,8 +383,11 @@ export type BuilderOpening =
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
-  /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
+  /**
+   * `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked.
+   * `dig`: the flag where something is down there (there is one).
+   */
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park' | 'dig';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
@@ -676,6 +680,7 @@ export class Game {
     this.names = new StreetNames(world);
     this.labels = new StreetLabels(this);
     this.tools = new ToolManager(this);
+    this.dig = new DigClient(this);
     this.overlay = new OverlayController(this);
     this.districts = new DistrictView(this);
     this.regionView = new RegionView(this);
@@ -2558,6 +2563,10 @@ export class Game {
       const c = this.world.civics.get(sel.id);
       const d = c ? CIVIC.get(c.def) : undefined;
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
+    } else if (sel?.kind === 'dig' && this.dig.spot) {
+      // (As much of the lawn as the first hole would have.)
+      const { w, d } = CIVIC.get('dig')!;
+      rect = { ...this.dig.spot, hw: w / 2, hd: d / 2 };
     }
     this.renderer.ghost.showSelection(rect);
     // (What is told about a card comes with it, not two seconds later.)
@@ -2726,6 +2735,7 @@ export class Game {
     const visited = this.world.disasters.active.some((d) => d.visit);
     for (const n of buildingNotices(events, nameOf))
       this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast && !visited);
+    this.dig.heard(events);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
@@ -3841,8 +3851,11 @@ export class Game {
     return this.walks && this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
   }
 
-  /** Down into the city: on foot at (x, z), or at the wheel of the car with this number. */
-  async goDown(at: { x: number; z: number; car?: number }): Promise<boolean> {
+  /**
+   * Down into the city: on foot on the pavement nearest (x, z), or, `facing` a way, at that very spot; or at the wheel of
+   * the car with this number.
+   */
+  async goDown(at: { x: number; z: number; car?: number; facing?: number }): Promise<boolean> {
     if (this.street || this.goingDown || !this.canGoDown) return false;
     this.goingDown = true;
     const slow = setTimeout(() => this.toast('On the way down…', 'info', 2500), 700);
@@ -3865,8 +3878,10 @@ export class Game {
 
   /** The camera is back up where it was. */
   streetOver(): void {
+    const from = this.street && { x: this.street.self.x, z: this.street.self.z };
     this.street?.dispose();
     this.street = null;
+    if (from) this.dig.cameUp(from);
     this.drawNow();
   }
 
@@ -4466,6 +4481,8 @@ export class Game {
     this.notify();
   }
 
+  /** Something under the hill (docs/plans/the-dig.md). */
+  readonly dig: DigClient;
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   readonly sillyFollow = new SillyFollow();
   private get sillyLens(): Lens {
@@ -4551,6 +4568,7 @@ export class Game {
       false,
     );
     if (map) this.overlay.set(map as never);
+    this.dig.shown(at);
     this.notify();
   }
 

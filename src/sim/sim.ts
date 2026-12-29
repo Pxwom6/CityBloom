@@ -372,6 +372,7 @@ import { gateOf, parkBox, parkUnder, type ParkThing } from './park/plan';
 import { PARK_THING } from '../data/park';
 import { beachView, leisureDetails, paintBeach, waterHour, waterReport } from './systems/waterLeisure';
 import { setZooPen, starOf, zooDetails, zooHour, zooPieces } from './systems/zoo';
+import { digBrush, digCheat, digHour, digIn, digOn, digSpot } from './systems/dig';
 import { setClub } from './systems/season';
 import { homeFacts } from './systems/homeFacts';
 import { stickerFacts } from './systems/stickerFacts';
@@ -531,6 +532,9 @@ export type SimEvent = {
     // The theme park's first guests.
     | 'parkOpened'
     | 'fairLeft'
+    // Something under the hill: a state is dug out, and the hall is open.
+    | 'digDone'
+    | 'digOpen'
     // The zoo: its first day open, and the day it has every kind of animal there is.
     | 'zooOpened'
     | 'zooFull';
@@ -729,6 +733,8 @@ export class Sim {
     // Piers that sank to the river bed when something was built beside them stand on their piles again.
     for (const c of state.civics.values())
       if (c.y < SHORE_HEIGHT && CIVIC.get(c.def)?.waterfront === 'pier') c.y = civicSeat(sim, c);
+    // A house an undo brought back alight before undo saw to it is burning still, and on no list.
+    sim.listFires(state.buildings.keys());
     // A city meeting seasons for the first time (Phase 2 review): say what winter will ask of it.
     const g = state.weather.grace;
     if (g && g.from === state.tick) sim.events.push({ kind: 'seasonsNew', id: g.until });
@@ -1234,6 +1240,11 @@ export class Sim {
     const now = this.blockedSegments();
     if (!prev || prev.size !== now.size || [...now].some((id) => !prev.has(id))) this.roadsBlockedChanged();
     this.disastersDirty = true;
+  }
+
+  /** A civic building only looks another way: nothing it does for the city has changed (a dig's next piece). */
+  civicLooks(id: number): void {
+    this.dirtyCivics.add(id);
   }
 
   /** A civic building went offline or came back (disaster damage, floods, repairs). */
@@ -1745,6 +1756,10 @@ export class Sim {
           }
           return ok(0);
         }
+        if (cmd.cheat === 'dig') {
+          if (!this.testMode) return fail('Test mode only');
+          return digCheat(this, cmd, dryRun);
+        }
         if (cmd.cheat === 'researchPoints') {
           if (!this.testMode) return fail('Test mode only');
           return researchPointsCheat(this, cmd.points, dryRun);
@@ -1889,6 +1904,10 @@ export class Sim {
       }
       case 'zooPen':
         return setZooPen(this, cmd, dryRun);
+      case 'digOn':
+        return digOn(this, cmd.civic, dryRun);
+      case 'digBrush':
+        return digBrush(this, cmd, dryRun);
       case 'renameCity': {
         // A weekly challenge's run is replayed for everyone to watch (M44): nothing typed goes in it.
         if (challengeDef(this)) return fail(NO_NAMES);
@@ -2360,6 +2379,7 @@ export class Sim {
       case 'buildRailLink':
       case 'setLook':
       case 'zooPen':
+      case 'digOn':
         return FULL_SCOPE;
       default:
         return null;
@@ -2435,6 +2455,8 @@ export class Sim {
         return 'look';
       case 'zooPen':
         return cmd.animal ? 'new animal' : 'new name';
+      case 'digOn':
+        return 'digging';
       default:
         return cmd.type;
     }
@@ -2573,6 +2595,17 @@ export class Sim {
     return back;
   }
 
+  /**
+   * Every one of these buildings that burns is on the list of fires: on no list it would burn for ever, with no
+   * engine sent to it. (Not in a challenge from before City Life while it is played: its run is recorded without.)
+   */
+  private listFires(ids: Iterable<number>): void {
+    if (lifeForbids(this)) return;
+    const { burning, buildings } = this.state;
+    const more = [...ids].filter((id) => (buildings.get(id)?.fire ?? 0) > 0 && !burning.includes(id));
+    if (more.length) this.state.burning = [...burning, ...more].sort((a, b) => a - b);
+  }
+
   /** Re-index and tell the client about everything an undo or redo changed. */
   private afterEdit(t: Touched): void {
     if (t.values.has('rng')) for (const s of RNG_STREAMS) this.rng[s] = new Rng(this.state.rng[s]);
@@ -2599,14 +2632,8 @@ export class Sim {
     }
     // Units and training (M34) came back or went with their base.
     if (t.ids.units || t.ids.orders) this.warChanged();
-    // One brought back alight is among the burning again: it left the list a tick after it was bulldozed, and on
-    // no list it would burn for ever, with no engine sent to it.
-    const burning = this.state.burning;
-    const alight = [...(t.ids.buildings ?? [])].filter(
-      (id) => (this.state.buildings.get(id)?.fire ?? 0) > 0 && !burning.includes(id),
-    );
-    if (alight.length && !lifeForbids(this))
-      this.state.burning = [...burning, ...alight].sort((a, b) => a - b);
+    // One brought back alight is among the burning again: it left the list a tick after it was bulldozed.
+    this.listFires(t.ids.buildings ?? []);
     for (const id of t.ids.buildings ?? []) {
       if (this.state.buildings.has(id)) {
         this.removedBuildings.delete(id);
@@ -2851,6 +2878,7 @@ export class Sim {
         if (s.beach || s.shore || ferryPiers(this).length > 1) run('water', () => waterHour(this));
         if (s.park) run('park', () => parkHour(this));
         if (s.zoo || zooPieces(s).length) run('zoo', () => zooHour(this));
+        if (digIn(s)) run('dig', () => digHour(this, digIn(s)!));
         run('progress', () => {
           specialisationsHour(this);
           progressHour(this);
@@ -3226,6 +3254,7 @@ export class Sim {
       stage: c.build?.stage,
       ...(c.look ? { look: c.look } : {}),
       ...(d.zoo?.part === 'pen' ? { star: starOf(c) } : {}),
+      ...(c.dig ? { dig: { ...c.dig } } : {}),
     };
   }
 
@@ -3528,6 +3557,8 @@ export class Sim {
         return structuredClone(this.state.chronicle);
       case 'budget':
         return this.budget();
+      case 'digSpot':
+        return digSpot(this);
       case 'supply':
         return supplyBalance(this);
       case 'civic':

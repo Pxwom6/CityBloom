@@ -1,10 +1,11 @@
-import type { Group } from 'three';
+import type { Group, PerspectiveCamera } from 'three';
 import type { ComponentType } from 'preact';
 import type { Game } from '../game';
 import type { Stranger } from '../render/roadFlow';
 import type { OwnCar } from './cars';
 import type { CityPlace, NearBuilding } from './cityPlace';
 import { coasters } from './coasters';
+import { dig } from './dig/part';
 import { garagePart } from './garagePart';
 import { jobs } from './jobs/jobs';
 import { mates } from './mates/part';
@@ -38,12 +39,26 @@ export interface StreetPart {
   called?(): void;
   /** Why nobody goes in at a building just now, in a few words; null: nothing of this part's is in the way. */
   shut?(b: NearBuilding): string | null;
+  /** Is where they stand no place for a car to come to? */
+  noCar?(): boolean;
   /** Does it show the player a way to go now, with arrows on the road? (`firsts.ts` says so the first time.) */
   showsWay?(): boolean;
   /** Drawn over the view, between the two top corners: keep it small, and under 44 px high on a phone. */
   View?: ComponentType<{ street: StreetHost }>;
   /** The player goes back up: take down whatever isn't in `scene` (that goes by itself, but dispose of what you made). */
   dispose?(): void;
+}
+
+/** A part has the view to itself for a while, and the player's hands with it: they are bent over something. */
+export interface Lens {
+  /** Every frame, once the street has put the camera where it would have it: move it, but bring it back to leave. */
+  aim(camera: PerspectiveCamera, dt: number): void;
+  /** Over the view, in place of the street's buttons. */
+  readonly View: ComponentType<{ street: StreetHost }>;
+  /** Escape, or the browser's Back. */
+  leave(): void;
+  /** Where a friend who stands at (x, z) is drawn meanwhile, not to be in the way of it; null: nowhere. */
+  past?(x: number, z: number): { x: number; z: number } | null;
 }
 
 /** A button that shows while the player is near something: the nearest offer has it. */
@@ -91,6 +106,8 @@ export interface StreetHost {
   readonly aloft: boolean;
   /** Put them at the wheel of a car you made (`OwnCar`), with the hop. */
   board(car: OwnCar): void;
+  /** Set by a part that wants the view to itself, and null again when it is done with it. */
+  lens: Lens | null;
   /** Turn the car they drive into another you made: in its place, as fast as it goes. Theirs is gone for good. */
   swap(car: OwnCar): void;
   /** A body the traffic must brake for and the player bumps into, until the function it returns is called. Move it freely. */
@@ -101,10 +118,14 @@ export interface StreetHost {
   sound(): Bus | null;
   /** A few words over the view for a moment ("Delivered!"). */
   say(words: string): void;
+  /** On foot: put down there, turned that way, with the view behind them (a hole got bigger under them). */
+  setDown(at: { x: number; z: number; facing: number }): void;
   /** Through one of a building's doors (`place.doors`), on foot; a knock, where nobody can go in. */
   enter(b: NearBuilding, door: number): void;
   /** Why nobody can go in at a building just now, in a few words, or null: come in. */
   shut(b: NearBuilding): string | null;
+  /** They stand by lamps after dark: how much those light them (0: as the night has them; on foot only). */
+  lamplight(on: number): void;
   /** What a building is called. */
   nameOf(b: NearBuilding): string;
   /** The design it wears, if it wears one. */
@@ -112,4 +133,4 @@ export interface StreetHost {
 }
 
 /** Everything that joins in, in the order it is asked. */
-export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters];
+export const PARTS: MakePart[] = [ear, garagePart, jobs, mates, coasters, dig];

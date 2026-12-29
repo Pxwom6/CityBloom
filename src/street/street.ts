@@ -39,7 +39,7 @@ import { offTheTrack } from './trains';
 import { GEARS, Pace, streetFps, THIRTY } from './pace';
 import { placeName, stoodAs } from './placeName';
 import { Figure, myself, Townsfolk, type Coming, WAVE } from './people';
-import { PARTS, type Lift, type Offer, type StreetHost, type StreetPart } from './parts';
+import { PARTS, type Lens, type Lift, type Offer, type StreetHost, type StreetPart } from './parts';
 import { Puffs } from './puffs';
 import type { StreetSelf } from './self';
 import { lookPast, lookPastNobody } from './seeThrough';
@@ -135,6 +135,8 @@ export class Street implements StreetHost {
   act: Act = null;
   /** What the nearest of the parts offers them (`parts.ts`), for the button over the big ones. */
   offer: Offer | null = null;
+  /** Something they are bent over (`Lens`): the view is its, and their hands. */
+  lens: Lens | null = null;
   /** A few words over the view, and when they were said (page clock, ms). */
   said: { words: string; at: number } | null = null;
   readonly parts: StreetPart[] = [];
@@ -188,7 +190,7 @@ export class Street implements StreetHost {
 
   constructor(
     readonly game: Game,
-    at: { x: number; z: number; car?: number },
+    at: { x: number; z: number; car?: number; facing?: number },
   ) {
     const r = game.renderer;
     const c = r.controller;
@@ -241,7 +243,11 @@ export class Street implements StreetHost {
     if (car) this.place.look(car.x, car.z);
     else {
       const lamps = this.place.city.lamps();
-      const l = landing(world, at.x, at.z, c.goal.yaw, lamps);
+      const { x, z, facing } = at;
+      const l =
+        facing === undefined
+          ? landing(world, x, z, c.goal.yaw, lamps)
+          : { x, z, y: world.ground.h(x, z), heading: facing };
       this.place.look(l.x, l.z);
       if (!this.walker.put(this.place, l.x, l.z, l.y + 3, l.heading)) Object.assign(this.walker, l);
       this.place.look(this.walker.x, this.walker.z);
@@ -283,6 +289,8 @@ export class Street implements StreetHost {
   /** The browser's Back, Escape and the button that is always there: up to the city. */
   leave(): void {
     if (this.phase === 'up') return;
+    // (Bent over something, they get up first.)
+    if (this.lens && this.phase === 'on') return this.lens.leave();
     this.alight();
     this.phase = 'up';
     this.controls.release();
@@ -305,7 +313,7 @@ export class Street implements StreetHost {
     }
     this.clock += dt;
     const { controls, walker, place } = this;
-    if (this.indoors.away) controls.wait();
+    if (this.indoors.away || this.lens) controls.wait();
     else if (this.phase === 'on') {
       if (controls.took('up')) return this.leave();
       if (controls.took('wave')) this.greet();
@@ -353,7 +361,8 @@ export class Street implements StreetHost {
       const led = this.indoors.frame(dt);
       const { yaw: ahead } = this.view;
       const yaw = led ? ahead : (this.indoors.carry?.yaw(ahead) ?? ahead);
-      const ask = this.live && !led ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
+      const ask =
+        this.live && !led && !this.lens ? controls.steps(yaw) : { x: 0, z: 0, jump: false, side: 0 };
       const out = led ? null : place.outOf(walker);
       if (out && walker.put(place, out.x, out.z, out.y + 0.3))
         this.say('Out of the way, something new stands here!');
@@ -558,6 +567,7 @@ export class Street implements StreetHost {
         view.y + Math.sin(view.tip),
         view.z + Math.sin(view.look) * p,
       );
+      this.lens?.aim(cam, dt);
     }
     const there = this.glide?.place(cam, dt) ?? true;
     cam.updateProjectionMatrix();
@@ -575,7 +585,7 @@ export class Street implements StreetHost {
     for (const pose of [c.goal, c.current])
       Object.assign(pose, { x: self.x, z: self.z, distance: 14, yaw: -view.yaw - Math.PI / 2, tilt: 0 });
     // From inside a doorway the camera is all but in their hat: they aren't drawn then.
-    this.figure.group.visible = !!car || view.distance > 0.85 || this.phase !== 'on';
+    this.figure.group.visible = !this.lens && (!!car || view.distance > 0.85 || this.phase !== 'on');
     if (!there) return;
     this.glide = null;
     if (this.phase === 'down') {
@@ -619,6 +629,13 @@ export class Street implements StreetHost {
 
   sound(): Bus | null {
     return this.game.audio?.bus() ?? null;
+  }
+
+  setDown({ x, z, facing }: { x: number; z: number; facing: number }): void {
+    const { walker, place, game } = this;
+    if (this.car || this.guest) return;
+    place.look(x, z);
+    if (walker.put(place, x, z, game.world.ground.h(x, z) + 0.6, facing)) this.view.set(walker, false);
   }
 
   say(words: string): void {
@@ -987,6 +1004,11 @@ export class Street implements StreetHost {
     return no ?? this.parts.reduce<string | null>((why, p) => why ?? p.shut?.(b) ?? null, null);
   }
 
+  lamplight(on: number): void {
+    // (In a car, their own or a friend's, it is the car's lamp that is on them.)
+    if (!this.car && !this.guest) this.figure.glow(on);
+  }
+
   nameOf(b: NearBuilding): string {
     return placeName(this.game, b.kind, b.id);
   }
@@ -1038,7 +1060,7 @@ export class Street implements StreetHost {
     else if (this.nearOwn(HOP_REACH) ?? this.nearCar(HOP_IN)) {
       this.act = 'in';
       this.actAt = this.clock;
-    } else if (this.clock - this.actAt > 0.7) this.act = 'call';
+    } else if (this.clock - this.actAt > 0.7) this.act = this.parts.some((p) => p.noCar?.()) ? null : 'call';
     const from = (p: StreetPart) => (this.guest ? p.aboard?.() : p.offer?.()) ?? [];
     const best = this.parts.flatMap(from).sort((a, b) => a.away - b.away)[0] ?? null;
     if (best?.label !== this.offer?.label || best?.note !== this.offer?.note) this.game.drawNow();

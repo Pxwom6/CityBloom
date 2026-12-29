@@ -4,6 +4,7 @@ import { snowFactor } from '../data/climate';
 import { ROAD_TYPES, isRail } from '../data/roads';
 import { CIVIC, SERVICES } from '../data/civic';
 import { PANELS, WAR, piece } from './parts';
+import { DIG_PART } from '../render/digShow';
 import { PARK_PART } from '../render/parkShow';
 import { TRAM, TRANSIT } from '../data/balance';
 import { compass } from '../tools/roadTool';
@@ -40,6 +41,7 @@ const MilitarySection = piece(WAR, (w) => w.MilitarySection);
 const LookChooser = piece(PANELS, (p) => p.LookChooser);
 const ParkCard = piece(PARK_PART, (p) => p.ParkCard);
 const ZooSection = piece(PANELS, (p) => p.ZooSection);
+const DigCard = piece(DIG_PART, (p) => p.DigCard);
 
 /** Does a ferry pier (City Life) face a road that can't reach the highway, by its boats or any other way? */
 function pierCutOff(game: Game, id: number): boolean {
@@ -197,6 +199,9 @@ export function Inspector() {
     look();
     return () => cancelAnimationFrame(frame);
   }, [shown]);
+  if (game.selected?.kind === 'dig') return <DigCard />;
+  if (game.selected?.kind === 'civic' && game.world.civics.get(game.selected.id)?.def === 'dig')
+    return <DigCard id={game.selected.id} />;
   if (game.selected?.kind === 'civic') return <CivicInspector id={game.selected.id} />;
   if (game.selected?.kind === 'car') return <CarInspector id={game.selected.id} />;
   if (game.selected?.kind === 'walker') return <CarInspector id={game.selected.id} walker />;

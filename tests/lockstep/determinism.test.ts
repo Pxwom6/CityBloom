@@ -2,6 +2,7 @@ import { lifeReady } from '../../src/data/cityLife';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decodeSave } from '../../src/client/saves';
+import { DRAWN, FINDS, type FindId } from '../../src/data/dig';
 import { PAINTS } from '../../src/data/paints';
 import { SCENARIO } from '../../src/data/scenarios';
 import { THROTTLES } from './atomSection';
@@ -92,6 +93,29 @@ describe('the cross-browser determinism script', () => {
     const [loaded, kept] = saves!.split(' ');
     expect(loaded).toBe(kept);
     expect(JSON.parse(count!)).toMatchObject({ open: 4, kinds: 4, waiting: 0, guests: expect.any(Number) });
+  });
+
+  // Something under the hill: a flag on most land there is, a pit dug by hand and by the diggers, and its hall.
+  it('the dig section finds a place, digs in it, takes a state back and puts a hall over it', () => {
+    const lines = run().dig;
+    const zoned = lines.filter((l) => /^\w+, zoned /.test(l));
+    const flags = lines.filter((l) => /^(coast|lakes|highlands|river) /.test(l));
+    expect(flags).toHaveLength(4);
+    expect(flags.filter((l) => !l.endsWith('null')).length, flags.join()).toBeGreaterThan(2);
+    expect(flags[3]).toMatch(/^river \{/);
+    // (With every lot wanted for something it stands on one of them, or behind.)
+    expect(zoned).toHaveLength(3);
+    for (const l of zoned) expect(l).toMatch(/"on":"(lot|field)"\}$/);
+    const dug = lines.slice(0, -1 - DRAWN.length);
+    expect(dug.filter((l) => / dig .*"state":2/.test(l))).toHaveLength(3);
+    const [, hall, find] = / (\w+) \{"find":"(\w+)","state":5,"free":0\}/.exec(dug.at(-1)!)!;
+    expect(hall).toBe(FINDS[find as FindId].hall);
+    // Whatever else can be under there: another city for each of them.
+    const others = lines.slice(-1 - DRAWN.length, -1);
+    DRAWN.forEach((f, k) => expect(others[k]).toMatch(new RegExp(` dig \\{"find":"${f}","state":2,`)));
+    expect(new Set(others.map((l) => l.split(' ').at(-1))).size).toBe(DRAWN.length);
+    const [loaded, kept] = lines.at(-1)!.split(' ');
+    expect(loaded).toBe(kept);
   });
 
   // City Life: a choice taken back leaves the city as it was, a beach undone leaves none, and the save

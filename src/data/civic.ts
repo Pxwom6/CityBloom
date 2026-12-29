@@ -6,6 +6,7 @@ import { PROJECT_DEFS, type ProjectInfo } from './projects';
 import { MILITARY_DEFS, type MilitaryInfo } from './war';
 import { WATER_DEFS } from './waterLife';
 import { ZOO_DEFS, type ZooPiece } from './zoo';
+import { DIG_DEFS } from './dig';
 import { lifeReady } from './cityLife';
 import type { Dept } from './economy';
 
@@ -155,6 +156,8 @@ export interface CivicDef {
    * there. Its front, and the road it faces, stay on the shore.
    */
   bank?: true;
+  /** Something under the hill (docs/plans/the-dig.md): its pit, and the hall over it. On no menu: a flag offers it. */
+  dig?: 'pit' | 'hall';
 }
 
 export const CIVIC_DEFS: CivicDef[] = [
@@ -568,7 +571,7 @@ export const CIVIC_DEFS: CivicDef[] = [
  */
 export function takesLook(def: string): boolean {
   const d = CIVIC.get(def);
-  return !!d && d.category !== 'project' && !d.project && d.zoo?.part !== 'pen';
+  return !!d && d.category !== 'project' && !d.project && d.zoo?.part !== 'pen' && !d.dig;
 }
 
 /** A model's hash as rooms, saves and the sim know it (M46). */
@@ -895,6 +898,8 @@ CIVIC_DEFS.push(...MILITARY_DEFS);
 if (lifeReady('water')) CIVIC_DEFS.push(...WATER_DEFS);
 // The zoo's gate, enclosures, keepers and stalls.
 CIVIC_DEFS.push(...ZOO_DEFS);
+// Something under the hill.
+CIVIC_DEFS.push(...DIG_DEFS);
 
 export const CIVIC = new Map(CIVIC_DEFS.map((d) => [d.id, d]));
 

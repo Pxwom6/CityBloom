@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, watchErrors } from './helpers';
-import { fingers, phone, pickBuilding } from './phone';
+import { clickMap, fingers, phone, pickBuilding } from './phone';
 import { frames, screen, settings, state } from './ui';
 
 /**
@@ -89,11 +89,11 @@ test.describe('with a mouse', () => {
     await page.keyboard.press('t');
     const a = await screen(page, 408, Z + 100);
     const b = await screen(page, 498, Z + 100);
-    await page.mouse.click(a.x, a.y);
+    await clickMap(page, a);
     await later(page);
     await page.mouse.move(b.x, b.y, { steps: 4 });
     const s0 = await segments(page);
-    await page.mouse.click(b.x, b.y);
+    await clickMap(page, b);
     await expect(page.getByTestId('tool-question')).toBeVisible();
     await twiceOn(page, 'tool-question-yes', 200);
     await expect.poll(() => segments(page)).toBeGreaterThan(s0);

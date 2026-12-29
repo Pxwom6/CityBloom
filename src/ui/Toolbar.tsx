@@ -21,6 +21,7 @@ import { NO_CUSTOM } from '../sim/rules';
 import { customOff, placeOwn } from './ownBuildings';
 import { lifeReady } from '../data/cityLife';
 import { BeachButton, BeachOptions } from './WaterLife';
+import { HighButton } from './HighButton';
 import { ParkButton, ParkOptions } from './ParkButton';
 import { parkMay } from '../client/roomForPark';
 import { ZooButton, ZooOptions, zooHere } from './ZooButton';
@@ -613,7 +614,9 @@ export function Toolbar() {
           {CIVIC_DEFS.filter(
             (d) =>
               d.category === (row === 'stop' ? 'transit' : tools.place.category) &&
-              onBuildMenu(d, game.world.stats),
+              onBuildMenu(d, game.world.stats) &&
+              // (One a city.)
+              (!d.home || game.home.due),
           ).map((def) => {
             if (def.project) return <ProjectButton key={def.id} def={def} />;
             // (On the islands and in the desert a building or two opens early, at a price of its own.)
@@ -638,7 +641,7 @@ export function Toolbar() {
                 {locked ? <IconLock /> : null}
                 <span class="tool-label">
                   {d.name}
-                  {!locked && <small class="tool-price">{formatMoney(d.cost)}</small>}
+                  {!locked && <small class="tool-price">{d.cost ? formatMoney(d.cost) : 'Free'}</small>}
                 </span>
               </ToolButton>
             );
@@ -668,6 +671,7 @@ export function Toolbar() {
           {row === 'place' && tools.place.category === 'landmark' && <OwnLandmarks />}
           {row === 'place' && tools.place.category === 'parks' && lifeReady('water') && <BeachButton />}
           {row === 'place' && tools.place.category === 'parks' && parkMay(game) && <ParkButton />}
+          {row === 'place' && tools.place.category === 'parks' && <HighButton />}
           {row === 'place' && tools.place.category === 'parks' && zooHere(game) && <ZooButton />}
         </div>
       )}
@@ -999,6 +1003,7 @@ function PhoneSheet(props: { which: 'build' | 'tools'; close: () => void }) {
           </ToolButton>
         ))}
         {parkMay(game) && <ParkButton sheet={props.close} />}
+        <HighButton sheet={props.close} />
         {zooHere(game) && <ZooButton sheet={props.close} />}
       </div>
     );

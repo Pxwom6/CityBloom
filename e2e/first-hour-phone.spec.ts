@@ -254,7 +254,9 @@ test.describe('upright', () => {
     const button = await middle(page, 'oneway-1');
     await page.getByTestId('inspector').getByRole('button', { name: 'Close' }).tap();
     await expect(page.getByTestId('inspector')).toHaveCount(0);
-    // The street under that very spot.
+    // The street under that very spot. (Back to where the search begins: the view glides aside to show what lies under a
+    // sheet, and glides still.)
+    await look(pose);
     for (let k = 0; k < 6; k++) {
       const p = await screen(page, at.x, at.z);
       const q = await screen(page, at.x + 10, at.z);

@@ -17,6 +17,8 @@ import type { DisasterKind } from './systems/disasters';
 import { BUILDABLE_ROADS } from '../data/roads';
 import { CIVIC, LOOK_HASH } from '../data/civic';
 import { DEPTS, LOAN_OPTIONS } from '../data/economy';
+import { HOME_WORKS, type HomeWork } from '../data/home';
+import { HOME_KIND } from '../data/homeThings';
 import { PROMISES } from '../data/elections';
 import { isDressChoice } from '../data/dress';
 import { isPaint } from '../data/paints';
@@ -37,6 +39,7 @@ import { FINE_SIZE, LAND_SIZE, type Turn } from './park/plan';
 import { readRing } from './park/ring';
 import { isCalled, isLook, readSquares, type CoasterWish } from './systems/themePark';
 import { ANIMALS, isZooName } from '../data/zoo';
+import { HIGH_STEPS } from '../data/highStreet';
 
 /**
  * Commands only this page's own game sends, never another player: cheats, a region's news and
@@ -250,6 +253,35 @@ const CHECKS: Record<CommandType, Check> = {
           ...(c.animal === undefined ? {} : { animal: c.animal }),
           ...(c.name === undefined ? {} : { name: c.name }),
         }
+      : BAD,
+  digOn: (c) => (isInt(c.civic) ? { type: 'digOn', civic: c.civic } : BAD),
+  digBrush: (c) =>
+    isInt(c.civic) && isInt(c.piece) && c.piece >= 0 && c.piece < 31
+      ? { type: 'digBrush', civic: c.civic, piece: c.piece }
+      : BAD,
+  homeDo: (c) =>
+    isInt(c.civic) && (c.work === 'straight' || HOME_WORKS.some((w) => w === c.work))
+      ? { type: 'homeDo', civic: c.civic, work: c.work as HomeWork | 'straight' }
+      : BAD,
+  homePut: (c) => {
+    const { civic, room, x, z, turn, n, kind, back } = c;
+    if (![civic, room, x, z, turn].every((v) => isInt(v) && Math.abs(v) < 1e9)) return BAD;
+    const at = { room, x, z, turn } as { room: number; x: number; z: number; turn: number };
+    if (back !== undefined && !isBool(back)) return BAD;
+    if (isInt(n)) return { type: 'homePut', civic: civic as number, n, ...at, ...(back ? { back } : {}) };
+    return typeof kind === 'string' && HOME_KIND.has(kind)
+      ? { type: 'homePut', civic: civic as number, kind, ...at }
+      : BAD;
+  },
+  homeSell: (c) => (isInt(c.civic) && isInt(c.n) ? { type: 'homeSell', civic: c.civic, n: c.n } : BAD),
+  ringBell: (c) => (isInt(c.civic) ? { type: 'ringBell', civic: c.civic } : BAD),
+  slideDown: (c) =>
+    isInt(c.civic) && (c.foot === undefined || isBool(c.foot))
+      ? { type: 'slideDown', civic: c.civic, ...(c.foot ? { foot: true } : {}) }
+      : BAD,
+  highStreet: (c) =>
+    isInt(c.step) && c.step >= 0 && c.step <= HIGH_STEPS && (c.seg === undefined || isInt(c.seg))
+      ? { type: 'highStreet', step: c.step, ...(c.seg === undefined ? {} : { seg: c.seg }) }
       : BAD,
   // `size` and `heading` are for tests and never come from a player's tools: they're left out.
   disaster: (c) => {

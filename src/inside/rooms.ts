@@ -27,6 +27,8 @@ export const SAME_ROOM: Readonly<Record<string, string>> = {
   'R213-4': 'R211-2',
   'R212-4': 'R211-2',
   'R222-3': 'R211',
+  'mayorhouse-3': 'mayorhouse',
+  'mayorhouse-4': 'mayorhouse',
 };
 
 const FILES = import.meta.glob<{ default: RoomRecipe }>([

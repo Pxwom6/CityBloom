@@ -8,6 +8,7 @@ import { BState } from '../world/buildings';
 import { civicDef, civicOnline, civicRect, railSiding, resourceRichness, type Civic } from '../world/civic';
 import { matchDayNow, openProject } from './projects';
 import { festivalVisitors } from './festivals';
+import { highVisitors } from './highGains';
 import { sillyVisitors } from './silly';
 import { waterVisitors } from './waterLeisure';
 import { zooVisitors } from './zoo';
@@ -120,9 +121,9 @@ export function specialisationsHour(sim: Sim): void {
     if (d.seaport) sea += d.seaport.visitors * eff * appeal;
   }
   // A festival's crowd, the shore's (City Life), whoever comes to see a crop circle, the zoo's and the theme park's from
-  // out of town: nothing without them.
+  // out of town, and the High Street's: nothing without them.
   const extra =
-    festivalVisitors(sim) + waterVisitors(sim) + sillyVisitors(sim) + zooVisitors(sim) + parkVisitors(sim);
+    festivalVisitors(sim) + waterVisitors(sim) + sillyVisitors(sim) + zooVisitors(sim) + parkVisitors(sim) + highVisitors(sim); // prettier-ignore
   const visitors = base + air + sea + match * eff + extra * eff;
   const overnight = Math.min(visitors * SPECIALISATION.overnightShare, rooms * eff);
   // The rest come by road, or some by train where a station serves the regional line.

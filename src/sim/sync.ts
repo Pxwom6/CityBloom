@@ -9,7 +9,10 @@
  * - `desyncReport`: given two states, the first part, entry and field that differ.
  */
 import { encodeValue, canonicalStringify } from './serialize';
+import { FIND_IDS } from '../data/dig';
+import { HOME_KINDS } from '../data/homeThings';
 import { fnv1a } from './hash';
+import { highPieces } from './systems/highWays';
 import type { Sim } from './sim';
 import type { SimState } from './state';
 import { RNG_STREAMS } from './state';
@@ -74,7 +77,18 @@ export function checksum(sim: Sim): string {
     m.num(b.progress);
   }
   m.int(s.civics.size);
-  for (const c of s.civics.values()) m.int(c.id);
+  for (const c of s.civics.values()) {
+    m.int(c.id);
+    if (c.dig) for (const v of [FIND_IDS.indexOf(c.dig.find), c.dig.state, c.dig.free]) m.int(v);
+    if (c.home) {
+      const { did, straight, things, sold, next, ducks } = c.home;
+      for (const v of [did.length, straight, next, things.length, ...ducks]) m.int(v);
+      for (const t of sold) for (const v of [t.n, HOME_KINDS.findIndex((k) => k.id === t.kind)]) m.int(v);
+      for (const t of things)
+        for (const v of [t.n, HOME_KINDS.findIndex((k) => k.id === t.kind), t.room, t.x, t.z, t.turn])
+          m.int(v);
+    }
+  }
   m.int(s.net.segments.size);
   m.int(s.net.nodes.size);
   m.int(s.vehicles.size);
@@ -145,6 +159,10 @@ export function checksum(sim: Sim): string {
     m.int(pk.opened ?? -1);
   }
   if (s.fair) m.int(s.fair === 'here' ? 1 : 2);
+  if (s.highStreet) {
+    m.int(s.highStreet.step);
+    for (const id of highPieces(s)) m.int(id);
+  }
   // The zoo, only in a city that has one.
   if (s.zoo) {
     m.int(s.zoo.open * 64 + s.zoo.kinds);

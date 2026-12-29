@@ -6,6 +6,7 @@ import type { Wear } from './figure';
 import { groundOf, type RoomGround } from './ground';
 import { moveIn, type House } from './household';
 import { buildRoom, readRoom, type Built, type RoomRecipe } from './recipe';
+import type { HomeShelf } from '../sim/systems/home';
 import type { When } from './sky';
 import { placeAll, type Guest, type InRoom } from './who';
 
@@ -34,6 +35,8 @@ export interface Site {
   doors: number;
   /** The street it is on. */
   where?: string;
+  /** The mayor's house (docs/plans/mayors-house.md): which of its two rooms, and what is on the shelf. */
+  home?: { civic: number; room: number; shelf: HomeShelf };
 }
 
 export interface Opened {
@@ -43,14 +46,15 @@ export interface Opened {
   cast: InRoom[];
 }
 
-/** The room behind a door. `own`: the design's own recipe, if it has one. */
-export function openSite(s: Site, own: unknown): Opened {
+/** The room behind a door. `own`: the design's own recipe, if it has one. `loose`: what stands in it can be picked up. */
+export function openSite(s: Site, own: unknown, loose = false): Opened {
   const read = own ? readRoom(own) : null;
   const plain = read?.room ?? dress(s.design, s.name, s.roll);
   const recipe = moveIn(plain, s.house);
   const built = buildRoom(recipe, {
     paint: paintOf(flat(s) ? {} : s.coat, s.roll),
     outside: s.coat.wall ? (s.coat.wall as `#${string}`) : undefined,
+    ...(loose ? { loose } : {}),
   });
   const ground = groundOf(built);
   return { recipe, built, ground, cast: placeAll(ground, s.guests, s.when.hour, s.roll) };

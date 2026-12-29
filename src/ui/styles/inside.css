@@ -632,3 +632,8 @@
     transition: none;
   }
 }
+
+/* The mayor's house, while things are put about in it (`furnish.css`): nothing else is on the screen. */
+.ins[data-arranging] :is(.ins-top, .ins-over, .ins-said, .ins-stick, .ins-foot, .ins-hands) {
+  display: none;
+}

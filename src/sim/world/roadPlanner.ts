@@ -1105,6 +1105,7 @@ export function applyRoadPlan(
         ...(seg.deck ? { deck: seg.deck.slice() } : {}),
         ...(seg.oneway ? { oneway: seg.oneway } : {}),
         ...(seg.tram ? { tram: true as const } : {}),
+        ...(seg.high ? { high: seg.high } : {}),
       };
       const r = net.splitSegment(cur, sp.s);
       result.splits.push({ original, node: r.node.id, first: r.first.id, second: r.second.id });

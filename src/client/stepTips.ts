@@ -30,7 +30,8 @@ export const STEP_TIPS: Tip[] = [
     beside: true,
     target: () => 'inspector-inside',
     when: (g) => !!g.selected && mayWalk(g) && aDoor(g),
-    done: (g) => !g.selected,
+    // (Whoever is in there knows by now: the card was still up when they came out again.)
+    done: (g) => !g.selected || g.screen === 'inside',
   },
   {
     id: 'mateWalk',

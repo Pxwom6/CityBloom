@@ -4,6 +4,8 @@
  * them. Read a year of them in a row with `npx tsx scripts/dev/paper.ts` before adding more: a line has to
  * be true, kind and worth its place.
  */
+import { PIT_STATES } from './dig';
+import { FIND_WORDS } from './digs/all';
 import { gapsIn, type StoryKind, type StoryTemplate } from './paper';
 import { LIFE_STORIES } from './paperLifeStories';
 
@@ -631,6 +633,24 @@ tell(
   [
     'Zoo opens near {street}',
     'Visitors are asked to keep hold of their hats, their lunch and, near the capybaras, their plans for the afternoon.',
+  ],
+);
+// Something under the hill (docs/plans/the-dig.md): the paper is always first, and always wrong.
+for (const [find, { paper }] of Object.entries(FIND_WORDS))
+  paper.forEach(([headline, body], k) =>
+    tell('dig', `${find} ${k < PIT_STATES ? `s${k + 1}` : 'open'}`, [headline, body, paper[k - 1]?.[0]]),
+  );
+// The mayor's house (docs/plans/mayors-house.md).
+tell(
+  'opening',
+  'mayorhouse',
+  [
+    'Mayor given house; house leans',
+    'It stands near {street}, more or less. The builder says it was straight on paper. We have asked to see the paper.',
+  ],
+  [
+    'Town buys its mayor a house',
+    'It was the cheapest one near {street}, for reasons one sees at once. The mayor is delighted, with the head a little to one side.',
   ],
 );
 tell('opening', 'clocktower', [

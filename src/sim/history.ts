@@ -82,7 +82,9 @@ const STRUCTURAL: Record<Container, true | false | readonly string[]> = {
     'angle',
     'side',
   ],
-  civics: ['def', 'x', 'z', 'angle', 'side', 'modules'],
+  // (What has come out of the ground since is out.)
+  // (And what has been bought for the mayor's house is bought.)
+  civics: ['def', 'x', 'z', 'angle', 'side', 'modules', 'dig', 'home'],
   vehicles: false,
   incidents: false,
   nodes: true,
@@ -139,7 +141,19 @@ const NO_PATHS: Uint8Array = new Uint8Array(FINE_SIZE);
 
 /** Other values a command can change (restored where untouched). */
 const VALUES = [
-  ...(['nextId', 'rng', 'burning', 'riders', 'load', 'railway', 'paint', 'dress', 'fair', 'mapSet'] as const),
+  ...([
+    'nextId',
+    'rng',
+    'burning',
+    'riders',
+    'load',
+    'railway',
+    'paint',
+    'dress',
+    'fair',
+    'highStreet',
+    'mapSet',
+  ] as const),
 ] as const;
 type ValueKey = (typeof VALUES)[number];
 
@@ -168,7 +182,7 @@ function valueOf(s: SimState, k: ValueKey): unknown {
   if (k === 'riders') return s.transit.riders;
   if (k === 'load') return s.transit.load;
   // (A city as built has no such key, nor one that isn't dressed up, nor one the fair never came to.)
-  if (k === 'paint' || k === 'dress' || k === 'fair') return s[k] ?? null;
+  if (k === 'paint' || k === 'dress' || k === 'fair' || k === 'highStreet') return s[k] ?? null;
   // What the map editor sets beside the ground: where the highway and railway come in, and the climate.
   if (k === 'mapSet') {
     const { map } = s;
@@ -180,7 +194,7 @@ function valueOf(s: SimState, k: ValueKey): unknown {
 function setValue(s: SimState, k: ValueKey, v: unknown): void {
   if (k === 'riders') s.transit.riders = v as SimState['transit']['riders'];
   else if (k === 'load') s.transit.load = v as SimState['transit']['load'];
-  else if ((k === 'paint' || k === 'dress' || k === 'fair') && v === null) delete s[k];
+  else if ((k === 'paint' || k === 'dress' || k === 'fair' || k === 'highStreet') && v === null) delete s[k];
   else if (k === 'mapSet') {
     Object.assign(s.map!, v as object);
     s.weather.climate = s.map!.climate;
@@ -478,6 +492,12 @@ export function outcome<T>(
   return out;
 }
 
+/** (Its mayor has put a chair in it, or a slide on it: it isn't undone any more, and why is no riddle.) */
+const livedIn = (c: object): string | null =>
+  'home' in c && c.home
+    ? 'that building has changed since. Its mayor lives in it, so only the bulldozer takes it away now'
+    : null;
+
 /** What applying an edit changed, so the sim can re-index and tell the client. */
 export interface Touched {
   ids: Partial<Record<Container, Set<number>>>;
@@ -492,6 +512,7 @@ const REASONS: Partial<Record<string, string>> = {
   nodes: 'the roads there have changed since',
   segments: 'the roads there have changed since',
   stops: 'the bus stops there have changed since',
+  highStreet: 'the High Street has changed since',
   terrainDelta: 'the ground there has been reshaped since',
   rides: 'the park has changed there since',
   fair: 'the fair’s present stands somewhere else by now',
@@ -607,6 +628,10 @@ export function applyEdit(
     // (There is one of the fair's present: whoever undid it finds it taken, if a friend has put it up since.)
     if (ch.c === 'v:fair' && to(ch) === enc('gone') && s.fair === 'gone')
       return { ok: false, reason: REASONS.fair! };
+    // (And one High Street, which each step finds as the last one left it: undone from under a friend's, a step was
+    // paid back and the street stayed closed.)
+    if (ch.c === 'v:highStreet' && enc(s.highStreet ?? null) !== from(ch))
+      return { ok: false, reason: REASONS.highStreet! };
     if (!structural(ch.c, ch.f) || passing(ch.c, ch.f)) continue;
     const want = from(ch);
     if (ch.c in ARRAYS) {
@@ -617,7 +642,7 @@ export function applyEdit(
     const cur = containerOf(s, c).get(ch.id!);
     if (ch.f === undefined) {
       if (want === null ? cur !== undefined : cur === undefined || !sameStructure(c, cur, want as string))
-        return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };
+        return { ok: false, reason: (c === 'civics' && cur ? livedIn(cur) : null) ?? REASONS[c] ?? 'things there have changed since' }; // prettier-ignore
       continue;
     }
     if (cur === undefined) return { ok: false, reason: REASONS[c] ?? 'things there have changed since' };

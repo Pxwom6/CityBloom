@@ -4629,6 +4629,146 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
 - *A round is longer than on any other ride* (88 seconds): it is a game, and the first half minute goes into finding out how it steers.
 - *Protocol 16*: a page of before knows nothing of how somebody drives and would have another round.
 
+## Something under the hill (December 2026)
+
+- *A dig is paid for in five bites of $5,000 to $20,000, a month apart*: a town of 2,000 that never stops growing can't save up, but it can
+  always spare a little, and each bite shows a bit more (docs/plans/the-dig.md).
+- *The flag is no part of the city*: it is worked out when a page asks where it stands, on ground nobody has zoned or built on. Build there, and
+  it stands somewhere else. So a city that never digs is the same city to the bit.
+- *Everybody gets a flag in the end*: with no free land by a road it stands on an empty lot somebody has zoned (the zone gives way when the hole is
+  dug, as under any building), and with every lot built on, in the fields behind the houses, with a path. Nothing is ever pulled down for it.
+- *Only something under the hill may lie 122 m from its road* (`findAccess`): the hall that ends there wants visitors, and a path is enough for them.
+- *The pit is cut out of the lawn, not pressed into it*: the land is known every eight metres, and a hole of that would be a bowl.
+- *A piece brushed free is a command like any other*, so friends see it, a save keeps it, and no new message goes through the street.
+- *The diggers begin with the last piece and whoever comes down to help with the first*, so that nobody stands in anybody's way.
+- *A gnome moves only while neither the player nor a friend has him in sight*, and on each page for itself: two friends can hold them all, and
+  nothing of it needs to be sent.
+- *Nobody buys a hole*: filling one in pays nothing, and says so before it does it.
+- *The flag grows with the distance*: at its own size it was a red dot from as high as one plays.
+- *Whoever goes down is set down along the front rank, not with their back to the wall*: the pit's edge filled a third of a phone held upright.
+- *A phone draws forty gnomes in 2,000 triangles from the map* (3,600 with the earth on them), and only the two nearest with every button when
+  somebody stands among them.
+- *Each find has a movement of its own for a thumb*: the gnomes are rubbed, the digger is knocked at, the 8:14 is wound up. Four times the same
+  rubbing would have been one find with four pictures.
+- *What a find is lives in its own files* (docs/plans/the-dig.md has the list), so that two can be made at once and a sixth later.
+- *The digger works to music and the snail doesn't*: whoever plays on its ribs sees at once that something came of it.
+- *Held sideways the ribs go up through the left half of the picture and the band has the right one*: from the side, as it was first, all eight
+  lay across the picture and nobody saw who worked to them.
+- *The 8:14 has a shorter pit than the others, a crowd with tomatoes and then a queue*: from the map a tram is a thin thing in a big square.
+- *The driver's sandwich is never finished, and the tram's bell only says that it has stopped*: nothing down there can be used up, so whoever comes
+  later finds what the first one found.
+- *What friends do down there goes over the street's own small numbers* (which rib, which end), checked and capped, so `STREET_PROTOCOL` stays 13; a
+  page that doesn't know them hears nothing.
+- *The lamps of a pit are one more mesh with their light on it, not lights of three.js's*: those would have every material in the city made again.
+- *Diggers step out of the picture of whoever is bent over a piece*: on a phone held upright one of them filled a third of it.
+- *The ship is hauled, not dug*: a rope to pull on hand over hand, because a rub, a knock and a winch were taken, and because it is the one thing one
+  would do to a ship. It slips back a little, never past where a lump of earth has come off, so nobody loses what they have done.
+- *A sock flies at whoever is nearest to the cannon*, and nobody aims: every page works out the same head from the same places, so all a friend's page
+  has to hear is that somebody fired.
+- *A room may lean* (`Toy.roll`): the picture is turned, not the room, so nobody falls over and a finger still finds what it points at. With less
+  motion asked for it stays level, and only what is loose slides.
+- *What slides takes its time* (`Turn.slow`): everything else in a room opens in a blink, which is right for a drawer and wrong for a barrel.
+- *`ShutIn` counts its steps from where it begins*: counted from the city's corner, a step lay on the edge between two squares as often as not, and
+  somebody in an open pit was told that something new stands there, and set down outside.
+- *The first hole of the ship has her pole in it, sprung up out of the ground with its flag*: a short pole in a hole said nothing from the map.
+- *A room is set out so that a phone held upright has nearly all of it in sight of the door* (`tests/inside/upright.ts` asks a room): two or three toys
+  by the side walls may want a step, none may be out of reach altogether.
+- *The teapot is held shut and let go*: a rub, a knock, a winch and a rope were taken, and a kettle that is about to whistle is something everybody has
+  waited for. There is no wrong moment: too soon costs a second, too late goes off by itself.
+- *The town on the pot is the player's own* (`FindShow.look`): asked for once, as the pot is made, from the page's own copy of the city, so nothing is
+  sent or saved, and a friend sees the same as they have the same city.
+- *Two ropes six steps apart hold for four seconds*: enough for two who shout, and for one who runs. A thing for two that one can't do at all is
+  a thing most players never see.
+- *Whoever has the lid off is lifted to its rim for four seconds* (`Peek`): from beside a pot three floors high one would hear of moles and never see one. A
+  finger ends it, and a friend who only stands there keeps their own view.
+- *The town goes all the way round the pot, high and low by turns*: each on the side it stands on was truer, but a dig lies at the edge of a town and had
+  trees on three sides of its pot, and in a city of towers the biggest of each side made a blue fence.
+- *Whoever sits in the cup is tea, and the cup is the way to be in it*: no rule, no seat and no message; the biscuit is a ramp, and the tea has a floor.
+- *A noise is measured before it is kept* (`peak` and loudness beside the street's own): the pot's moo, toot and slurp were louder than a bus's horn, and
+  its hiss couldn't be heard on a phone.
+- *The next hole can be ordered from the bottom of the last one, but the hall only from the card*: before a roof goes over it one should have walked round all of it.
+- *A tap a little beside the dig's flag is the flag's only on bare ground*: a flag may be anywhere, so it mustn't take its neighbours' taps with it.
+- *Of two friends in the dig the one who came into the room later begins with the last piece*, as the plan had it ("each takes another piece") and the game hadn't. Not at the ship's rope and
+  the teapot's steam, where a second pair of hands at the same one is the point. A friend before the lens is drawn a step aside, as the diggers are.
+
+## The mayor's house (December 2026)
+- *It is given, and only what is done to it costs money*: a house one had to save up for would be one more building. *One a city*, so that a shared city has one door to ring at.
+- *It pays nothing and costs nothing to keep*: a home that was worth it for the balance would be a business.
+- *"Have it put straight" never ends* and costs twice as much each time: it is the joke of the house, and where money goes once everything else is bought.
+- *It leans by pushing the picture over, not the model*: four models do for every way it can stand, and nobody downloads a fifth.
+- *A thing can't be put down wrong*: under the thumb lies the nearest place it fits. *Near a wall it turns its back to it*, which is what one wants nine times in ten.
+- *Whatever was touched last is still in hand*, so a drag on the bare floor moves it: held in two hands, a phone's far side is out of a thumb's reach.
+- *The tray is a column at the side held sideways, and a strip at the foot held upright*: at the foot it took a third of a sideways phone.
+- *The shelf is worked out, not kept*: it needs no state, friends see the same one, and a city that is years old finds it full.
+- *A guest book without a word in it*: a friend who rings brings a duck in their own colour. Nothing anybody wrote is ever shown.
+- *Its card opens as soon as it stands*, for there is one, and what comes next is going in.
+- *The bell's card lies over an open panel*: somebody at the door is only there for twenty seconds.
+- *Nobody's own model can stand in for it*: the slide begins at its window.
+- *What is on stays on when the room is furnished*, and whoever sits is moved with the chair: a room that is made anew takes over what was going on in the old one.
+- *A tap puts things too*: some thumbs would sooner point than pull. With something in hand, only what is really under the finger is picked up instead.
+- *The tray's pictures come along on one sheet* (52 KB, with the tray): drawn on the spot they cost ten frames.
+- *A call or a second finger undoes what is in the air*, never does it: nobody pays for something they were still carrying.
+- *A sale can be had back while one arranges, for what it fetched*: nothing is lost for good by a slip of the thumb. The house remembers its last eight sales, so every friend's city agrees.
+- *The present comes before the dig's flag, and the flag a month after it*: both begin at 2,000 residents. A present is free and answered in a moment; a dig costs $5,000 and goes on for months.
+- *`slideDown` is a command that changes nothing*: it is how friends who look from the map get to see who comes down.
+- *The High Street is told of last, a month after the flag*: an old city that opens with all three waiting would have three things said at once, and read none.
+- *A bench of the High Street stands aside from the mayor's gate*: whoever hears the bell and goes down comes out right there, and stood in it.
+
+## The High Street (docs/plans/high-street.md)
+
+- *Engines and dustcarts drive into a closed street*: kept out, there would be houses that nobody comes to. They go as fast as ever: at a walk,
+  as first built, whoever lived there was as good as further from the fire station and the clinic, and was gloomier for it in 23 small towns.
+- *Closed only as long as there is a way round, and worked out afresh with every road*: a rule against each thing that could take the way round
+  away would have had to forbid a flood. So nobody can be trapped, and there is nothing to mend.
+- *The street says no before it is paid for when the way round would jam or is a long one*: in Town20k some streets made the way to work three
+  times as long. The "no" names the road to widen, because that is what a mayor can do about it.
+- *A car is left at the nearest corner one can also drive home from*, not the nearest: with an arrow behind it, one could get there and never leave.
+- *What a street would do is worked out from the roads as they are, never from the page's kept costs*: a friend whose page has looked at the traffic
+  map and one whose hasn't would otherwise come to two answers.
+- *The step is one number for the whole town, and undone only while nothing came after it*: a friend who has paid for the market can't have the
+  street opened to cars from under it, and two who press at once pay once.
+- *Stops, trams and stations aren't moved for the player*: it would move the houses' way to work without a word.
+- *One a town, from 3,000 residents, with three shops*: with four, one more of fifteen saved towns had no street for it.
+- *Given back, a quarter comes back*, as with whatever is bulldozed.
+- *A town without one saves, hashes and plays to the bit as before* (the peace, war and challenge goldens haven't moved).
+- *A street that is refused lights up three that wouldn't be*: a plain no is a riddle in a town where 39 pieces of 88 get one. The road that
+  would jam is lit up too, since that is what to widen.
+- *What is in the clock goes by the street's name, not by dice*: a street made wider keeps its goose, and a friend's street has something else.
+- *Fairs and match stalls keep off the High Street*, though the plan had them move in: its own stalls stand there, and two rows of stalls in one place
+  are none.
+- *No street lamps, no benches of the city's there*: it brings its own, and they stood in one another.
+- *All one does there is on the one button there is*: one sits, serves or plays until one walks off. Nothing has a menu, nothing can be lost, nothing is
+  paid for or paid out. If serving paid, somebody would stand behind the counter for it.
+- *At a stall for two, one hears and can only point*: with words alone it would be a game for friends on a call.
+- *Which customers come is worked out on both pages, and only what is handed over is sent*: no new message, no new protocol, and a page can't make the other's say
+  anything.
+- *A friend's drum sounds on the next beat*: word of it takes a tenth of a second or two, and on the beat late is wrong and a beat later is right.
+- *Whoever sits in the fountain is put out as the siren comes*, before it goes down: nobody is ever under the street.
+- *The bulldozer asks before a piece of the High Street goes, by mouse as well*: five steps of it were paid for, and a click is quick.
+- *The townsfolk leave every third table free*: the nearest chairs are the first to be taken, and then there was never one for two friends.
+- *Each kind of people has its share of the phone's 54*: a long market had them all behind its stalls, and nobody sat, listened or strolled.
+- *Cars are off a street the moment it is paved*, also in a city that is paused: they stood about among the tables until somebody pressed play.
+- *One sits in the fountain with one's back to the rim*, feet to the fish: the other way round one's legs went through the stone.
+- *One crowd in the street, not one each for passers-by, zoo, park and High Street*: the nearest six have a round body and a face, on a phone, whoever sent them, and
+  all the others the same body made plainer. By number and not by distance alone, because round a dog with an accordion everybody is near.
+- *The plainer body has the round one's outline and square eyes*, not a box's: the change from one to the other at 9 m should be hard to see, and a face without eyes isn't funny.
+- *Seven would be one too many*: whoever is one of the six stays one until two others are nearer, so two people who overtake each other don't flicker.
+- *Whoever meets an engine steps away from it*, not to the nearer kerb: at the kerb of a wide street is the engine's own lane, and that is where they went.
+- *Nobody turns round on the High Street*: engines and dustcarts drive on to the next corner. Eight metres of engine across a street of tables hit a stall and up to three people. The way
+  home gets a little longer.
+- *A dead end can be the High Street, and keeps its last 15 m empty for an engine to turn in*, not refused: refusing was simpler and took the only street that nearly would do from
+  most small towns.
+- *Of two friends on one place the one who came into the room later moves over*, by itself: both pages know who that is without a word between them, and a question would be longer than the matter.
+- *Who is near is asked of the camera, and only of those in the picture*: with the player's back to a crowd the plain ones stood right before the lens.
+- *An awning over the camera fades*, the camera doesn't duck: it would bob at every stall one walks past.
+- *Its noises are as loud as the street's others, as measured*, but for the clock: it is one's own, and strikes once a day.
+- *What lies on a stall is what its buttons sell, in their order*: one looks down and has what the customer means under one's thumb.
+- *It shines a little by itself*: an awning's shade is honest and hides everything one is there for.
+- *Behind a counter the friends' number goes*: it lay over what the customer says, and the friend stands beside one.
+- *The street's name keeps out of its middle on the map*: there is the fountain.
+- *What a town gains follows from the step and the roads, and is saved nowhere*: nothing to migrate, nothing two pages could disagree about. While the cars
+  are back it is worth what flags are worth, or the way round would be nobody's business.
+
 ## The update trap (28 December 2026)
 - *The file that lists the late parts changes its name with every build* (`builtFrom` in `scripts/vite-late.ts`): the list was written into it
   after it had its name, so two versions had one name for two files, and the copy kept for offline play gave the old one out. Whoever had played
@@ -4638,3 +4778,30 @@ Before and after: `docs/screenshots/night-lights.jpg` (`scripts/dev/nightlights.
   before. The first half already helps on the way out of a version that has the fault, the second from then on.
 - *An update is tried on the live game before a pull request is called ready* (`scripts/dev/updatetrial.mjs`), in both engines, ten minutes on and at
   once.
+
+## Somebody else's eyes on the three updates (28 December 2026, `fresh-eyes`)
+- *What is said once waits for whoever is down in the street or on a ride*, as it did for whoever is in a room: no notice shows there.
+- *A mesh that has colours has them from the start* (`withColours` in `src/render/geom.ts`): with the first `setColorAt`, in a frame that draws no shadows, three.js never hears of them.
+- *The mayor's card says where the house will be after "Later"*, on the card itself: a notice after the press went under the next card.
+- *On a phone the present steps aside for a tip; anywhere else both are there*: two cards with two buttons each, and two notices, were a phone's whole screen. At first tips waited
+  until the present was answered, and whoever left its card standing was never told that the power was nearly used up, that a loan would help or that a friend had come. Now it has the
+  first 12 seconds to itself each time it comes up, so that nothing changes under a finger (an urgent tip doesn't wait), and it is back, still offered, once the tip is gone (`HomeClient.shows`, `alone`).
+- *In a room the bell is a line, not the card*: whoever is furnishing keeps their hands free, and finds the card on the map when they come out.
+- *A paid step of the High Street comes up out of the street, one thing after another, and nothing lies over it*: it cost $20,000 and one saw a shop's back wall and a card. The view goes along the street
+  itself (`alongStreet`), where no building can stand before it; the card folds away, and afterwards a small one has a picture to take and what comes next. No new model and nothing saved: the same
+  mesh, with a mark on what is new (`src/render/high/rise.ts`).
+- *A friend's step comes up as well, but takes nobody's view away.*
+- *The house is looked at from its garden's side after every step paid for it, and on a phone its card folds away as the street's does*: sideways the house lay under the rail and a
+  tip, upright under the card's sheet. On a larger screen the card stays, with the house beside it.
+- *Whoever pays for the slide or the pond sees somebody go down it*: it is what it is for, and nobody had thought of trying it.
+- *People come to look at a new step at any hour* (a minute, then they go home): most towns are paused, half of them at dawn, and one took a picture of an empty street. Drawn only;
+  the street's own visitors are counted as before.
+- *The dog is looked at over its listeners' heads, from the side with no string of flags before it, and the clock at its face, not its feet.*
+- *Marks from high up, as the dig's flag is one*: from 670 m, where the game opens, a flag 2 m long is a pixel and a half, and the first tower hides the street. Balloons and a
+  flag keep their size in the picture; a ribbon in the colour of its lanterns is what one sees of the street by night. Larger flags on the strings and a larger house were not worth
+  it. None of it is there within 170 m.
+- *On a phone news waits while a card asks something* (`AfterCard`), the newest two for three quarters of a minute; "Fire!" never does.
+- *The mayor's rooms wear the usual paint in the pots their furniture has*, not the dice's: less than taking the pictures again, and both rooms match the one sheet of them.
+- *A lamp post doesn't fade before the camera*: only what hangs over the street does. A pole hides little; half a pole with a light over it looks broken.
+- *The friend behind the same counter is drawn at its end*, on this page alone: they stand where they stand.
+- *Undo keeps its rule and says it*: "Its mayor lives in it, so only the bulldozer takes it away now."

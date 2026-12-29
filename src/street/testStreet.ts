@@ -262,13 +262,16 @@ export function streetTests(game: Game) {
       const s = game.street;
       if (!s) return false;
       s.place.look(x, z);
-      // (What was on offer where they stood isn't here; what is, the street finds in a moment.)
+      // (What was on offer where they stood isn't here; what is, the street finds in a moment. And its button goes at
+      // once: a finger on one that is only left over was a finger on nothing.)
       s.offer = null;
+      game.drawNow();
       if (s.car) {
         const ok = s.car.body.put(s.place, x, z, up, heading);
         s.view.set({ ...s.car.body, speed: 0 }, true);
         return ok;
       }
+      s.settle(null);
       const ok = s.walker.put(s.place, x, z, up, heading);
       s.view.set(s.walker, false);
       return ok;

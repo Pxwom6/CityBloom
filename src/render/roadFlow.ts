@@ -428,9 +428,15 @@ export class RoadFlow {
     return type ? ROAD_TYPES[type].width / 2 - STALLS - m.off : Infinity;
   }
 
-  /** Close these streets to cars, and open every other: the one place that says so. */
-  closeStreets(streets: ReadonlySet<number>): void {
+  /**
+   * Close these streets to cars, and open every other: the one place that says so. `paved`: those of them that are no
+   * road any more, and whoever drives there this moment is gone at once (a city that is paused has no time to wait).
+   */
+  closeStreets(streets: ReadonlySet<number>, paved?: ReadonlySet<number>): void {
     this.closedStreets = streets;
+    if (paved?.size)
+      for (const m of this.movers)
+        if (m.kind === 'car' && !m.join && paved.has(m.legs[m.leg]?.seg ?? -1)) m.gone = true;
     // Whoever is on its way to one hears of it now.
     for (const m of this.movers) if (m.kind === 'car' && !m.join && m.go < 0 && m.t < m.end) this.settle(m);
   }

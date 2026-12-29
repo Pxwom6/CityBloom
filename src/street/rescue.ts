@@ -45,7 +45,8 @@ export function laneFor(
   const { half } = car.size;
   const drivable = (id: number) => {
     const t = netState.segments.get(id)?.type;
-    return !!t && !isRail(t) && ROAD_TYPES[t].lanes > 0 && net.curve(id).length > half * 2 + 6;
+    const open = !!t && !isRail(t) && ROAD_TYPES[t].lanes > 0 && !world.closedToCars().has(id);
+    return open && net.curve(id).length > half * 2 + 6;
   };
   /** How far on the road ends for good, that way (m). */
   const goesOn = (id: number, s: number, dir: 1 | -1) => {

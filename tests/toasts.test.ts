@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AfterCard } from '../src/client/afterCard';
 import { Told } from '../src/client/adviceNotices';
 import type { Game as GameClass } from '../src/game';
 
@@ -50,6 +51,9 @@ describe('news of a blackout tower', () => {
         stats: { tick: 0 },
       },
       audio: null,
+      dig: { heard: () => {} },
+      home: { heard: () => {} },
+      afterCard: new AfterCard(() => false),
       toast: (text: string) => said.push(text),
       notify: () => {},
     });

@@ -72,6 +72,9 @@ import { PostPipeline, type PostSettings } from './post';
 import { castNearOnly } from './sunShadow';
 import { DisasterRenderer } from './disasters';
 import { SillyShow, parkingSpot } from './sillyShow';
+import { DigShow } from './digShow';
+import { HomeShow } from './homeShow';
+import { HighShow } from './highShow';
 import { breeze } from './turning';
 import { frameLook, photoWeather, WeatherRenderer, worldLook, type WeatherLook } from './weather';
 import type { ClimateId, Season, WeatherKind } from '../data/climate';
@@ -247,6 +250,14 @@ export class GameRenderer {
   readonly disasters: DisasterRenderer;
   /** The flying saucer and the giant duck. */
   readonly silly: SillyShow;
+  /** Something under the hill. */
+  readonly dig: DigShow;
+  /** What moves about the mayor's house (docs/plans/mayors-house.md). */
+  readonly home: HomeShow;
+  /** The High Street. */
+  readonly high: HighShow;
+  /** The streets closed to cars for good, as the traffic was last told. */
+  private walked: ReadonlySet<number> = new Set();
   readonly weather: WeatherRenderer;
   /** How much the picture may shake and flash: the disasters, the weather and the bomb all ask it. */
   readonly calm = new Calm();
@@ -393,6 +404,12 @@ export class GameRenderer {
     this.scene.add(this.life.group);
     this.silly = new SillyShow(world, this.calm);
     this.scene.add(this.silly.group);
+    this.dig = new DigShow(world, { terrain: this.terrain, civics: this.civics });
+    this.scene.add(this.dig.group);
+    this.home = new HomeShow(world);
+    this.scene.add(this.home.group);
+    this.high = new HighShow(world, { roads: this.roads, traffic: this.traffic, calm: this.calm });
+    this.scene.add(this.high.group);
     this.silly.town = {
       highest: (x, z, r) => {
         let top = world.ground.h(x, z);
@@ -532,6 +549,9 @@ export class GameRenderer {
       [atom, 'atom'],
       [this.life.group, 'life'],
       [this.silly.group, 'silly'],
+      [this.dig.group, 'dig'],
+      [this.home.group, 'home'],
+      [this.high.group, 'high'],
       [this.streetLights.group, 'streetLights'],
       [this.streetProps.group, 'streetProps'],
       [this.routeTint.group, 'routeTint'],
@@ -684,7 +704,7 @@ export class GameRenderer {
       const y = cam.y + dir.y * t;
       const z = cam.z + dir.z * t;
       const c = this.world.civicAt(x, z);
-      if (c && y <= c.y + (this.civics.heights.get(c.id) ?? 8) + 0.5) return { kind: 'civic', id: c.id };
+      if (c && y <= c.y + this.civics.topAt(c, x, z) + 0.5) return { kind: 'civic', id: c.id };
       const b = this.world.buildingAt(x, z, -0.5);
       if (b && y <= b.y + (this.buildings.heights.get(b.id) ?? 5) + 0.5)
         return { kind: 'building', id: b.id };
@@ -897,6 +917,9 @@ export class GameRenderer {
     this.unitQuality = g.units;
     if (this.war) this.war.quality = g.units;
     this.life.setQuality(g.quality);
+    this.dig.setQuality(g.quality);
+    this.home.setQuality(g.quality);
+    this.high.setQuality(g.quality);
     // (Two triangles each, in one draw: a phone has enough for every boat it draws, and no more.)
     this.vehicleLights.pools.most = g.quality === 'phone' || g.quality === 'low' ? 64 : 256;
   }
@@ -1279,10 +1302,16 @@ export class GameRenderer {
     // The town clears the streets where a battle is being fought.
     const cleared = this.battleStreets.update(this.war?.units.field ?? NO_FIGHTERS, this.world.displayTick);
     if (cleared) this.pedestrians.closedStreets = this.battleStreets.streets;
-    // City Life: a street is closed for a festival or a match too, and people walk there from home.
+    // City Life: a street is closed for a festival or a match too, and people walk there from home. And the High
+    // Street is closed to cars for good.
     const { festivals } = this.life;
-    if (festivals.takeStreetsMoved() || cleared)
-      this.traffic.flow.closeStreets(festivals.closedWith(this.battleStreets.streets));
+    const walked = this.world.closedToCars();
+    if (festivals.takeStreetsMoved() || cleared || walked !== this.walked) {
+      const paved = walked === this.walked ? undefined : walked;
+      this.walked = walked;
+      const closed = festivals.closedWith(this.battleStreets.streets);
+      this.traffic.flow.closeStreets(walked.size ? new Set([...closed, ...walked]) : closed, paved);
+    }
     this.pedestrians.guests = festivals.guests;
     this.icons.update(this.time, this.buildings.heights, this.civics.heights);
     this.garbage.update();
@@ -1318,6 +1347,9 @@ export class GameRenderer {
     };
     this.life.update(frame);
     this.silly.update(frame);
+    this.dig.update(frame);
+    this.home.update(frame);
+    this.high.update(frame);
     // (On the roads and the rails, in the air and on the water: that is all of them.)
     this.vehicleLights.end();
     // The bomb's flash brightens the whole frame for a moment (M40), and its blast shakes the camera.

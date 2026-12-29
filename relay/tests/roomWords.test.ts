@@ -170,7 +170,7 @@ describe('a page of another version (City Life took the protocol to 10, the buil
 
   it('a shared city takes only its own version, and says which of the two is to reload', () => {
     const { join } = shared();
-    expect([LIFE_PROTOCOL, KIT_PROTOCOL, STREET_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 13, 16]);
+    expect([LIFE_PROTOCOL, KIT_PROTOCOL, STREET_PROTOCOL, PROTOCOL_VERSION]).toEqual([10, 11, 13, 19]);
     for (const v of [OLD, LIFE_PROTOCOL, PROTOCOL_VERSION - 1])
       expect(why(join('Old', 1, { v }))).toMatch(/newer version of Citybloom: reload to update/);
     // And what they are missing, in plain words.

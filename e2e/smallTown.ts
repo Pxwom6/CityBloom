@@ -27,11 +27,16 @@ export function smallTown(peak: number, treasury: number, fair: 'to come' | 'gon
   return Buffer.from(encodeSave(sim.save()));
 }
 
-/** Opened from the main menu by a finger, on a phone, with its tools out. */
-export async function openTown(page: Page, buffer: Buffer): Promise<void> {
-  await settings(page, { reportsNotice: true, installOffered: true, streetCard: true });
+/** Opened from the main menu: by a finger, on a phone, with its tools out; or (`touch` false) by a mouse. `extra`: settings. */
+export async function openTown(
+  page: Page,
+  buffer: Buffer,
+  touch = true,
+  extra: Record<string, unknown> = {},
+): Promise<void> {
+  await settings(page, { reportsNotice: true, installOffered: true, streetCard: true, ...extra });
   await page.goto('./');
-  await clickMain(page, 'main-load', { timeout: 120_000, tap: true });
+  await clickMain(page, 'main-load', { timeout: 120_000, tap: touch });
   await Promise.all([
     page.waitForURL(/\?load=/),
     page
@@ -43,7 +48,7 @@ export async function openTown(page: Page, buffer: Buffer): Promise<void> {
     null,
     { timeout: 180_000 },
   );
-  await page.getByTestId('tool-build').tap();
+  if (touch) await page.getByTestId('tool-build').tap();
 }
 
 export const parkThings = (page: Page): Promise<number> =>

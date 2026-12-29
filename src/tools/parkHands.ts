@@ -15,6 +15,7 @@ import {
   type Landing,
   type Own,
 } from '../client/parkSketch';
+import { several } from '../sim/words';
 import { START_R } from '../render/parkChalk';
 import { bestSpot, fieldBox, gateOffers, roomier, type Spot, type ToPlace } from '../client/parkPlaces';
 import {
@@ -137,6 +138,11 @@ export function priceOfWish(w: Wish): number {
   if (w.kind !== 'coaster') return PARK_THING.get(w.kind)!.cost;
   if (!bills.has(w.ready)) bills.set(w.ready, billOf(ringOf(w.ready)).cost);
   return bills.get(w.ready)!;
+}
+/** What is said of a thing in the park that has just been built: whether guests can come to it. */
+export function parkReady(name: string, joined: boolean): string {
+  const [is, it] = several(name) ? ['are', 'them'] : ['is', 'it'];
+  return joined ? `${name} ${is} open` : `${name} ${is} built, but no path goes to ${it}: draw one`;
 }
 export const nameOfWish = (w: Wish): string =>
   w.kind === 'coaster' ? READY_COASTERS.find((r) => r.id === w.ready)!.name : PARK_THING.get(w.kind)!.name;
@@ -626,7 +632,7 @@ export class ParkHands {
     const joined = r.info?.joined !== false;
     if (hand.own) this.admire(hand);
     if (hand.rev !== undefined) game.toast(`${name} has a new way round`, 'ok', 3000);
-    if (hand.moving === null) game.toast(joined ? `${name} is open` : `${name} is built, but no path goes to it: draw one`, joined ? 'ok' : 'info', 3000); // prettier-ignore
+    if (hand.moving === null) game.toast(parkReady(name, joined), joined ? 'ok' : 'info', 3000);
     // A mouse goes on with another of the same (a bench, a stall); a finger puts it down. (After the fair's present the
     // next one costs what a ride costs: nobody buys that with a second click.)
     if (this.byTouch || hand.moving !== null || hand.own || hand.wish?.kind === 'coaster' || r.info?.gift)

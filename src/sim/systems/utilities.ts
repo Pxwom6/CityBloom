@@ -9,7 +9,7 @@ import type { Sim } from '../sim';
 import { TICKS_PER_MONTH } from '../time';
 import { BState, type Building } from '../world/buildings';
 import { civicDef, civicOnline, type Civic } from '../world/civic';
-import { attachmentOf } from './commute';
+import { joinOf } from './commute';
 import { militaryCivics, militaryPowerNeed } from './war';
 import { garbageFull, garbageMadePerDay } from './garbage';
 import { Dijkstra } from './graph';
@@ -154,7 +154,7 @@ export function updateUtilities(sim: Sim): void {
   const consumers: { b: Building; node: number; offset: number }[] = [];
   for (const b of s.buildings.values()) {
     if (b.state !== BState.Active) continue;
-    const att = attachmentOf(sim, g, b);
+    const att = joinOf(sim, g, b);
     consumers.push({ b, node: att ? att.node : -1, offset: att ? att.offset * 10 : 0 });
   }
   for (const u of UTIL_LIST) {
@@ -257,7 +257,7 @@ export function supplyForEmptied(sim: Sim): Map<number, Record<Utility, number>>
   if (!dark.length) return out;
   const g = sim.graph();
   const partOf = (b: Building): number => {
-    const att = attachmentOf(sim, g, b);
+    const att = joinOf(sim, g, b);
     return att ? g.component[att.node]! : -1;
   };
   const use = weatherUse(s.weather, s.tick);

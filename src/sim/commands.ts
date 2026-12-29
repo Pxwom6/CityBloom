@@ -27,6 +27,8 @@ import type { DeclaredScale, Term } from '../data/diplomacy';
 import type { FriendPactsIn, FriendTreatyIn, FriendWarFacts } from './systems/friendsWar';
 import type { FestivalId, FestivalSize } from '../data/festivals';
 import type { DressChoice } from '../data/dress';
+import type { FindId } from '../data/dig';
+import type { HomeWork } from '../data/home';
 import type { PaintId } from '../data/paints';
 import type { AnimalId } from '../data/zoo';
 
@@ -74,6 +76,31 @@ export type Command =
   | { type: 'setLook'; civic: number; look: string | null }
   /** An enclosure at the zoo: another animal moves in, or its star has another name (of `ZOO_NAMES`). */
   | { type: 'zooPen'; civic: number; animal?: AnimalId; name?: string }
+  /** Something under the hill: dig on (the next state, or the hall over it), and a piece brushed free by hand. */
+  | { type: 'digOn'; civic: number }
+  | { type: 'digBrush'; civic: number; piece: number }
+  /**
+   * The mayor's house: something done to it; a thing bought and put into a room, or (`n`) moved, or (`back`) had back that
+   * was only just sold; one sold; and somebody at the door.
+   */
+  | { type: 'homeDo'; civic: number; work: HomeWork | 'straight' }
+  | {
+      type: 'homePut';
+      civic: number;
+      n?: number;
+      back?: boolean;
+      kind?: string;
+      room: number;
+      x: number;
+      z: number;
+      turn: number;
+    }
+  | { type: 'homeSell'; civic: number; n: number }
+  | { type: 'ringBell'; civic: number }
+  /** `foot`: they are down in the street, where friends see them anyhow. */
+  | { type: 'slideDown'; civic: number; foot?: boolean }
+  /** The High Street: its next step; the first says where (a piece of the street), 0 gives it back to the cars. */
+  | { type: 'highStreet'; step: number; seg?: number }
   | { type: 'cheat'; cheat: 'unlockAll' }
   /** Start a fire in a building (debug panel, tests). */
   | { type: 'cheat'; cheat: 'ignite'; id: number }
@@ -408,7 +435,9 @@ export type Command =
   | { type: 'setPark'; price?: number; open?: boolean; name?: number }
   | ({ type: 'setCoaster'; id: number; rev: number } & CoasterWish)
   /** Test mode (City Life): hold this festival now, whatever the calendar and the mayor say. */
-  | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> };
+  | { type: 'cheat'; cheat: 'festival'; festival: FestivalId; size: Exclude<FestivalSize, 'none'> }
+  /** Test mode: the city's dig is of this find, so far along (6: its hall is open), with those pieces free. */
+  | { type: 'cheat'; cheat: 'dig'; find: FindId; state: number; free?: number };
 
 export type CommandType = Command['type'];
 
@@ -517,6 +546,14 @@ const COMMAND_KINDS = {
   atomFirst: true,
   setLook: true,
   zooPen: true,
+  digOn: true,
+  digBrush: true,
+  homeDo: true,
+  homePut: true,
+  homeSell: true,
+  ringBell: true,
+  slideDown: true,
+  highStreet: true,
   setFestival: true,
   setClub: true,
   paintBeach: true,

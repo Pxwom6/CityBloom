@@ -22,6 +22,9 @@ import { friend } from '../../tests/war/liveTown';
 import { ATOM_STAGES, RIVAL_STAGES } from '../../src/data/atom';
 import { CIVIC, CIVIC_DEFS, SERVICE_KINDS } from '../../src/data/civic';
 import { ANIMALS, ZOO_NAMES } from '../../src/data/zoo';
+import { digIn } from '../../src/sim/systems/dig';
+import { homeIn } from '../../src/sim/systems/home';
+import { HOME_KINDS } from '../../src/data/homeThings';
 import { zooPieces } from '../../src/sim/systems/zoo';
 import { zooSpots } from '../../src/sim/world/zooPlan';
 import { DEPTS, LOAN_OPTIONS } from '../../src/data/economy';
@@ -148,9 +151,12 @@ export function checkLinks(sim: Sim): void {
     if (g!.left !== b.id && g!.right !== b.id) bad(`lots ${b.id} are not its road's`);
     for (const id of b.bld) if (id && !s.buildings.has(id)) bad(`lots ${b.id} hold a building gone: ${id}`);
   }
+  // (A challenge from before City Life keeps two old faults of undo's, as its runs were recorded with them.)
+  const mended = !sim.asRecorded;
   const alight = new Set(s.burning);
   for (const b of s.buildings.values()) {
-    if (b.fire > 0 && !alight.has(b.id)) bad(`building ${b.id} burns and is on no list: it would for ever`);
+    if (mended && b.fire > 0 && !alight.has(b.id))
+      bad(`building ${b.id} burns and is on no list: it would for ever`);
     const l = blocks.get(b.block);
     if (!l?.bld.includes(b.id)) bad(`building ${b.id} is not on its lots ${b.block}`);
   }
@@ -169,7 +175,7 @@ export function checkLinks(sim: Sim): void {
   }
   // (More out than there are: a truck, an engine or an ambulance the building never has again.)
   for (const c of s.civics.values())
-    if (c.out !== (outs.get(c.id) ?? 0))
+    if (mended && c.out !== (outs.get(c.id) ?? 0))
       bad(`civic ${c.id} (${c.def}) counts ${c.out} out, and ${outs.get(c.id) ?? 0} are`);
   for (const t of s.transit.stops.values()) if (!segments.has(t.seg)) bad(`stop ${t.id} on a road gone`);
   // Ids are given out from `nextId` on: one still to come that is there already would be given twice.
@@ -406,6 +412,7 @@ const UNDOABLE: ReadonlySet<CommandType> = new Set<CommandType>([
   'buildRailLink',
   'setLook',
   'zooPen',
+  'highStreet',
 ]);
 
 function dispatch(p: Player, cmd: Command, by: number): CommandResult {
@@ -901,6 +908,29 @@ function command(r: Rng, sim: Sim, type: CommandType): Command | null {
       const name = r.chance(0.5) ? { name: r.pick(ZOO_NAMES) } : {};
       return { type, civic: civic(), ...(r.chance(0.7) ? { animal: r.pick(ANIMALS) } : name), ...name };
     }
+    case 'digOn':
+      return { type, civic: digIn(s)?.id ?? civic() };
+    case 'highStreet': {
+      const has = s.highStreet?.step ?? 0;
+      const step = r.chance(0.85) ? has + 1 : r.int(7);
+      return { type, step, ...(step === 1 || r.chance(0.1) ? { seg: seg() } : {}) };
+    }
+    case 'digBrush':
+      return { type, civic: digIn(s)?.id ?? civic(), piece: r.int(9) };
+    case 'homeDo':
+      return { type, civic: homeIn(s)?.id ?? civic(), work: r.pick(['slide', 'pond', 'straight'] as const) };
+    case 'homePut': {
+      const at = { room: r.int(2), x: r.int(56), z: r.int(44), turn: r.int(4) };
+      const id = homeIn(s)?.id ?? civic();
+      return r.int(3)
+        ? { type, civic: id, kind: r.pick(HOME_KINDS).id, ...at }
+        : { type, civic: id, n: r.int(20), ...(r.int(2) ? { back: true } : {}), ...at };
+    }
+    case 'homeSell':
+      return { type, civic: homeIn(s)?.id ?? civic(), n: r.int(20) };
+    case 'ringBell':
+    case 'slideDown':
+      return { type, civic: homeIn(s)?.id ?? civic() };
     case 'disaster':
       return {
         type,

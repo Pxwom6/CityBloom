@@ -61,6 +61,8 @@ const FADE = { in: 0.25, out: 0.9 };
 const OUT = { speed: 4.4, most: 1.7 };
 /** Where they were when we came in is old: they are shown once they have said it again, or after this long (ms). */
 const STALE = 1100;
+/** What was said of a toy is worth another look for so long (ms), once something in the room was moved. */
+const WORD = 4000;
 /** How old everybody who plays looks beside the townspeople. */
 const AGE = 16;
 
@@ -178,7 +180,9 @@ export class Company {
   readonly key: string;
   /** What somebody has just sent or called, over their head (`you`: this player's). */
   readonly emotes = new Map<string, { what: string; at: number }>();
-  private readonly box: Toybox;
+  private box: Toybox;
+  /** What each friend last said of the toys, and when. */
+  private readonly words = new Map<number, [y: RoomToys, at: number]>();
   private me: Pose = { x: 0, y: 0, z: 0, heading: 0, speed: 0, doing: 'stand' };
   private party: Party | null = null;
   private readonly came: number;
@@ -187,7 +191,7 @@ export class Company {
 
   constructor(
     readonly room: RoomIs,
-    private readonly opened: Opened,
+    private opened: Opened,
     private readonly ear: CompanyEar,
     private readonly calm = false,
     now = performance.now(),
@@ -196,6 +200,19 @@ export class Company {
     this.teller = new RoomTeller(room);
     this.box = new Toybox(opened.built.toys);
     this.came = now;
+  }
+
+  /** Something in the room was moved: whoever is in it stays, and so does all that is on (`was`: `Toybox.carry`). */
+  refurnished(opened: Opened, was: readonly number[], now = performance.now()): void {
+    this.opened = opened;
+    const box = new Toybox(opened.built.toys);
+    box.carry(this.box, was);
+    this.box = box;
+    // (A friend's page had it moved already, and they have touched it where it stands now: that is understood only here.)
+    for (const [y, at] of this.words.values()) if (now - at < WORD) this.toys(y, at, (now - at) / 1000);
+  }
+  private toys(y: RoomToys, at: number, late = 0): void {
+    this.box.hear(y, at).forEach(({ i, on, ago }, nth) => this.ear.toy(i, on, ago + late, nth));
   }
 
   /** What time it is where the friends meet, at `at` of the page's clock (ms); this device's own, if there is no line. */
@@ -235,7 +252,9 @@ export class Company {
       if (m.r![8] !== AWAY) this.ear.heard('in', f.id);
     }
     if (one.hear(m as StreetPlace & { r: RoomSpot }, at)) this.ear.heard('wave', f.id);
-    if (m.y) this.box.hear(m.y, at).forEach(({ i, on, ago }, nth) => this.ear.toy(i, on, ago, nth));
+    if (!m.y) return;
+    this.words.set(f.id, [m.y, at]);
+    this.toys(m.y, at);
   }
 
   /** Back up in the city, or gone from it. */

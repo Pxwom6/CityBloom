@@ -13,7 +13,7 @@ import {
   type BufferGeometry,
 } from 'three';
 import { Sent } from './geom';
-import { PART, flagGeometry, personGeometry } from './festivalModels';
+import { PART, PERSON_THIN, flagGeometry, personGeometry } from './festivalModels';
 
 const SKIN = ['#e0b48f', '#c98f66', '#8d5a3a', '#f0cdb0', '#6b4229'];
 const HAIR = ['#3a2a1e', '#7a5230', '#1f1c1b', '#c9a24f', '#a34a28', '#8f8f93'];
@@ -162,6 +162,8 @@ export interface CloseBy {
   shirt: Color;
   size: number;
   lift: number;
+  /** On a chair: `y` is then where the feet of whoever stood up there would be, their hips on it. */
+  sits?: boolean;
 }
 
 /** So near the player they are handed over (m), and no more of them than this on a phone, and on a computer. */
@@ -232,6 +234,10 @@ export class Crowd {
     this.crowd.n = 0;
     this.cloth.n = 0;
   }
+  /** Seen from far off: nobody's arms are drawn. */
+  thin(is: boolean): void {
+    this.crowd.mesh.geometry.setDrawRange(0, is ? PERSON_THIN : Infinity);
+  }
 
   /**
    * One more of them: standing at (x, y, z), turned `yaw` (they face +x), `up` metres off the ground in a
@@ -263,13 +269,19 @@ export class Crowd {
     /** Drawn here, and how much of a grown-up they are. */
     size: number,
     tall = size,
+    /** On a chair, and the `y` the street has for them there. */
+    sits?: number,
+    lean = 0,
   ): void {
     const { on, list, far, reach } = closeBy;
     const off = on ? Math.hypot(x - closeBy.x, z - closeBy.z) : CLOSE;
     if (off < CLOSE && far.length < 999) far.push(off);
     if (off < reach && list.length < HANDED.else)
-      list.push({ id: this.first + id, x, y, z, heading: -yaw, shirt, size: tall, lift: up });
-    else this.add(x, y, z, yaw, shirt, up, size);
+      list.push({
+        ...{ id: this.first + id, x, y: sits ?? y, z, heading: -yaw },
+        ...{ shirt, size: tall, lift: up, sits: sits !== undefined },
+      });
+    else this.add(x, y, z, yaw, shirt, up, size, lean);
   }
 
   /** A flag held up by whoever stands there. */

@@ -99,6 +99,9 @@ export function useOwnPress(now: unknown): (e: Event) => void {
   };
 }
 
+/** As a `ref` of a question that comes up at the foot of a card: into sight, wherever a phone's sheet is scrolled to. */
+export const intoSight = (el: HTMLElement | null): void => el?.scrollIntoView?.({ block: 'nearest' });
+
 export function formatMoney(v: number): string {
   // (Rounded first: a small cost's first few cents of the month read as minus nothing.)
   const n = Math.round(v);

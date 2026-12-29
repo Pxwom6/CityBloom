@@ -3,6 +3,7 @@ import { cleanDrive, DRIVES, type RideSpot } from '../../relay/street';
 import { Bump, EACH, HEN, RATE, ROUND } from '../../src/seat/rides/bump';
 import { HeardDrive, NOBODY, OwnWheel, pushed, STAYS, WAY } from '../../src/seat/rides/wheels';
 import { BEATS, CARS, DODGE, FLOOR, HATS, HOLDS, played, SEATS, seen, storyOf } from './thumbs';
+import { parkReady } from '../../src/tools/parkHands';
 
 /** The dodgems' rule, and what a thumb does put into letters (docs/plans/theme-park.md, "The dodgems"). */
 
@@ -314,5 +315,14 @@ describe('what a thumb did, in letters', () => {
       ],
     ])
       expect(cleanDrive(bad), JSON.stringify(bad)).toBeNull();
+  });
+});
+
+describe('what is said once one stands', () => {
+  it('dodgems and teacups are open, a helter-skelter is', () => {
+    expect(parkReady('Dodgems', true)).toBe('Dodgems are open');
+    expect(parkReady('Teacups', false)).toBe('Teacups are built, but no path goes to them: draw one');
+    expect(parkReady('Helter-skelter', true)).toBe('Helter-skelter is open');
+    expect(parkReady('Pirate ship', false)).toBe('Pirate ship is built, but no path goes to it: draw one');
   });
 });

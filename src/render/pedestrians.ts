@@ -14,6 +14,7 @@ import { uploadInstances } from './geom';
 import { RoadFlow } from './roadFlow';
 import type { HeightOn } from './roadShape';
 import type { Guests } from './festivals';
+import { toTheDoor } from './toTheDoor';
 
 /** Walkers only show when the camera is this close (m). */
 export const PEDESTRIAN_DISTANCE = 420;
@@ -207,13 +208,14 @@ export class PedestrianRenderer {
       const b = this.world.buildings.get(id);
       return !!b && (b.x - cx) ** 2 + (b.z - cz) ** 2 < r2;
     };
-    this.candidates = this.world.trips.filter((t) => {
+    const some = this.world.trips.filter((t) => {
       if (t.purpose !== 'shop' && t.purpose !== 'work') return false;
       const len = routeLength(t.legs);
       if (len > (t.purpose === 'shop' ? WALK_SHOP : WALK_WORK)) return false;
       if (!t.legs.every((l) => this.world.netState.segments.has(l.seg))) return false;
       return near(t.from) || near(t.to);
     });
+    this.candidates = some.map((t) => toTheDoor(this.world, t));
   }
 
   /** Somebody sets out on one of the trips about; false if nobody did. */

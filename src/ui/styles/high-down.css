@@ -1,0 +1,147 @@
+/* Behind the counter of a stall (src/street/high/view.tsx): the words at the top, the four things under the thumbs. */
+.stall-view {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.stall-view .street-up {
+  pointer-events: auto;
+}
+.stall-sold {
+  position: absolute;
+  top: var(--in-top);
+  right: var(--in-right);
+  min-width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  padding: 0 0.7rem;
+  border-radius: var(--radius-pill);
+  background: #ffd257;
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+}
+.stall-top {
+  position: absolute;
+  top: var(--in-top);
+  left: 50%;
+  transform: translateX(-50%);
+  /* (Between "Done" and what is sold.) */
+  width: min(27rem, calc(100% - 17rem));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+}
+.stall-said {
+  padding: 0.55rem 1.1rem;
+  border-radius: 1.3rem;
+  background: var(--color-surface-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-lg);
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  animation: stall-said 200ms ease-out;
+}
+/* (Who else is there stands beside one, and their number lay over what the customer says.) */
+.street-view:has(.stall-view) ~ .mates-over .mates-chip {
+  display: none;
+}
+.stall-hint {
+  padding: 0.25rem 0.8rem;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--font-size-sm);
+  text-align: center;
+}
+@keyframes stall-said {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.95);
+  }
+}
+.stall-goods {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--in-foot) + 0.25rem);
+  transform: translateX(-50%);
+  /* (As wide as their words. Begun at the middle, half the screen was all they had, and a rubber duck ran over its edge.) */
+  width: max-content;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(7.2rem, auto));
+  gap: var(--space-2);
+}
+.stall-good {
+  pointer-events: auto;
+  appearance: none;
+  touch-action: none;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 1.2rem;
+  background: var(--color-surface-strong);
+  color: var(--color-text);
+  box-shadow:
+    0 3px 0 rgba(40, 52, 66, 0.28),
+    var(--shadow-md);
+  font: inherit;
+  font-family: var(--font-display);
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-md);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.stall-good i {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgba(40, 52, 66, 0.25);
+}
+.stall-good:active {
+  transform: translateY(2px) scale(0.97);
+  box-shadow: 0 1px 0 rgba(40, 52, 66, 0.28);
+}
+/* Whoever only hears can point. */
+.stall-good[data-points] {
+  background: #dff3ff;
+}
+.stall-good[data-pointed] {
+  background: #ffd257;
+  animation: stall-pointed 420ms ease-in-out 2;
+}
+.stall-good[data-wrong] {
+  opacity: 0.55;
+}
+@keyframes stall-pointed {
+  50% {
+    transform: translateY(-7px) scale(1.06);
+  }
+}
+/* Held upright there is no room for four beside one another, nor for words between two buttons. */
+#ui[data-phone][data-orient='portrait'] .stall-goods {
+  width: calc(100% - 1.5rem);
+  grid-template-columns: 1fr 1fr;
+}
+#ui[data-phone][data-orient='portrait'] .stall-top {
+  top: calc(var(--in-top) + 60px);
+  width: calc(100% - 1.5rem);
+}
+@media (prefers-reduced-motion: reduce) {
+  .stall-said,
+  .stall-good[data-pointed] {
+    animation: none;
+  }
+}

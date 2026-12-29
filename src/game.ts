@@ -1,6 +1,7 @@
 import { UNIT, type RegionWarRules, type UnitKind } from './data/war';
 import { touchScreen, touchWords } from './client/touchWords';
 import { unanswered } from './client/unanswered';
+import { AfterCard } from './client/afterCard';
 import { BattleFollow } from './client/battleFollow';
 import { DOME_NOTICES, buildingNotices } from './client/buildingNotices';
 import { ourSide, sideColours } from './render/sideColours';
@@ -30,6 +31,9 @@ import { StreetLabels } from './client/labels';
 import { FollowHeading, behind } from './client/followHeading';
 import { SILLY, isSilly } from './data/silly';
 import { SillyFollow, freePart, type Lens, type Watched } from './client/sillyFollow';
+import { DigClient } from './client/dig';
+import { HomeClient } from './client/home';
+import { HighClient } from './client/high';
 import { dishOf, sillyNotice, sillyNow, sillyReport, type SillyNow } from './client/sillyWords';
 import { watchFunding } from './client/funding';
 import type { ToolHint, ToolQuestion } from './tools/tool';
@@ -382,8 +386,11 @@ export type BuilderOpening =
 
 /** Something the player has clicked on and is inspecting. */
 export interface Selection {
-  /** `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked. */
-  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park';
+  /**
+   * `stop`: a bus or tram stop (M20). `beach`: the sand (City Life), all of it whichever cell (`id`) was clicked.
+   * `dig`: the flag where something is down there (there is one).
+   */
+  kind: 'building' | 'civic' | 'car' | 'walker' | 'road' | 'stop' | 'beach' | 'park' | 'dig';
   id: number;
   /**
    * A road: the spot on it that was clicked, and what road it was, to find it again when a new road's
@@ -553,7 +560,7 @@ export class Game {
   /** Contextual tip on screen, if any. */
   tip: Tip | null = null;
   /** When the last one went (ms). */
-  private tipGone = -Infinity;
+  tipGone = -Infinity;
   readonly tools: ToolManager;
   readonly overlay: OverlayController;
   /** Districts on the map while the district tool or panel is open (M21). */
@@ -676,6 +683,10 @@ export class Game {
     this.names = new StreetNames(world);
     this.labels = new StreetLabels(this);
     this.tools = new ToolManager(this);
+    this.dig = new DigClient(this);
+    this.home = new HomeClient(this);
+    this.high = new HighClient(this);
+    this.high.waits = () => this.home.first || this.dig.first;
     this.overlay = new OverlayController(this);
     this.districts = new DistrictView(this);
     this.regionView = new RegionView(this);
@@ -2202,6 +2213,8 @@ export class Game {
       }
       this.notify();
     })(mp.session.onChange);
+    // (Now, too, and not only when next something changes: whoever joined a city that stood still was shown it running.)
+    if (mp.session.room) this.showRoomSpeed(mp.session.room.speed);
     this.shareLooks();
     this.notify();
   }
@@ -2496,6 +2509,8 @@ export class Game {
   /** Inspect something, or nothing. `at`: the ground clicked, for a road (else its middle). */
   select(sel: Selection | null, at?: { x: number; z: number } | null): void {
     const was = this.selected;
+    this.high?.tapped();
+    this.home?.tapped();
     if (sel?.kind === 'road' && !sel.on && this.world.netState.segments.has(sel.id)) {
       const curve = this.world.net.curve(sel.id);
       const { x, z } = at ? curve.project(at) : curve.pointAt(curve.length / 2);
@@ -2540,7 +2555,7 @@ export class Game {
                 half: 2.5,
                 deck: this.world.deckOf(id),
               }))
-          : road
+          : road && !road.high
             ? [
                 {
                   curve: net.curve(road.id),
@@ -2558,6 +2573,10 @@ export class Game {
       const c = this.world.civics.get(sel.id);
       const d = c ? CIVIC.get(c.def) : undefined;
       if (c && d) rect = { x: c.x, z: c.z, hw: d.w / 2, hd: d.d / 2, angle: c.angle };
+    } else if (sel?.kind === 'dig' && this.dig.spot) {
+      // (As much of the lawn as the first hole would have.)
+      const { w, d } = CIVIC.get('dig')!;
+      rect = { ...this.dig.spot, hw: w / 2, hd: d / 2 };
     }
     this.renderer.ghost.showSelection(rect);
     // (What is told about a card comes with it, not two seconds later.)
@@ -2636,12 +2655,15 @@ export class Game {
         ...this.notifications,
       ].slice(0, 60);
     }
-    if (toast && this.told.shows(kind, text, now)) {
-      this.toast(text, tone, 5000, at);
-      this.audio?.play(tone === 'bad' ? 'alert' : tone === 'ok' ? 'good' : 'click');
-    }
+    if (toast && this.told.shows(kind, text, now))
+      this.afterCard.say(tone === 'bad', () => {
+        this.toast(text, tone, 5000, at);
+        this.audio?.play(tone === 'bad' ? 'alert' : tone === 'ok' ? 'good' : 'click');
+      });
     this.notify();
   }
+  /** On a phone a card that asks something has the screen to itself: what can wait is told once it is answered. */
+  readonly afterCard = new AfterCard(() => isPhone() && (this.home.offered || this.justPaid));
 
   private lastAdviceKeys = new Set<string>();
 
@@ -2726,6 +2748,8 @@ export class Game {
     const visited = this.world.disasters.active.some((d) => d.visit);
     for (const n of buildingNotices(events, nameOf))
       this.notice(n.key, n.text, n.tone, this.placeOf(n.at), n.toast && !visited);
+    this.dig.heard(events);
+    this.home.heard(events);
     for (const e of events) {
       const at = this.placeOf(e.id);
       // (Said inside a sentence: "The enrichment plant is open!")
@@ -3841,8 +3865,11 @@ export class Game {
     return this.walks && this.mode === 'play' && !this.photo && !this.screen && !this.modal && !this.viewing;
   }
 
-  /** Down into the city: on foot at (x, z), or at the wheel of the car with this number. */
-  async goDown(at: { x: number; z: number; car?: number }): Promise<boolean> {
+  /**
+   * Down into the city: on foot on the pavement nearest (x, z), or, `facing` a way, at that very spot; or at the wheel of
+   * the car with this number.
+   */
+  async goDown(at: { x: number; z: number; car?: number; facing?: number }): Promise<boolean> {
     if (this.street || this.goingDown || !this.canGoDown) return false;
     this.goingDown = true;
     const slow = setTimeout(() => this.toast('On the way down…', 'info', 2500), 700);
@@ -3865,8 +3892,10 @@ export class Game {
 
   /** The camera is back up where it was. */
   streetOver(): void {
+    const from = this.street && { x: this.street.self.x, z: this.street.self.z };
     this.street?.dispose();
     this.street = null;
+    if (from) this.dig.cameUp(from);
     this.drawNow();
   }
 
@@ -3914,6 +3943,11 @@ export class Game {
     this.panel = null;
     this.popup = null;
     this.shortcutsOpen = false;
+  }
+
+  /** Something has just been paid for, and is looked at with nothing else in the way. */
+  get justPaid(): boolean {
+    return this.high.showing || !!this.home.moment;
   }
 
   /** The player (or their system) asks for less movement on screen. */
@@ -4225,10 +4259,13 @@ export class Game {
     if (taught || this.tutorial.card()) return void (this.tipGone = performance.now());
     const hidden = !!this.screen || !!this.panel;
     const soon = performance.now() - this.tipGone < TIP_REST;
-    const tip = this.pickTip(this, this.tip, hidden, new Set(this.settings.seenTips), soon);
+    const seen = new Set(this.settings.seenTips);
+    const tip = this.pickTip(this, this.tip, hidden, seen, soon, this.home.alone());
     if (tip === this.tip) return;
     if (this.tip) this.tipGone = performance.now();
     this.tip = tip;
+    // (On a phone the present goes as a tip comes, and comes back as it goes: in one go, never both.)
+    if (this.home.offered) this.drawNow();
     if (tip && !this.settings.seenTips.includes(tip.id))
       this.updateSettings({ seenTips: [...this.settings.seenTips, tip.id] });
     else this.notify();
@@ -4466,6 +4503,12 @@ export class Game {
     this.notify();
   }
 
+  /** Something under the hill (docs/plans/the-dig.md). */
+  readonly dig: DigClient;
+  /** The mayor's house (docs/plans/mayors-house.md). */
+  readonly home: HomeClient;
+  /** The High Street, and whoever looks for one. */
+  readonly high: HighClient;
   /** The camera staying with a flying saucer or a giant duck (`toggleSillyFollow`). */
   readonly sillyFollow = new SillyFollow();
   private get sillyLens(): Lens {
@@ -4551,6 +4594,8 @@ export class Game {
       false,
     );
     if (map) this.overlay.set(map as never);
+    this.dig.shown(at);
+    this.high.shown(at);
     this.notify();
   }
 
@@ -4812,6 +4857,7 @@ export class Game {
       } else this.notify();
     }
     this.mates.frame(now);
+    this.afterCard.look(now);
     this.presenceFrame(now);
     if (this.net) this.roomModels.frame(now);
     const check = this.graphicsCheck?.frame(now, document.visibilityState === 'visible');

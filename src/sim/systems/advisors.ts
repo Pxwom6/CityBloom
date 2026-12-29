@@ -42,7 +42,7 @@ import type { DealResource } from '../../data/region';
 import { LOAN_OPTIONS, annuity, ledgerLabel } from '../../data/economy';
 import { formatInt } from '../dmath';
 import { percent } from '../../data/percent';
-import { plural } from '../words';
+import { plural, several } from '../words';
 
 export type AdvisorId =
   'finance' | 'utilities' | 'safety' | 'health' | 'education' | 'transport' | 'environment' | 'planning';
@@ -521,7 +521,7 @@ export function advise(sim: Sim): Advice[] {
       severity: share > 0.2 || (soonest !== null && soonest <= 12) ? 3 : 2,
       title: `${plural(without.length, 'building')} without ${u}`,
       text: down
-        ? `The ${civicDef(down).name.toLowerCase()} is ${down.flooded ? 'under water' : down.limping ? `being repaired after a raid, at half its power (${calendarSpan(down.damage)} left)` : `being repaired (${calendarSpan(down.damage)} left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
+        ? `The ${civicDef(down).name.toLowerCase()} ${several(civicDef(down).name) ? 'are' : 'is'} ${down.flooded ? 'under water' : down.limping ? `being repaired after a raid, at half ${several(civicDef(down).name) ? 'their' : 'its'} power (${calendarSpan(down.damage)} left)` : `being repaired (${calendarSpan(down.damage)} left)`}. Until then ${buy ? `buy ${u} from a neighbour (Region panel, Shift+N) or ` : ''}build ${fix}. ${when}`
         : `${overWater(without) ? `None comes by boat: build ${fix} on their side of the water.` : (utilityBudget(sim, u) ?? `Build ${fix} or connect these buildings to one by road.`)} ${when}`,
       at: worstSpot(dark.length ? dark : without),
       map: u,
@@ -610,11 +610,12 @@ export function advise(sim: Sim): Advice[] {
   const offline = [...s.civics.values()].filter((c) => c.damage > 0 || c.flooded).sort((a, b) => a.id - b.id);
   if (offline.length) {
     const c = offline[0]!;
+    const them = several(civicDef(c).name);
     out.push({
       advisor: 'utilities',
       severity: 2,
       title: `${plural(offline.length, 'city building')} out of action`,
-      text: `The ${civicDef(c).name.toLowerCase()} is ${c.flooded ? 'under water' : `being repaired (${calendarSpan(c.damage)} left)`}. ${c.limping && !c.flooded ? 'It gives half its power until then.' : 'Its services are down until then.'}`,
+      text: `The ${civicDef(c).name.toLowerCase()} ${them ? 'are' : 'is'} ${c.flooded ? 'under water' : `being repaired (${calendarSpan(c.damage)} left)`}. ${c.limping && !c.flooded ? `${them ? 'They give' : 'It gives'} half ${them ? 'their' : 'its'} power until then.` : `${them ? 'Their' : 'Its'} services are down until then.`}`,
       at: { x: c.x, z: c.z },
     });
   }

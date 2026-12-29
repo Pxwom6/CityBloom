@@ -88,14 +88,17 @@ const GOODS: Record<StallKind, { cols: Color[]; round: boolean }> = {
   drinks: { cols: [C('#7a4a2b'), C('#f3ead8'), C('#c0392b')], round: false },
 };
 
-/** A stall: a counter of goods under a striped awning, somebody behind it, two bulbs over the front. */
-export function stall(kind: StallKind, awning: Color): Made {
+/**
+ * A stall: a counter of goods under a striped awning, somebody behind it, two bulbs over the front. `bare`: nothing lies on
+ * it, and its top is of this colour.
+ */
+export function stall(kind: StallKind, awning: Color, bare?: Color): Made {
   const m = new ModelBuilder();
   const w = 1.35;
   for (const x of [-w, w])
     for (const z of [-0.95, 0.85])
       m.box(x - 0.05, x + 0.05, 0, z < 0 ? 2.15 : 2.5, z - 0.05, z + 0.05, WOOD_DARK);
-  m.box(-w, w, 0, 0.95, -0.98, -0.42, WOOD, CREAM);
+  m.box(-w, w, 0, 0.95, -0.98, -0.42, WOOD, bare ?? CREAM);
   // A cloth down the front in the awning's colour, scalloped by leaving gaps.
   for (let i = 0; i < 6; i++) {
     const x = -w + (i * w) / 3;
@@ -112,7 +115,7 @@ export function stall(kind: StallKind, awning: Color): Made {
     m.quad([x0, 2.05, -1.45], [x1, 2.05, -1.45], [x1, 2.6, 0.95], [x0, 2.6, 0.95], c);
   }
   const g = GOODS[kind];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 7 && !bare; i++) {
     const x = -1.1 + i * 0.37;
     const c = g.cols[i % g.cols.length]!;
     if (g.round) blob(m, x, 1.07, -0.7 + (i % 2) * 0.14, 0.14, c, 1, 5);
@@ -490,6 +493,9 @@ interface Point3 {
 }
 const tint = new Color();
 
+/** What is in a light of its own says so in the number that says what sways: it hangs on no string. */
+export const LIT = 0.4;
+
 /** Many models put down and turned, as one mesh's worth of triangles. */
 export class Merger {
   private pos: number[] = [];
@@ -498,7 +504,8 @@ export class Merger {
   private sways: number[] = [];
   readonly lamps: Lamp[] = [];
 
-  add(made: Made, at: { x: number; y: number; z: number }, yaw: number, k = 1): void {
+  /** `lit`: how far it is in a light of its own (`fairMaterial`, for whoever asks for it). */
+  add(made: Made, at: { x: number; y: number; z: number }, yaw: number, k = 1, lit = 0): void {
     const c = Math.cos(yaw);
     const s = Math.sin(yaw);
     const { pos, nrm, col } = made.model;
@@ -508,7 +515,7 @@ export class Merger {
       this.pos.push(at.x + x * c + z * s, at.y + pos[i + 1]! * k, at.z - x * s + z * c);
       this.nrm.push(nrm[i]! * c + nrm[i + 2]! * s, nrm[i + 1]!, -nrm[i]! * s + nrm[i + 2]! * c);
       this.col.push(col[i]!, col[i + 1]!, col[i + 2]!);
-      this.sways.push(0);
+      this.sways.push(lit * LIT);
     }
     for (const l of made.lamps)
       this.lamps.push({
@@ -585,6 +592,10 @@ export class Merger {
   get triangles(): number {
     return this.pos.length / 9;
   }
+  /** Where the next thing begins. */
+  get corners(): number {
+    return this.pos.length / 3;
+  }
 
   build(): BufferGeometry {
     const g = new BufferGeometry();
@@ -599,6 +610,9 @@ export class Merger {
 
 /** Parts of a person that take a colour of their own (`aPart`): the shirt, the hair, the skin, the scarf. */
 export const PART = { own: 0, shirt: 1, hair: 2, skin: 3, scarf: 4, seat: 5, face: 6, waves: 10 } as const;
+
+/** The corners of a person without arms or a scarf, four boxes of ten triangles: from far off nobody sees the difference. */
+export const PERSON_THIN = 4 * 10 * 3;
 
 /** A person 1.75 m tall facing +x, as the ones on the pavements but with arms, hair and a scarf. */
 export function personGeometry(): BufferGeometry {
@@ -618,11 +632,12 @@ export function personGeometry(): BufferGeometry {
   };
   box(PART.own, C('#3a3f4a'), -0.12, 0.12, 0, 0.85, -0.17, 0.17);
   box(PART.shirt, WHITE, -0.15, 0.15, 0.85, 1.4, -0.22, 0.22);
+  box(PART.skin, WHITE, -0.12, 0.12, 1.47, 1.72, -0.11, 0.11);
+  box(PART.hair, WHITE, -0.15, 0.08, 1.62, 1.79, -0.13, 0.13);
+  // (What nobody misses from a rooftop comes last: `PERSON_THIN`.)
   box(PART.shirt, WHITE, -0.07, 0.09, 0.9, 1.38, 0.22, 0.32);
   box(PART.shirt, WHITE, -0.07, 0.09, 0.9, 1.38, -0.32, -0.22);
   box(PART.scarf, WHITE, -0.16, 0.16, 1.38, 1.48, -0.17, 0.17);
-  box(PART.skin, WHITE, -0.12, 0.12, 1.47, 1.72, -0.11, 0.11);
-  box(PART.hair, WHITE, -0.15, 0.08, 1.62, 1.79, -0.13, 0.13);
   const g = new BufferGeometry();
   g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
   g.setAttribute('normal', new BufferAttribute(new Float32Array(nrm), 3));

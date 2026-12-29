@@ -19,6 +19,9 @@ import { repairStars, repairZoo } from './systems/zoo';
 import { repairPaints } from './systems/districts';
 import { repairShore } from './systems/waterLeisure';
 import { repairSilly } from './systems/silly';
+import { repairDigs } from './systems/dig';
+import { repairHomes } from './systems/home';
+import { repairHighStreet } from './systems/highStreet';
 import type { Personality } from '../data/war';
 import { SAVE_FORMAT, SAVE_VERSION } from './saveVersion';
 
@@ -355,6 +358,14 @@ export const migrations: Record<number, (state: Record<string, unknown>) => Reco
   // `beach` appear when first used; a pier is a civic building like any other), so nothing changes but
   // the version.
   34: (s) => s,
+  // v35 → v36 (something under the hill): a pit and its hall are civic buildings an older game has never heard of. A
+  // city saved before them has neither, and none of its own keys changed, so nothing does but the version.
+  35: (s) => s,
+  // v36 → v37 (the mayor's house): the same again, for one building more.
+  36: (s) => s,
+  // v37 → v38 (the High Street): `highStreet` and a mark on its pieces of road, once a town picks one. A city saved
+  // before has neither, so nothing changes but the version.
+  37: (s) => s,
 };
 
 export function encodeState(state: SimState): unknown {
@@ -425,6 +436,9 @@ function repairState(state: SimState): void {
     else delete state.zoo;
   }
   repairStars(state);
+  repairDigs(state);
+  repairHomes(state);
+  repairHighStreet(state);
   // A unit brought back by an undo after its force had fought without it was away for good, with no force to come
   // home with. (Undo sees to it now; this is for the cities that have one.)
   for (const u of state.war?.units.values() ?? [])

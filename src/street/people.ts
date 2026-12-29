@@ -13,10 +13,12 @@ import { accentOf, myLook, PLAIN, sameLook, type Look } from '../look/look';
 import { Person } from '../look/person';
 import { HAIR_DYES, HATS, SKINS, SUITS } from '../look/wardrobe';
 import type { CloseBy } from '../render/crowd';
+import { withColours } from '../render/geom';
 import { SHIRTS, type Walker } from '../render/pedestrians';
 import type { Blobs } from './blobs';
 import type { Face } from './mirrors';
 import { limbs, WAVE, type Limbs, type Stance } from './limbs';
+import { PlainFolk } from './plain';
 import { BODY, personParts, type PersonParts } from './toys';
 
 export { limbs, WAVE, type Limbs, type Stance } from './limbs';
@@ -98,7 +100,7 @@ export class Figure {
 
 /** Somebody on the pavement, or strolling about a park or a zoo. */
 type Passer = Pick<Walker, 'id' | 'x' | 'y' | 'z' | 'heading' | 'shirt' | 'indoors'> &
-  Partial<Pick<CloseBy, 'size' | 'lift'>>;
+  Partial<Pick<CloseBy, 'size' | 'lift' | 'sits'>>;
 
 /** Who else is on the pavements, near enough to see their legs go. */
 interface Neighbour {
@@ -115,6 +117,8 @@ interface Neighbour {
   seen: number;
   /** Drawn, 0 to 1: less while they stand between the camera and the player. */
   shown: number;
+  /** Near enough to be drawn as they are from close to. */
+  close: boolean;
 }
 
 /** What makes people step aside: the player, on foot or at the wheel. */
@@ -130,8 +134,31 @@ export interface Coming {
 
 const NEAR = 85;
 const MOST = 220;
+/**
+ * So many of them, the nearest to the camera, and none further off from it than this (m), are drawn as they are from close
+ * to: 1,750 triangles each. Whoever else there is has the same body, plainer (`PlainFolk`): 330, and one call for all of them.
+ */
+export const CLOSE_TO = { phone: { most: 6, within: 12 }, else: { most: 60, within: 40 } };
+/** (Whoever is one of those stays one for so much longer, or they would change on every step; and one comes in later.) */
+const STAYS = 1.15;
 const HAIR = ['#2c2320', '#5b3a24', '#8a5a2b', '#c99a4b', '#a9a39c', '#7a2f1d'].map((c) => new Color(c));
 const HOP = 0.42;
+
+/**
+ * How far somebody is from the camera that looks at the player (m). Whoever is behind it, or beside it out of the picture (60
+ * degrees off; a phone on its side shows 50), isn't seen, and is as good as far off.
+ */
+function lookedAt(
+  w: { x: number; z: number },
+  cam: { x: number; z: number } | null,
+  eye: { x: number; z: number },
+) {
+  if (!cam) return Math.hypot(w.x - eye.x, w.z - eye.z);
+  const [dx, dz] = [w.x - cam.x, w.z - cam.z];
+  const [ex, ez] = [eye.x - cam.x, eye.z - cam.z];
+  const off = Math.hypot(dx, dz);
+  return off + (dx * ex + dz * ez < 0.5 * off * Math.hypot(ex, ez) ? NEAR : 0);
+}
 
 /** Everybody else out on foot, drawn close up while the player is down among them (render/pedestrians.ts moves them). */
 export class Townsfolk {
@@ -153,6 +180,11 @@ export class Townsfolk {
   private readonly p = new Vector3();
   private readonly one = new Vector3(1, 1, 1);
   private n = 0;
+  readonly plain = new PlainFolk(MOST);
+  /** On a phone. */
+  few = false;
+  /** How far off each of them was this frame. */
+  private readonly far: number[] = [];
   /** People who hopped out of the way since last asked (a small sound). */
   hopped = 0;
 
@@ -170,13 +202,14 @@ export class Townsfolk {
     const { rest, shirt, hair, arm, leg } = this.parts;
     this.meshes = {
       rest: mesh(rest, 'rest'),
-      shirt: mesh(shirt, 'shirt'),
-      hair: mesh(hair, 'hair'),
+      shirt: withColours(mesh(shirt, 'shirt')),
+      hair: withColours(mesh(hair, 'hair')),
       armL: mesh(arm, 'armL'),
       armR: mesh(arm, 'armR'),
       legL: mesh(leg, 'legL'),
       legR: mesh(leg, 'legR'),
     };
+    this.group.add(this.plain.mesh);
   }
 
   /** The player waved: whoever is near waves back. */
@@ -203,9 +236,16 @@ export class Townsfolk {
   ): void {
     this.frame++;
     this.n = 0;
+    const { most, within } = CLOSE_TO[this.few ? 'phone' : 'else'];
+    // (By where they were a moment ago, which is as good: nobody runs.)
+    const { far } = this;
+    far.sort((a, b) => a - b);
+    // Nearer than the last of the nearest is near enough to be one of them, and whoever is the last is still one.
+    const [comes, stays] = [Math.min(within, far[most - 1] ?? Infinity), Math.min(within * STAYS, far[most] ?? Infinity)]; // prettier-ignore
+    far.length = 0;
     for (let i = 0; i < walkers.length + strollers.length; i++) {
       const w = walkers[i] ?? strollers[i - walkers.length]!;
-      if (this.n >= MOST) break;
+      if (this.n + this.plain.n >= MOST) break;
       if (Math.abs(w.x - eye.x) > NEAR || Math.abs(w.z - eye.z) > NEAR) continue;
       let k = this.known.get(w.id);
       if (!k) {
@@ -220,21 +260,26 @@ export class Townsfolk {
           wave: -9,
           seen: 0,
           shown: 1,
+          close: false,
         };
         this.known.set(w.id, k);
       }
+      // (Whoever isn't drawn, for they stand before the player, takes nobody's turn.)
+      const off = lookedAt(w, cam, eye) + (k.shown < 0.5 ? NEAR : 0);
+      far.push(off);
+      k.close = off < (k.close ? stays : comes);
       const d = Math.hypot(w.x - k.x, w.z - k.z);
       if (dt > 0) k.speed += ((d < 2 ? d / dt : 0) - k.speed) * Math.min(1, dt / 0.12);
       if (d < 2) k.gone += d;
       k.x = w.x;
       k.z = w.z;
       k.seen = this.frame;
-      this.stepAside(w, k, me, dt);
+      if (!w.sits) this.stepAside(w, k, me, dt);
       // A wave that was asked for starts when its little wait is over.
       if (k.wave > -5) k.wave = k.wave < 0 && k.wave + dt >= 0 ? 0 : k.wave + dt;
       if (k.wave > WAVE) k.wave = -9;
       const waving = k.wave >= 0;
-      const heading = waving ? Math.atan2(me.z - w.z, me.x - w.x) : w.heading;
+      const heading = waving && !w.sits ? Math.atan2(me.z - w.z, me.x - w.x) : w.heading;
       const inView = cam && blocks(w.x + k.ox, w.z + k.oz, cam, me) ? 0 : 1;
       k.shown += (inView - k.shown) * (1 - Math.exp(-dt / 0.09));
       const size = (w.size ?? 1) * (1 - (w.indoors ?? 0)) * (k.shown > 0.97 ? 1 : k.shown);
@@ -254,11 +299,14 @@ export class Townsfolk {
           gone: k.gone,
           speed: waving ? 0 : k.speed,
           air: lift > 0.05,
+          sit: w.sits,
           wave: k.wave,
           time: time + w.id,
         },
+        !k.close,
       );
-      if (size > 0.02) blobs.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
+      if (size > 0.02 && !w.sits)
+        blobs.add(w.x + k.ox, w.y, w.z + k.oz, heading, 0.34 * size, 0.36 * size, 0, lift);
     }
     if (this.frame % 240 === 0)
       for (const [id, k] of this.known) if (k.seen < this.frame - 200) this.known.delete(id);
@@ -275,9 +323,12 @@ export class Townsfolk {
     shirt: Color,
     id: number,
     s: Stance,
+    plain = false,
   ): void {
     if (this.n >= MOST || size <= 0.02) return;
     const l = limbs(s, this.pose);
+    const hair = HAIR[id % HAIR.length]!;
+    if (plain) return this.plain.add(x, y + l.bob + lift, z, heading, size, shirt, hair, l);
     const m = this.meshes;
     const i = this.n++;
     this.q.setFromAxisAngle(UP, -heading);
@@ -287,7 +338,7 @@ export class Townsfolk {
     this.body.multiplyMatrices(this.whole, this.limb.makeRotationFromQuaternion(this.q2));
     for (const k of ['rest', 'shirt', 'hair'] as const) m[k].setMatrixAt(i, this.body);
     m.shirt.setColorAt(i, shirt);
-    m.hair.setColorAt(i, HAIR[id % HAIR.length]!);
+    m.hair.setColorAt(i, hair);
     const hang = (mesh: InstancedMesh, on: Matrix4, y0: number, z0: number, swing: number, out = 0) => {
       this.q2.setFromAxisAngle(ACROSS, swing);
       if (out) this.q2.premultiply(TIP.setFromAxisAngle(AHEAD, out));
@@ -301,6 +352,7 @@ export class Townsfolk {
   }
 
   end(): void {
+    this.plain.end();
     for (const m of Object.values(this.meshes)) {
       m.count = this.n;
       m.instanceMatrix.needsUpdate = true;

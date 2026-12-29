@@ -12,7 +12,7 @@ import { CIVIC } from '../data/civic';
 import { FESTIVAL, type FestivalId, type FestivalLook } from '../data/festivals';
 import { hash2 } from '../sim/rng';
 import type { FestivalNow } from '../sim/systems/festivals';
-import { FROM_END, streetOf, type Street } from './streetOf';
+import { FROM_END, freeStreetOf, streetOf, type Street } from './streetOf';
 
 export { streetOf, type Street };
 
@@ -73,7 +73,7 @@ export function siteOf(world: ClientWorld, now: FestivalNow, yaw: number): Site 
     yaw,
     w: def.w,
     d: def.d,
-    street: streetOf(world, c, yaw, REACH[now.size]),
+    street: freeStreetOf(world, c, yaw, REACH[now.size]),
   };
 }
 
@@ -505,9 +505,9 @@ export interface Stroll {
 
 /** A stroller's round between the stalls, inside the way kept clear. */
 export function planStroll(
-  now: FestivalNow,
+  now: { from: number; civic: number },
   st: Street,
-  stalls: readonly Stall[],
+  stalls: readonly Pick<Stall, 's' | 'v'>[],
   k: number,
   pace: number,
 ): Stroll {

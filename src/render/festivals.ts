@@ -9,7 +9,7 @@
  * (`RoadFlow.closeStreets`, which the renderer calls with `streets`), and those who walk there from home
  * come along the pavements (`guests`, for `PedestrianRenderer`).
  */
-import { Color, Group, Mesh, MeshLambertMaterial, Vector3, type BufferGeometry } from 'three';
+import { Color, Group, Mesh, Vector3, type BufferGeometry, type MeshLambertMaterial } from 'three';
 import type { ClientWorld } from '../client/world';
 import { prefersReducedMotion, type Quality } from '../client/settings';
 import { VEHICLE_SPEED_SCALE } from '../data/civic';
@@ -20,7 +20,7 @@ import type { TripSample } from '../sim/systems/traffic';
 import { buildingYaw } from './buildings';
 import type { Calm } from './calm';
 import { Crowd, SHIRTS } from './crowd';
-import { Bulbs, Drift, Pools, SWAY, type Glow, type Pool } from './festivalLights';
+import { Bulbs, Drift, Pools, fairMaterial, type Glow, type Pool } from './festivalLights';
 import { BRIGHT, DRESS, Merger, carouselTop, pole, prop, stall } from './festivalModels';
 import {
   alongRope,
@@ -36,6 +36,7 @@ import {
   type Stroll,
 } from './festivalPlan';
 import { walksTo } from './festivalWalks';
+import { StreetLine } from './streetLine';
 import { Fireworks, Shell, glowing } from './fireworks';
 import type { LifeFrame } from './life';
 import { MatchEffects } from './matchDay';
@@ -121,35 +122,6 @@ interface Goer {
   does: 'keep' | 'play' | 'dance' | 'stand' | 'sit';
 }
 
-/** The middle of a street, a sample a metre, so a hundred strollers don't each search the curve every frame. */
-class StreetLine {
-  private readonly at: Float32Array;
-  private readonly n: number;
-  constructor(world: ClientWorld, st: Street) {
-    this.n = Math.max(2, Math.ceil(st.curve.length) + 1);
-    this.at = new Float32Array(this.n * 5);
-    for (let i = 0; i < this.n; i++) {
-      const s = Math.min(st.curve.length, i);
-      const p = onStreet(world, st, s, 0);
-      const t = st.curve.tangentAt(s);
-      this.at.set([p.x, p.y, p.z, t.x, t.z], i * 5);
-    }
-  }
-  place(s: number, v: number, out: { x: number; y: number; z: number; angle: number }): void {
-    const f = Math.max(0, Math.min(this.n - 1.001, s));
-    const i = Math.floor(f);
-    const k = f - i;
-    const a = this.at;
-    const j = i * 5;
-    const tx = a[j + 3]! + (a[j + 8]! - a[j + 3]!) * k;
-    const tz = a[j + 4]! + (a[j + 9]! - a[j + 4]!) * k;
-    out.x = a[j]! + (a[j + 5]! - a[j]!) * k - tz * v;
-    out.y = a[j + 1]! + (a[j + 6]! - a[j + 1]!) * k;
-    out.z = a[j + 2]! + (a[j + 7]! - a[j + 2]!) * k + tx * v;
-    out.angle = Math.atan2(tz, tx);
-  }
-}
-
 /** The fair that is up: what was laid out for it, and those who are at it. */
 interface Fair {
   key: string;
@@ -196,9 +168,8 @@ export class FestivalEffects {
   private readonly fireworks = new Fireworks();
   private readonly petals = new Drift(false);
   private readonly lanterns = new Drift(true);
-  private readonly material: MeshLambertMaterial;
-  private readonly swayTime = { value: 0 };
-  private readonly swayOn = { value: 1 };
+  private readonly paint = fairMaterial();
+  private readonly material = this.paint.mat;
   private readonly eye = new Vector3();
   private bandAt = 0;
   private readonly tmp = { s: 0, v: 0, dir: 0, walking: false };
@@ -210,21 +181,6 @@ export class FestivalEffects {
     private readonly lessMotion: () => boolean = prefersReducedMotion,
   ) {
     this.group.name = 'festivals';
-    this.material = new MeshLambertMaterial({ vertexColors: true });
-    this.material.onBeforeCompile = (s) => {
-      s.uniforms.uSwayTime = this.swayTime;
-      s.uniforms.uSwayOn = this.swayOn;
-      s.vertexShader = s.vertexShader
-        .replace(
-          '#include <common>',
-          `#include <common>\nattribute float aSway;\nuniform float uSwayTime;\nuniform float uSwayOn;\n${SWAY}`,
-        )
-        .replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\nif (aSway > 0.5) transformed += sway(position, uSwayTime, uSwayOn);',
-        );
-    };
-    this.material.customProgramCacheKey = () => 'festival-fair';
     this.group.add(
       this.crowd.group,
       this.pools.mesh,
@@ -605,8 +561,8 @@ export class FestivalEffects {
     const near = f.distance < FAR && away < FAR;
     fair.mesh.visible = near;
     fair.mesh.castShadow = f.distance < 500;
-    this.swayTime.value = this.show;
-    this.swayOn.value = still ? 0 : 1;
+    this.paint.time.value = this.show;
+    this.paint.on.value = still ? 0 : 1;
     const night = smooth(0.25, 0.8, f.night);
     this.bulbs.update(this.show, near ? night : 0, still, f.pxPerMetre);
     this.pools.update(near ? night : 0);

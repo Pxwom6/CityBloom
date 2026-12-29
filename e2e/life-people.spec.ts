@@ -45,6 +45,9 @@ const people = (page: Page) => page.evaluate(() => window.__game!.getPeople());
 async function pickWalker(page: Page, press: (x: number, y: number) => Promise<void>): Promise<void> {
   let tries = 0;
   await expect(async () => {
+    // (A notice that came up under the finger has opened what it is about: the sticker book lay over the whole street.)
+    const open = page.locator('aside.panel').getByLabel('Close').first();
+    if (await open.isVisible()) await open.dispatchEvent('click');
     await page.evaluate(() => window.__game!.setSpeed(1));
     await expect
       .poll(() => page.evaluate(() => window.__game!.getWalkers().length), { timeout: 30_000 })

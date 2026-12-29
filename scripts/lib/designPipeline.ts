@@ -31,6 +31,12 @@ const FIRST_OF_THEIR_KIND: Readonly<Record<string, string>> = {
   ...Object.fromEntries(['zoogate', ...ANIMALS.map(zooId)].map((id) => [id, 'park_large'])),
   zookeeper: 'plaza',
   zoosnacks: 'plaza',
+  dighall: 'conservatory',
+  digtram: 'conservatory',
+  digbones: 'conservatory',
+  digship: 'conservatory',
+  digteapot: 'conservatory',
+  mayorhouse: 'park_small',
 };
 
 export function readSkylines(root = '.'): Record<string, number> {

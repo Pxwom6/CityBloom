@@ -1,4 +1,4 @@
-import { BufferAttribute, BufferGeometry, Color, type InstancedMesh } from 'three';
+import { BufferAttribute, BufferGeometry, Color, InstancedBufferAttribute, type InstancedMesh } from 'three';
 
 /** Convert to non-indexed and paint every vertex one colour. */
 export function painted(geo: BufferGeometry, color: Color | string): BufferGeometry {
@@ -142,4 +142,15 @@ export function uploadInstances(mesh: InstancedMesh): void {
     c.addUpdateRange(0, n * 3);
     c.needsUpdate = true;
   }
+}
+
+/**
+ * Its colours (one for each of them, white until told) are there from the start, not with the first `setColorAt`. A mesh
+ * that throws a shadow and gets them later, in a frame that draws no shadows (a phone draws those every other frame), is
+ * tied up without them by three.js for good: everybody near by in the street went about in black.
+ */
+export function withColours(mesh: InstancedMesh): InstancedMesh {
+  const n = mesh.instanceMatrix.count;
+  mesh.instanceColor ??= new InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3);
+  return mesh;
 }

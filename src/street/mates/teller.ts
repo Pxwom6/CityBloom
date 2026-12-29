@@ -1,4 +1,4 @@
-import type { StreetLook, StreetMsg } from '../../../relay/street';
+import { HANDS, type StreetLook, type StreetMsg } from '../../../relay/street';
 import { ahead, fromSample, toSample, type Pose } from './track';
 
 /** Somebody who may be looking: where, and how far they see the player from there (m). */
@@ -22,6 +22,8 @@ export const PACE = {
   twice: 2600,
   /** What they look like is said again now and then, for a room that slept and forgot. */
   look: 30_000,
+  /** What their hands do goes out no oftener than this, the last few in one word, and is said again for so long. */
+  hands: { every: 200, again: 1500 },
 } as const;
 
 /** How far out the others may have them (m, radians) before they are put right, near and at a distance. */
@@ -61,6 +63,17 @@ export class Teller {
     return this.sent?.at ?? -Infinity;
   }
 
+  /** They have done something with their hands to something out there: which part of it (`HANDS`). */
+  did(part: number, now: number): void {
+    this.hands = {
+      n: this.hands.n + 1,
+      last: [...this.hands.last, part].slice(-HANDS.last),
+      at: now,
+      due: true,
+    };
+  }
+  private hands = { n: 0, last: [] as number[], at: -Infinity, due: false };
+
   /** Something else is news (a call to the others): it goes with the next word, and that goes soon. */
   nudge(): void {
     this.due = true;
@@ -90,17 +103,20 @@ export class Teller {
     if (this.slow) every = Math.max(every, PACE.slow);
     if (sent) {
       const since = now - sent.at;
-      if (since < (news || beeped ? 120 : every)) return null;
-      if (!news && !beeped && !this.changed(me, sent, now, away)) return null;
+      const { due } = this.hands;
+      if (since < (news || beeped ? 120 : due ? Math.min(every, PACE.hands.every) : every)) return null;
+      if (!news && !beeped && !due && !this.changed(me, sent, now, away)) return null;
     }
     const s = toSample(me, now);
     const say = news || now - this.lookAt > PACE.look;
     if (say) this.lookAt = now;
     this.told = this.beeps;
-    this.due = false;
+    this.due = this.hands.due = false;
+    const { n, last, at } = this.hands;
+    const did = n && now - at < PACE.hands.again;
     this.sent = { pose: fromSample(s), at: now, look: wear, again: !this.changing(me) && !!sent?.again };
     this.count++;
-    return { t: 'st', s, ...(say ? { w: look } : {}), ...(this.beeps ? { b: this.beeps } : {}) };
+    return { t: 'st', s, ...(say ? { w: look } : {}), ...(this.beeps ? { b: this.beeps } : {}), ...(did ? { g: [n, ...last] } : {}) }; // prettier-ignore
   }
 
   private changing(me: Readonly<Pose>): boolean {

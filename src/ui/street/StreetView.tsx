@@ -35,7 +35,7 @@ export function StreetView() {
   }, [!!s]);
   if (!s) return null;
   // At a door, and behind it, nothing of the street's is over the view.
-  const bare = s.indoors.away;
+  const bare = s.indoors.away || !!s.lens;
   // The first time, their two thumbs before anything else: the rest comes once they have walked.
   const first = s.firsts.is('walk');
   return (
@@ -55,6 +55,7 @@ export function StreetView() {
       {s.phase === 'on' && !first && !bare && (
         <div class="street-parts">{s.parts.map((p, k) => p.View && <p.View key={k} street={s} />)}</div>
       )}
+      {s.lens && <s.lens.View street={s} />}
       {performance.now() - s.flash < 400 && <div class="street-flash" key={s.flash} />}
       {s.phase !== 'up' && !bare && (
         <button

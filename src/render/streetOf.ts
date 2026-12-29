@@ -51,3 +51,9 @@ export function streetOf(
   if (to - from < 14) return null;
   return { seg: hit.seg, curve, half: type.width / 2, walk: type.sidewalk, s: hit.s, side, from, to };
 }
+
+/** The same, for a fair or a match to put its stalls on: not on the High Street, which has its own (docs/plans/high-street.md). */
+export function freeStreetOf(...of: Parameters<typeof streetOf>): Street | null {
+  const st = streetOf(...of);
+  return st && of[0].netState.segments.get(st.seg)?.high === 2 ? null : st;
+}

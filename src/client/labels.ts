@@ -129,6 +129,8 @@ export class StreetLabels {
       if (c.length <= 30) continue;
       const name = this.game.names.street(seg.id);
       for (const [k, at] of SPOTS.entries()) {
+        // (In the middle of a High Street without cars is its fountain.)
+        if (!k && seg.high === 2) continue;
         const along = c.length * at;
         const m = c.pointAt(along);
         const d = Math.hypot(m.x - target.x, m.z - target.z);

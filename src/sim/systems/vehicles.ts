@@ -1,4 +1,5 @@
 import { snowFactor } from '../../data/climate';
+import { HIGH } from '../../data/highStreet';
 import { ROAD_TYPES, isRail } from '../../data/roads';
 import { VEHICLE_SPEED_SCALE } from '../../data/civic';
 import type { Curve, Vec2 } from '../geom';
@@ -56,22 +57,35 @@ export function route(
   from: { seg: number; s: number },
   to: { seg: number; s: number },
   kind?: VehicleKind,
+  /** It may only set out this way along its street (1: to the street's end), and round the block to a place behind it. */
+  faces: 1 | -1 | 0 = 0,
 ): Leg[] | null {
   const costs = sim.congestedCosts();
+  const g = sim.graph();
+  // (Along the High Street go those who are called there, or whom it saves time on a call: `HIGH.round`.)
+  const shut = kind && ON_CALL.has(kind) ? undefined : g.high?.shut;
+  const { net } = sim;
+  const roads = !faces
+    ? net
+    : {
+        segment: (id: number) => (id === from.seg ? { ...net.segment(id), oneway: faces } : net.segment(id)),
+        curve: (id: number) => net.curve(id),
+      };
   const way = (backs: boolean) =>
     routeBetween(
-      sim.graph(),
-      sim.net,
+      g,
+      roads,
       from,
       to,
       (id) => segSpeed(sim, id),
-      (k) => costs[k]!,
+      shut?.size ? (k) => (shut.has(g.seg[k]!) ? costs[k]! * HIGH.round : costs[k]!) : (k) => costs[k]!,
       Infinity,
       backs,
     );
   // To a place behind on the same one-way street engines, patrol cars and ambulances go round the block, and back
   // up it, against the arrows, only where there is no way round. (Garbage trucks do as they always have, and so
   // does everyone in a challenge from before City Life, whose runs were recorded so.)
+  if (faces) return way(false);
   const round = from.seg === to.seg && !!kind && ON_CALL.has(kind) && !sim.asRecorded;
   return (round ? way(false) : null) ?? way(true);
 }
@@ -161,10 +175,31 @@ export function despawnVehicle(sim: Sim, v: Vehicle): void {
   sim.markVehiclesDirty();
 }
 
+/**
+ * The way on from where it stands. Between the tables of the High Street nobody turns round: it drives on the way it faces,
+ * to the next corner. Where that leads nowhere it turns at the end, where there is room for it (`HIGH.turn`).
+ */
+function onward(
+  sim: Sim,
+  v: Vehicle,
+  at: { seg: number; s: number },
+  to: { seg: number; s: number },
+): Leg[] | null {
+  const leg = v.legs[Math.min(v.leg, v.legs.length - 1)];
+  const faces = leg?.seg === at.seg && sim.graph().high?.shut.has(at.seg) ? Math.sign(leg.s1 - leg.s0) : 0;
+  if (!faces) return route(sim, at, to, v.kind);
+  const on = route(sim, at, to, v.kind, faces as 1 | -1);
+  if (on) return on;
+  const { turn } = HIGH;
+  const s = faces > 0 ? Math.max(at.s, sim.net.curve(at.seg).length - turn.at) : Math.min(at.s, turn.at);
+  const back = route(sim, { seg: at.seg, s }, to, v.kind);
+  return back && s !== at.s ? [{ seg: at.seg, s0: at.s, s1: s }, ...back] : back;
+}
+
 /** Send a vehicle on from where it is to a new destination (phase 'out'); false if there's no route. */
 export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number; s: number }): boolean {
   const at = currentPoint(sim, v);
-  const legs = at ? route(sim, at, to, v.kind) : null;
+  const legs = at ? onward(sim, v, at, to) : null;
   if (!legs) return false;
   v.legs = legs;
   v.leg = 0;
@@ -179,8 +214,7 @@ export function driveOn(sim: Sim, v: Vehicle, target: number, to: { seg: number;
 export function sendHome(sim: Sim, v: Vehicle): void {
   const home = sim.state.civics.get(v.home);
   const at = currentPoint(sim, v);
-  const legs =
-    home?.access && at ? (route(sim, at, home.access, v.kind) ?? backOut(sim, v, home.access)) : null;
+  const legs = home?.access && at ? (onward(sim, v, at, home.access) ?? backOut(sim, v, home.access)) : null;
   if (!legs) {
     despawnVehicle(sim, v);
     return;

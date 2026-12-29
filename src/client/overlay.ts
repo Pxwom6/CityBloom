@@ -253,9 +253,12 @@ export class OverlayController {
     const list: RoadTintPiece[] = [];
     // Roads no car can reach from the highway show red (P1): empty, but cut off, not free-flowing.
     const islands = w.roadIslands().of;
+    const shut = w.closedToCars();
     this.islandPainted = [];
     for (const seg of w.netState.segments.values()) {
       if (seg.type === 'highway' || isRail(seg.type) || !this.roadInFilter(seg.id)) continue;
+      // (The High Street has none to show.)
+      if (shut.has(seg.id)) continue;
       const cut = islands.has(seg.id);
       if (cut) this.islandPainted.push(seg.id);
       const v = cut ? 1 : Math.min(1, w.segVC(seg.id, share) / 1.5);

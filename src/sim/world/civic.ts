@@ -13,6 +13,7 @@ import {
 import { MODULE } from '../../data/modules';
 import { CIVIC, MOVE, SPECIALISATION, UTILITIES, type CivicDef } from '../../data/civic';
 import { GRADING, ROAD_RULES, ROAD_TYPES, isRail, roadHalfWidth } from '../../data/roads';
+import { DIG } from '../../data/dig';
 import { MAP_SIZE, SHORE_HEIGHT, GRID_CELL, GRID_RES } from '../../data/world';
 import { fail, ok, type CommandResult } from '../commands';
 import { pointRectDistance, rectsOverlap, type ORect, type Vec2 } from '../geom';
@@ -33,6 +34,9 @@ import { pierWouldJoin } from '../systems/ferries';
 import { pumpWouldGive } from '../systems/utilities';
 import { ZOO } from '../../data/zoo';
 import { isZoo, joinedPieces, touches } from './zooPlan';
+import { digLock, newDig, type Dig } from '../systems/dig';
+import { homeForbids, homeIn, newHome, type Home } from '../systems/home';
+import { needsRoad } from '../systems/highStreet';
 
 /** A player-placed civic building (utility, service, park, landmark). */
 export interface Civic {
@@ -87,6 +91,10 @@ export interface Civic {
    * it came with. Absent on every other building.
    */
   star?: string;
+  /** Something under the hill (docs/plans/the-dig.md): how far the pit is dug, and what is in it. Absent on every other. */
+  dig?: Dig;
+  /** The mayor's house (docs/plans/mayors-house.md): what is done to it and what is in it. Absent on every other. */
+  home?: Home;
 }
 
 /** A day of garbage collection at one facility: units unloaded, rounds finished, their minutes and stops. */
@@ -345,13 +353,32 @@ export function findAccess(
   c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
   standing = false,
 ): { seg: number; s: number } | null {
+  // (Nothing with engines or lorries of its own opens on the High Street. What stands there already keeps the road it has.)
+  if (sim.state.highStreet && needsRoad(CIVIC.get(c.def)!)) {
+    const at = roadAt(sim, c, standing, true);
+    if (at || !standing) return at;
+  }
+  return roadAt(sim, c, standing, false);
+}
+
+function roadAt(
+  sim: Sim,
+  c: { x: number; z: number; angle: number; side: 1 | -1; def: string },
+  standing: boolean,
+  /** Never the High Street. */
+  shy: boolean,
+): { seg: number; s: number } | null {
   const f = frontPoint(c);
   // Stations face their railway (M20); everything else faces a road.
   const rail = CIVIC.get(c.def)?.track === 'rail';
   const faces = (id: number) =>
-    rail ? isRail(sim.net.segment(id).type) : ROAD_TYPES[sim.net.segment(id).type].access;
-  const reach = (id: number) => sim.net.halfWidth(id) + 4;
-  const hit = sim.net.nearestSegment(f, 24, faces);
+    rail
+      ? isRail(sim.net.segment(id).type)
+      : ROAD_TYPES[sim.net.segment(id).type].access && !(shy && sim.net.segment(id).high);
+  // (Something under the hill may lie behind the houses, a path away: `digSpot`.)
+  const path = CIVIC.get(c.def)?.dig ? DIG.path : 0;
+  const reach = (id: number) => sim.net.halfWidth(id) + Math.max(4, path);
+  const hit = sim.net.nearestSegment(f, Math.max(24, path + 12), faces);
   if (!hit) return null;
   if (hit.d <= reach(hit.seg)) return { seg: hit.seg, s: hit.s };
   // (Near a corner the closest middle line may be a narrow side street's, and the front on a boulevard's kerb.)
@@ -433,6 +460,15 @@ export function checkPlacement(
   // A scenario's limits (M18) come first: no spot would do.
   const forbidden = ignoreCivic ? null : scenarioForbids(sim, { civic: def.id, at: [{ x, z }] });
   if (forbidden) return { ...res, reason: forbidden };
+  // Something under the hill: one a city, and its hall only over it.
+  if (def.dig && !ignoreCivic) {
+    const lock = digLock(sim, def.id);
+    if (lock) return { ...res, reason: lock };
+  }
+  if (def.home && !ignoreCivic) {
+    const no = homeForbids(sim) ?? (homeIn(sim.state) ? 'The mayor has a house already' : null);
+    if (no) return { ...res, reason: no };
+  }
   // Military buildings (M34) only where war is on: rival neighbours, or a region at war.
   if (def.military && !sim.state.war)
     return { ...res, reason: 'Military buildings need war on: found a city with rival neighbours' };
@@ -556,7 +592,15 @@ export function checkPlacement(
     def.zoo && def.zoo.part !== 'gate' ? joinsZoo(sim, { def: defId, x, z, angle, side }, ignoreCivic) : null;
   if (zoo?.reason) return { ...res, reason: zoo.reason };
   if (!zoo && !res.access)
-    return { ...res, reason: def.track === 'rail' ? 'Must face a railway' : 'Must face a road' };
+    return {
+      ...res,
+      reason:
+        def.track === 'rail'
+          ? 'Must face a railway'
+          : roadAt(sim, { x, z, angle, side, def: defId }, false, false)
+            ? 'Nobody drives out onto the High Street: put it on another road'
+            : 'Must face a road',
+    };
   // Trains call at its platform, or its siding: not at the foot of a viaduct, far below them.
   const track =
     def.track === 'rail'
@@ -811,9 +855,11 @@ export function placeCivic(
       waiting: false,
       ...(warProject(def) && s.war ? { clock: stageClock(sim) } : {}),
     };
+  if (def.dig) civ.dig = newDig(sim);
+  if (def.home) civ.home = newHome();
   for (const id of chk.demolish) sim.removeBuilding(id);
   sim.addCivic(civ);
-  sim.spend(price, def.project ? 'projects' : 'construction');
+  sim.spend(price, def.project || def.dig ? 'projects' : 'construction');
   if (earth?.cost) sim.spend(earth.cost, 'construction');
   if (chk.pad?.idx.length) {
     reshapeGround(sim, chk.pad.idx, chk.pad.to);
@@ -850,6 +896,7 @@ export function moveCivic(
   if (!c) return fail('Nothing to move');
   if (DMath.hypot(x - c.x, z - c.z) < 1 && Math.abs(angle - c.angle) < 1e-3 && side === c.side)
     return fail('It is already here');
+  if (civicDef(c).dig === 'pit') return fail('You can’t move a hole. We tried');
   // The gate would leave its zoo behind.
   if (
     civicDef(c).zoo?.part === 'gate' &&

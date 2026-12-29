@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { buildTownViaApi, openGame, serveTownViaApi, shot, watchErrors } from './helpers';
+import { clickMap } from './phone';
 import { choose } from './ui';
 
 async function state(page: Page) {
@@ -165,7 +166,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
   const tp = await page.evaluate((cz) => window.__game!.worldToScreen(216, cz - 120), cz);
   await page.mouse.move(tp.x, tp.y, { steps: 3 });
   await page.waitForTimeout(400);
-  await page.mouse.click(tp.x, tp.y);
+  await clickMap(page, tp);
   await page.waitForTimeout(400);
   expect((await page.evaluate((cz) => window.__game!.segmentAt(216, cz - 120), cz))!.type).toBe('avenue');
   await page.keyboard.press('Escape');
@@ -184,7 +185,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
     const p = await page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, cz + dz]);
     await page.mouse.move(p.x, p.y, { steps: 3 });
     await page.waitForTimeout(300);
-    await page.mouse.click(p.x, p.y);
+    await clickMap(page, p);
     await page.waitForTimeout(300);
     if (await page.evaluate(() => window.__game!.findCivic('busdepot') !== null)) {
       placed = true;
@@ -203,7 +204,7 @@ test('M6: upgrade a road, run buses, click a car and cross the river', async ({ 
     const p = await page.evaluate(([x, z]) => window.__game!.worldToScreen(x!, z!), [x, cz + dz]);
     await page.mouse.move(p.x, p.y, { steps: 2 });
     await page.waitForTimeout(200);
-    await page.mouse.click(p.x, p.y);
+    await clickMap(page, p);
     await page.waitForTimeout(200);
   }
   await page.keyboard.press('Escape');

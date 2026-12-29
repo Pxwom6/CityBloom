@@ -6,6 +6,7 @@ import { lookOut } from './lookOut';
 import { humOf, type Behind } from './roomHum';
 import type { Followed } from './shoulder';
 import type { Street } from './street';
+import type { Ride } from '../home/ride';
 import { WALK } from './walker';
 
 /** Somewhere to stand, and the way they face there. */
@@ -22,6 +23,8 @@ const LONG = { least: 0.18, most: 1.1, climb: 0.9 };
 /** Seconds before they knock again, and before they give up, while the rooms' part of the game is on its way. */
 const KNOCK = 0.7;
 const GIVE_UP = 10;
+/** Which way the camera looks at whoever comes down the mayor's slide: from the garden, back up at the house. */
+const FROM_BELOW = Math.PI * 0.8;
 /** How far before the sill they stop to knock (m). */
 const BEFORE = 0.3;
 
@@ -84,7 +87,7 @@ export class Indoors {
   /** On the pavement; walking to a door or waiting at it; behind it; walking out of it. */
   phase: 'out' | 'at' | 'in' | 'leaving' = 'out';
   private door: StreetDoor | null = null;
-  private steps: Led | null = null;
+  private steps: Led | Ride | null = null;
   private ask: (() => void) | null = null;
   /** A key held as they came out goes on meaning "away from the door" until it is let go of. */
   carry: Carry | null = null;
@@ -102,6 +105,11 @@ export class Indoors {
   /** Are they at a door or behind it: what is over the street is out of the way? */
   get away(): boolean {
     return this.phase === 'at' || this.phase === 'in';
+  }
+
+  /** Are they on their behind, on the mayor's slide? */
+  get slides(): boolean {
+    return this.phase === 'leaving' && !!this.steps && 'sits' in this.steps && this.steps.sits;
   }
 
   /** `n`: which of its homes, for somebody who knows; or the bells are looked at first, where there are several. */
@@ -161,6 +169,7 @@ export class Indoors {
     if (this.phase !== 'in' || !door) return;
     s.rested();
     s.sounds.room(null);
+    if (this.slideOut()) return;
     place.look(door.x, door.z);
     // (Out from under the porch, if it is a deep one, and the camera where there is something to see.)
     const at = lookOut(view, place, door);
@@ -176,6 +185,32 @@ export class Indoors {
     if (!at) view.set(walker, false);
     if (!this.steps) this.over();
     s.sounds.play('doorShut');
+  }
+
+  /** Out of the mayor's bedroom window (docs/plans/mayors-house.md), if that is the way they left. */
+  private slideOut(): boolean {
+    const { s } = this;
+    const way = s.game.home.way();
+    if (!way) return false;
+    const { ride } = way;
+    const { end } = ride;
+    s.place.look(end.x, end.z);
+    ride.onLand = () => {
+      way.landed();
+      s.on('land', 4);
+      if (ride.wet) s.game.audio?.play('splash');
+    };
+    const { heading } = end;
+    this.eyes = end;
+    this.carry = new Carry(s.controls, heading + FROM_BELOW);
+    this.phase = 'leaving';
+    this.steps = ride;
+    // (A walker's speed is its own to say.)
+    const { speed: _, ...at } = s.game.lessMotion ? end : ride.on(0);
+    Object.assign(s.walker, at, { vx: 0, vz: 0, vy: 0, grounded: true });
+    s.view.set({ ...end, heading: heading + FROM_BELOW }, false);
+    if (s.game.lessMotion) this.over();
+    return true;
   }
 
   /** Where the camera looks while they walk out: at the spot they will stand on. */

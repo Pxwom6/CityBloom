@@ -95,6 +95,7 @@ export class Page {
       ...{ canvas, scene: new Object3D(), lampsToo: new Set(), calm: { soft: true } },
       ...{ camera: { position: new Vector3() }, life: { park: { busy: null, picture: null } } },
       traffic: { flow: { strangers: this.strangers, movers: [] } },
+      home: { deep: () => 0 },
     };
     const game = {
       ...{

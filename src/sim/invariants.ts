@@ -7,6 +7,9 @@ import { FESTIVAL, LEAGUE, type FestivalId } from '../data/festivals';
 import { GRID_RES, MAP_SIZE } from '../data/world';
 import { TICKS_PER_HOUR } from './time';
 import { buildingCapacity } from './world/buildings';
+import { CIVIC } from '../data/civic';
+import { dugOut } from './systems/dig';
+import { highTrouble } from './systems/highStreet';
 
 export class InvariantError extends Error {}
 
@@ -37,6 +40,16 @@ export function checkInvariants(sim: Sim): void {
   for (const c of s.civics.values())
     if (!Number.isFinite(c.damage) || c.damage < 0)
       throw new InvariantError(`civic ${c.id} damage ${c.damage}`);
+  for (const c of s.civics.values()) {
+    const d = c.dig;
+    if (!d !== !CIVIC.get(c.def)?.dig) throw new InvariantError(`civic ${c.id} (${c.def}) dig ${!!d}`);
+    if (d && (d.next === undefined) !== (dugOut(d) || c.def !== 'dig'))
+      throw new InvariantError(`dig ${c.id} state ${d.state} free ${d.free} next ${d.next}`);
+    if (!c.home !== !CIVIC.get(c.def)?.home)
+      throw new InvariantError(`civic ${c.id} (${c.def}) home ${!!c.home}`);
+  }
+  const high = highTrouble(s);
+  if (high) throw new InvariantError(high);
   for (const loan of e.loans)
     if (!Number.isFinite(loan.balance) || loan.balance < 0)
       throw new InvariantError(`loan balance ${loan.balance}`);

@@ -12,6 +12,9 @@ import {
   type WaterView,
   type ZooView,
 } from './lifeView';
+import { digView, type DigView } from './digView';
+import { homeView, type HomeView } from './homeView';
+import { highView, type HighView } from './highView';
 import { sillyView, type SillyView } from './sillyView';
 import { parkOnScreen, parkView, type ParkView } from './parkView';
 import { cleanTarget, fromBase64 } from './myBuildings';
@@ -580,6 +583,9 @@ export interface TestApi {
     a: number;
     b: number;
     tram: boolean;
+    /** The High Street: 1 with cars on it still, 2 from its second step; `shut`: none may drive there now. */
+    high: number;
+    shut: boolean;
   } | null;
   /** The junction nearest a point within 20 m (M19): its roads, and its roundabout's radius. */
   junctionAt(x: number, z: number): { id: number; arms: number; roundabout: number; kind: string } | null;
@@ -903,6 +909,12 @@ export interface TestApi {
   getDisasters(): DisasterData;
   /** The flying saucer or the giant duck in town: what it is doing, where, what it left, and what is drawn. */
   getSilly(): SillyView;
+  /** Something under the hill: its flag, its pit, who stands in it, and the piece under the brush. */
+  getDig(): DigView;
+  /** The mayor's house: where it stands, what has been done to it, what is in it, and what moves about it. */
+  getHome(): HomeView;
+  /** The High Street: which street, how far, what of it is drawn, and what is lit up for whoever looks for one. */
+  getHighStreet(): HighView;
   /**
    * What is on show at a spot, for how direct a shared city feels (`scripts/dev/netfeel.mjs`): a road and its
    * kind, a zone, a building, a stop, the trees and the lie of the land; the time on show; and where the mates'
@@ -1828,6 +1840,8 @@ export function installTestApi(game: Game): TestApi {
         a: s.a,
         b: s.b,
         tram: !!s.tram,
+        high: s.high ?? 0,
+        shut: game.world.closedToCars().has(hit.seg),
       };
     },
     junctionAt: (x, z) => {
@@ -2160,6 +2174,9 @@ export function installTestApi(game: Game): TestApi {
     pickAt: (x, y) => game.renderer.pick(x, y),
     getDisasters: () => game.world.disasters,
     getSilly: () => sillyView(game.world, game.renderer.silly.stats),
+    getDig: () => digView(game),
+    getHome: () => homeView(game),
+    getHighStreet: () => highView(game),
     setSettings: (patch) => {
       game.updateSettings(patch);
       return game.renderer.tiltShift.frames;

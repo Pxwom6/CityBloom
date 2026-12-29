@@ -96,6 +96,11 @@ export class Toy {
     return this.add(new SphereGeometry(r, 12, 8), color, at, shape);
   }
 
+  /** A small one: an eye, a hand. Nobody comes near enough to count its sides. */
+  bead(r: number, color: Color | string, at: P3): this {
+    return this.add(new SphereGeometry(r, 8, r < 0.05 ? 4 : 5), color, at);
+  }
+
   /** An upright rod with round ends. */
   rod(r: number, long: number, color: Color | string, at: P3): this {
     return this.add(new CapsuleGeometry(r, Math.max(0.01, long - 2 * r), 3, 8), color, at);
@@ -161,11 +166,11 @@ export interface PersonParts {
 export function personParts(trousers: string, skin = SKIN, shoes = '#f4f4f0'): PersonParts {
   const rest = new Toy()
     .block([-0.13, BODY.hip - 0.1, -0.2], [0.13, BODY.hip + 0.09, 0.2], trousers, 0.07)
-    .rod(0.07, 0.16, skin, [0, 1.3, 0])
+    .add(new CylinderGeometry(0.07, 0.07, 0.16, 8, 1, true), skin, [0, 1.3, 0])
     // A big round head, as toys have.
     .ball(0.225, skin, [0.01, 1.51, 0], (v) => (v.y *= 0.98))
-    .ball(0.026, '#26282d', [0.215, 1.535, 0.082])
-    .ball(0.026, '#26282d', [0.215, 1.535, -0.082]);
+    .bead(0.026, '#26282d', [0.215, 1.535, 0.082])
+    .bead(0.026, '#26282d', [0.215, 1.535, -0.082]);
   const shirt = new Toy()
     .block([-0.15, BODY.hip + 0.04, -0.235], [0.15, 1.29, 0.235], WHITE, 0.09, [0.12, 0.14])
     .rod(0.082, 0.24, WHITE, [0, BODY.shoulder - 0.06, BODY.arms - 0.03])
@@ -177,7 +182,7 @@ export function personParts(trousers: string, skin = SKIN, shoes = '#f4f4f0'): P
       v.multiplyScalar(k);
     }
   });
-  const arm = new Toy().rod(0.062, 0.46, skin, [0, -0.25, 0]).ball(0.075, skin, [0, -0.47, 0]);
+  const arm = new Toy().rod(0.062, 0.46, skin, [0, -0.25, 0]).bead(0.075, skin, [0, -0.47, 0]);
   const leg = new Toy()
     .rod(0.092, 0.7, trousers, [0, -0.33, 0])
     .block([-0.1, -BODY.hip, -0.085], [0.19, -BODY.hip + 0.12, 0.085], shoes, 0.05);

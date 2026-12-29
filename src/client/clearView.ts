@@ -80,6 +80,47 @@ export function placeView(
   return clearest(world, at, yaws, distance, { low: sky ? SKY.tilt : 0 });
 }
 
+/** Along a street, or nearly: so far off its line one sees down it, and what stands on it isn't in a row (radians). */
+const LEANS = [0.3, 0.16, 0.45, 0];
+
+/**
+ * To see all of a street, from near by and low: along it, from the end and the side nearest to how the player looks now
+ * that no building stands before. `t`: the way it goes in its middle.
+ */
+export function alongStreet(
+  world: ClientWorld,
+  at: Spot,
+  t: Spot,
+  distance: number,
+  yaw: number,
+): CameraPose {
+  const along = Math.atan2(t.x, t.z);
+  const near = (a: number) => Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)));
+  const ends = [along, along + Math.PI].sort((a, b) => near(a) - near(b));
+  const yaws = ends.flatMap((end) =>
+    LEANS.flatMap((l) => [end + l, end - l].sort((a, b) => near(a) - near(b))),
+  );
+  return clearest(world, at, yaws, distance, { low: 0 });
+}
+
+/** What lies over the picture at each side of it, as a share of its width or height: cards, bars, a phone's rail. */
+export interface Covered {
+  left: number;
+  right: number;
+  top: number;
+  foot: number;
+}
+
+/** The same view, with what is looked at in the middle of what is left of the picture. */
+export function inTheFree(pose: CameraPose, c: Covered, fov: number, aspect: number): CameraPose {
+  const half = Math.tan((fov * Math.PI) / 360) * pose.distance;
+  const [sin, cos] = [Math.sin(pose.yaw), Math.cos(pose.yaw)];
+  // (To the right, and towards whoever looks: what stands on the ground there goes to the left, and up.)
+  const right = half * aspect * (c.right - c.left);
+  const near = (half * (c.foot - c.top)) / Math.sin(PITCH + pose.tilt);
+  return { ...pose, x: pose.x + cos * right + sin * near, z: pose.z - sin * right + cos * near };
+}
+
 /** How steeply the camera looks down from this near (`CameraController.pitchFor`), before any tilt. */
 const PITCH = 0.33;
 

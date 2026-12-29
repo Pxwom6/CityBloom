@@ -1472,7 +1472,8 @@ export const TIPS: Tip[] = [
  * The tip to show (P15): one at a time, chosen only when nothing hides it, and dropped if it is
  * still waiting behind a panel when its moment passes, so it never contradicts the numbers. A tip
  * on screen stays until the player dismisses it. An urgent tip goes before the general ones. `soon`: the last one has
- * only just gone, and those that can wait do (`TIP_REST`).
+ * only just gone, and those that can wait do (`TIP_REST`). `alone`: the town's present has only just come up on a phone,
+ * and all but the urgent ones wait (`HomeClient.alone`).
  */
 export function pickTip(
   g: Game,
@@ -1480,11 +1481,14 @@ export function pickTip(
   hidden: boolean,
   seen: ReadonlySet<string>,
   soon = false,
+  alone = false,
 ): Tip | null {
   if (current) return (hidden && !current.when(g)) || current.done?.(g) ? null : current;
   // (Nor on top of a friend's first card, on how rooms work.)
   if (hidden || g.roomIntro) return null;
+  // (Nor over what has just been paid for, while it comes up.)
+  if (g.justPaid) return null;
   const later = soon || (g.tools?.activeId ?? 'select') !== 'select';
-  const due = (t: Tip) => !(t.canWait && later) && !seen.has(t.id) && t.when(g);
+  const due = (t: Tip) => !(alone && !t.urgent) && !(t.canWait && later) && !seen.has(t.id) && t.when(g);
   return TIPS.find((t) => t.urgent && due(t)) ?? TIPS.find(due) ?? null;
 }

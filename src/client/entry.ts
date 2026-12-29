@@ -5,10 +5,14 @@ import type { Game } from '../game';
 /** A door in the city: a building that grew, or one of the city's own. (Asked in the street too, before a room is fetched.) */
 export type Door = { building: number } | { civic: number };
 
-/** Has it no way in at all, and no button for one? (A zoo's enclosures: the animals are at home, behind their fence.) */
+/**
+ * Has it no way in at all, and no button for one? (A zoo's enclosures: the animals are at home, behind their fence. And
+ * a hole, which one walks down into.)
+ */
 export function noDoor(game: Game, on: Door): boolean {
   if ('building' in on) return false;
-  return CIVIC.get(game.world.civics.get(on.civic)?.def ?? '')?.zoo?.part === 'pen';
+  const def = CIVIC.get(game.world.civics.get(on.civic)?.def ?? '');
+  return def?.zoo?.part === 'pen' || def?.dig === 'pit';
 }
 
 /** Does it burn? (The city's own buildings don't.) */
@@ -28,6 +32,7 @@ export function noEntry(game: Game, on: Door): string | null {
   const c = game.world.civics.get(on.civic);
   const def = c && CIVIC.get(c.def);
   if (!c || !def) return 'There’s nothing there to go into.';
+  if (def.dig === 'pit') return 'It’s a hole. You can walk right down.';
   if (noDoor(game, on)) return 'They like it best when you look over the fence.';
   if (c.flooded) return 'It’s full of water. Even the ducks are waiting outside.';
   if (c.damage > 0) return 'Being mended. Come back soon.';

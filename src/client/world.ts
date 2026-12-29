@@ -23,6 +23,7 @@ import type { Curve, ORect } from '../sim/geom';
 import type { ParkLayout } from '../sim/park/plan';
 import { roadIslands, type RoadIsland } from '../sim/world/islands';
 import { RoadGraph } from '../sim/systems/graph';
+import type { Nowhere } from '../sim/systems/highWays';
 import { CIVIC } from '../data/civic';
 import type { LandKind } from '../data/lands';
 import type { DressChoice } from '../data/dress';
@@ -51,6 +52,9 @@ export interface NetChanges {
  * Nothing here mutates the simulation; all changes go through commands.
  */
 /** A railway segment type (M20). */
+const NO_ROADS: ReadonlySet<number> = new Set();
+const SOMEWHERE = [false, false] as const;
+
 const isRailType = (t: RoadTypeId | undefined): boolean => !!t && isRail(t);
 
 /** Stand-ins for what a player has on its way to the room are numbered from here: nothing to pick or ask about. */
@@ -415,6 +419,30 @@ export class ClientWorld {
       this.islandMemo = { version: this.roadsVersion, list, of, over };
     }
     return this.islandMemo;
+  }
+
+  private shutMemo: { key: string; shut: ReadonlySet<number>; nowhere: Nowhere | null } | null = null;
+
+  /**
+   * The pieces of road no car drives along now: the High Street from its second step, as long as there is a way round it
+   * (`src/sim/systems/highWays.ts`), worked out by the sim's own rule from the roads as they are.
+   */
+  closedToCars(): ReadonlySet<number> {
+    const { damaged, flooded } = this.disasters;
+    const key = `${this.roadsVersion}/${damaged.join()}/${flooded.join()}`;
+    if (this.shutMemo?.key !== key) {
+      const any = [...this.netState.segments.values()].some((s) => s.high === 2);
+      const blocked = new Set([...damaged, ...flooded]);
+      const graph = any ? new RoadGraph(this.net, blocked, 'road', this.highway.connect) : null;
+      this.shutMemo = { key, shut: graph?.high?.shut ?? NO_ROADS, nowhere: graph?.high?.nowhere ?? null };
+    }
+    return this.shutMemo.shut;
+  }
+
+  /** Does this piece of the closed street lead nowhere at its start, and at its end? Engines turn round there. */
+  leadsNowhere(seg: number): readonly [boolean, boolean] {
+    this.closedToCars();
+    return this.shutMemo?.nowhere?.get(seg) ?? SOMEWHERE;
   }
 
   /** The road a civic building faces, or null. */

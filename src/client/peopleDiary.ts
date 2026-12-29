@@ -485,9 +485,11 @@ function tell(
         return near(REACH.shop) ? { kind: 'newShop', facts: named() } : null;
       return near(REACH.work) ? { kind: 'newWork', facts: named() } : null;
     case 'civicBuilt':
-    case 'projectDone': {
+    case 'projectDone':
+    case 'digOpen': {
       const def = c && CIVIC.get(c.def);
-      if (!def || c.stage !== undefined) return null;
+      // (Nobody writes home about a hole.)
+      if (!def || def.dig === 'pit' || c.stage !== undefined) return null;
       if (def.category === 'landmark' || def.category === 'project' || def.zoo?.part === 'gate')
         return half(1) ? { kind: 'newSight', facts: named() } : null;
       if (def.category === 'custom')

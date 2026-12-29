@@ -28,6 +28,8 @@ import type { TripSample } from './systems/traffic';
 import type { BusStop, TransitMode } from './systems/transit';
 import type { FestivalsSummary } from './systems/festivals';
 import type { ParkNow } from './systems/themePark';
+import type { Dig } from './systems/dig';
+import type { Home } from './systems/home';
 import type { ParkThing } from './park/plan';
 import type { Vec2 } from './geom';
 import type { Leg } from './systems/graph';
@@ -114,6 +116,8 @@ export interface CityStats {
   gateCost: number;
   /** The zoo as it was at the last hour; null in a city without a zoo gate. */
   zoo: ZooState | null;
+  /** How many of the High Street's steps are paid for (0: none has been picked); null where there can be none. */
+  highStreet: number | null;
 }
 
 export interface ElectionSummary {
@@ -389,6 +393,8 @@ export interface SegmentData {
   oneway?: 1 | -1;
   /** Tram track (M20). */
   tram?: true;
+  /** The High Street, see RoadSegment.high. */
+  high?: 1 | 2;
 }
 export interface BlockData {
   id: number;
@@ -483,6 +489,10 @@ export interface CivicData {
   look?: string;
   /** What the star of an enclosure at the zoo is called. */
   star?: string;
+  /** Something under the hill: how far it is dug, and which pieces are free. */
+  dig?: Dig;
+  /** The mayor's house: what has been done to it, what stands in it, and whose ducks are on its pond. */
+  home?: Home;
 }
 
 export interface VehicleData {
@@ -635,6 +645,12 @@ export type Query =
   | { type: 'budget' }
   /** Power, water and garbage as the city makes, uses, buys and sells them, and the winter forecast (P20). */
   | { type: 'supply' }
+  /** Where something is down there (`DigSpot`), or null: asked now and then, and worked out as asked. */
+  | { type: 'digSpot' }
+  /** What is on the mayor's shelf (docs/plans/mayors-house.md): worked out from what the city remembers. */
+  | { type: 'homeShelf' }
+  /** Which streets could be the High Street, and what of the one with this piece (`HighChoices`). */
+  | { type: 'highStreets'; seg?: number }
   /** City history (M16): the recorded figures, their spacing and the timeline events. */
   | { type: 'chronicle' }
   | { type: 'civic'; id: number }

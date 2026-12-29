@@ -566,9 +566,12 @@ export class Mates {
       const far =
         near && s.phase === 'on' ? null : last && Math.hypot(cam.x - last.x, cam.y - last.y, cam.z - last.z);
       if (!this.along.shown(f)) f.show(now, dt, far, still);
+      if (near && f.at && !f.car && s.lens?.past) f.stand(s.lens.past(f.at.x, f.at.z));
       if (this.blobs) f.shade(this.blobs);
       const { at } = f;
       if (!at) continue;
+      // (In the mayor's pond they stand in the water, and not on it.)
+      if (!f.car) f.group.position.y -= this.g.renderer.home.deep(at.x, at.y, at.z);
       const there = strangers.indexOf(f.stranger);
       const seen = !f.inside && !f.away;
       if (!seen && there >= 0) strangers.splice(there, 1);
@@ -828,6 +831,11 @@ export class Mates {
     }
     this.unseen();
   };
+
+  /** They have done something with their hands to something out there: which part of it, 1 to 63 (`HANDS`). */
+  did(part: number): void {
+    this.teller.did(part, performance.now());
+  }
 
   /** The horn: with the next word. */
   honk(): void {
